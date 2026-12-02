@@ -48,6 +48,9 @@ docker run --rm -p 127.0.0.1:4747:4747 ghcr.io/event-catalog/streamview
 
 Then open `http://localhost:4747`.
 
+To get a newer version later, run `streamview update`.
+streamview tells you when there is one. To stop that check, set `STREAMVIEW_NO_UPDATE_CHECK=1`.
+
 ## Connect your system
 
 ```sh

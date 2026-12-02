@@ -61,6 +61,8 @@ main() {
   chmod 755 "$dir/streamview"
 
   say "Installed $("$dir/streamview" --version) in $dir"
+  # `streamview update` runs this script. The person then knows the remainder.
+  [ -z "${STREAMVIEW_QUIET:-}" ] || return 0
   case ":$PATH:" in
     *":$dir:"*) ;;
     *)

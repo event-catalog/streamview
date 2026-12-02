@@ -52,9 +52,22 @@ See [Run streamview in Docker](/docs/how-to/run-in-docker/).
 
 ## Get a newer version
 
-Run the install command again. It replaces the program.
+Run this command:
+
+```
+streamview update
+```
+
+The command downloads the latest version and replaces the program.
+If you use the container, run `docker pull ghcr.io/event-catalog/streamview`.
+
+When streamview starts, it tells you if there is a newer version. It prints one line in the terminal.
+For this, streamview asks GitHub for the number of the latest version, one time each day.
+It does not send data about you or your events.
+To stop this check, set the variable `STREAMVIEW_NO_UPDATE_CHECK` to `1`.
 
 To see the version that you have, run `streamview --version`.
+In version 0.1.0, there is no `update` command. Run the install command again.
 
 ## Remove streamview
 

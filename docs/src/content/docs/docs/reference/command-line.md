@@ -17,6 +17,7 @@ streamview [COMMAND] [OPTIONS]
 | [`streamview nats`](#streamview-nats) | NATS subjects and JetStream streams. |
 | [`streamview serve`](#streamview-serve) | Events from a file, from standard input, or from HTTP. |
 | [`streamview mock`](#streamview-mock) | Nothing. It prints mock events. |
+| [`streamview update`](#streamview-update) | Nothing. It gets the latest version. |
 
 `streamview --help` and `streamview -h` print a summary. An unknown command prints the same summary.
 
@@ -138,3 +139,28 @@ It does not start a server.
 | `--once` | | Stops the command after it prints the old events. |
 
 The mock order system makes two faults in each interval of ten minutes: a bad release and a payment outage.
+
+## streamview update
+
+Gets the latest version of streamview, and puts it in the place of the program that runs.
+
+The command has no options. It needs `curl` and a network connection.
+
+- If you have the latest version, the command tells you and changes nothing.
+- If there is a newer version, the command downloads the install script of that version and runs it. The script checks the download.
+- In a container, the command does not update. Pull the image again.
+
+## The check for a new version
+
+The commands that show a page do this check when they start. The `mock` and `update` commands do not.
+
+- streamview asks GitHub for the number of the latest version. It asks one time in 24 hours at most.
+- The request is a `GET` request for the address of the latest release. streamview does not send data about your computer or your events.
+- GitHub sees your IP address, as each server does for each request.
+- streamview keeps the answer in the file `~/.cache/streamview/latest-version`.
+- If there is a newer version, streamview prints one line in the terminal. If there is no network, it prints nothing.
+
+| Variable | What it does |
+|---|---|
+| `STREAMVIEW_NO_UPDATE_CHECK` | Set it to `1` to stop the check. |
+| `CI` | If a system sets it, streamview does not do the check. |

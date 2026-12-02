@@ -12,6 +12,7 @@
 mod ingest;
 mod producer;
 mod time;
+mod update;
 
 use ingest::{Ingest, Released, Stored};
 use rusqlite::{params, Connection, OpenFlags};
@@ -94,6 +95,9 @@ OTHER COMMANDS
   streamview mock [--rate ORDERS_PER_SECOND] [--backfill SECONDS] [--once]
       Print a made-up order system as CloudEvents.
 
+  streamview update
+      Get the latest version. It replaces this program.
+
   streamview --version
       Print the version.
 
@@ -106,6 +110,11 @@ FOR demo, kafka, nats AND serve
   --keep SECONDS   delete events older than this (by event time). Default: keep all.
   --read-only      visitors cannot send events, or save sets, colours, pins or notes;
                    the page keeps those in each visitor's own browser instead.
+
+NEW VERSIONS
+  One time each day, streamview asks GitHub for the number of the latest version, and
+  prints one line if there is a newer one. It sends nothing about you or your events.
+  To turn this off, set STREAMVIEW_NO_UPDATE_CHECK=1.
 ";
 
 // ---- HTTP -----------------------------------------------------------------------
@@ -605,6 +614,9 @@ fn run(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let command = args.first().map(String::as_str).filter(|arg| !arg.starts_with("--"));
+    if command == Some("update") {
+        return update::run();
+    }
     if command == Some("mock") {
         producer::run(number(args, "--rate", 5.0)?, number(args, "--backfill", 600.0)?, args.iter().any(|arg| arg == "--once"));
         return Ok(());
@@ -658,6 +670,8 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(_) => println!("streamview is live at {url}  ·  send CloudEvents to POST {url}/events  (Ctrl-C to stop)"),
         None => println!("streamview is running at {url} with mock data  ·  for live data, try: streamview demo  (Ctrl-C to stop)"),
     }
+    // One line if a newer version exists. See update.rs for what it asks, and how to turn it off.
+    update::notice_in_background();
     // The two start-here commands open the browser unless told not to.
     let opens = has("--open") || (matches!(command, Some("demo" | "kafka" | "nats")) && !has("--no-open") && host == "127.0.0.1");
     if opens {
