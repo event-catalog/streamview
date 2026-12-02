@@ -5,6 +5,10 @@ sidebar:
   order: 4
 ---
 
+import ReadDiagram from '../../../../components/ReadDiagram.astro';
+
+<ReadDiagram kind="rabbitmq" />
+
 You need the `streamview` program, Node.js, and the address of a RabbitMQ server.
 
 streamview does not read the queues of your services. It makes a temporary queue of its own.

@@ -20,6 +20,7 @@ It gives the two rules for all documentation text: ASD-STE100 and Diátaxis.
 | `scripts/check-ste.mjs` | The check for the documentation text. |
 | `scripts/og.template.html` | The image that a link to the website shows. `npm run og` makes `public/og.png` from it. |
 | `src/llms.ts` | The text of `/llms.txt` and `/llms-full.txt`, for AI assistants. The pages come from the documentation. Keep the summary at the top true. |
+| `src/components/ReadDiagram.astro` | The diagram at the top of each "Connect to ..." page. Its labels must be true for the current code. |
 | `src/site.ts` | The project name and the links that all pages use. |
 
 ## Commands

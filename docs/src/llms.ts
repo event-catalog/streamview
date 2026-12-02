@@ -35,6 +35,6 @@ export async function pages() {
     entries: all
       .filter((entry) => entry.id.startsWith('docs/' + kind.dir + '/'))
       .sort((a, b) => order(a) - order(b) || a.data.title.localeCompare(b.data.title))
-      .map((entry) => ({ title: entry.data.title, description: entry.data.description ?? '', url: url(entry.id), body: (entry.body ?? '').trim() })),
+      .map((entry) => ({ title: entry.data.title, description: entry.data.description ?? '', url: url(entry.id), body: (entry.body ?? '').replace(/^import .*$|^<[A-Z].*\/>$/gm, '').trim() })),
   }));
 }

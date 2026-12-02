@@ -1,0 +1,103 @@
+---
+// A small diagram for the top of a "Connect to ..." page: how streamview reads one broker.
+// Each label must be true for the current code. The explanation page gives the details:
+// src/content/docs/docs/explanation/how-streamview-reads.md
+import brokers from '../data/brokers.json';
+
+interface Props { kind: 'kafka' | 'nats' | 'rabbitmq' }
+const { kind } = Astro.props;
+
+const TEXT = {
+  kafka: {
+    name: 'Kafka', holds: 'topics', readers: 'read with their own groups', own: 'a consumer group of its own',
+    notes: ['Stored messages first, then new messages.', 'The offsets of your groups do not change.'],
+    alt: 'Your services send messages to Kafka topics, and your services read them with their own consumer groups. streamview reads the same topics with a consumer group of its own, and shows the messages on the timeline in your browser.',
+  },
+  nats: {
+    name: 'NATS', holds: 'subjects, streams', readers: 'get each message', own: 'a subscription of its own',
+    notes: ['Streams with limits retention give history.', 'Other subjects show new messages only.'],
+    alt: 'Your services send messages to NATS subjects and streams, and your services get each message. streamview gets a copy through a subscription of its own, and shows the messages on the timeline in your browser.',
+  },
+  rabbitmq: {
+    name: 'RabbitMQ', holds: 'exchanges', readers: 'read their own queues', own: 'a temporary queue of its own',
+    notes: ['New messages only. There is no history.', 'The queue is gone when streamview stops.'],
+    alt: 'Your services send messages to RabbitMQ exchanges, and your services read their own queues. Each exchange also puts a copy in a temporary queue that streamview makes, and streamview shows the copies on the timeline in your browser.',
+  },
+}[kind];
+const icon = brokers[kind];
+---
+<figure class="readDiagram not-content">
+  <svg viewBox="0 0 800 310" role="img" aria-label={TEXT.alt}>
+    <defs>
+      <marker id={`rd-arrow-${kind}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 7 4 1 7" class="head" /></marker>
+      <marker id={`rd-arrow-own-${kind}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 7 4 1 7" class="head own" /></marker>
+    </defs>
+
+    <!-- what your system does without streamview -->
+    <path id={`rd-in-${kind}`} class="wire" d="M200 62H308" marker-end={`url(#rd-arrow-${kind})`} />
+    <path id={`rd-out-${kind}`} class="wire" d="M490 62H598" marker-end={`url(#rd-arrow-${kind})`} />
+    <!-- what streamview adds -->
+    <path id={`rd-own-${kind}`} class="wire own" d="M400 94V214" marker-end={`url(#rd-arrow-own-${kind})`} />
+    <path id={`rd-page-${kind}`} class="wire own" d="M490 248H598" marker-end={`url(#rd-arrow-own-${kind})`} />
+
+    <g class="dots" aria-hidden="true">
+      <circle r="2.6" class="dot"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href={`#rd-in-${kind}`} /></animateMotion></circle>
+      <circle r="2.6" class="dot"><animateMotion dur="2.4s" begin="0.5s" repeatCount="indefinite"><mpath href={`#rd-out-${kind}`} /></animateMotion></circle>
+      <circle r="2.6" class="dot own"><animateMotion dur="2.6s" begin="0.5s" repeatCount="indefinite"><mpath href={`#rd-own-${kind}`} /></animateMotion></circle>
+      <circle r="2.6" class="dot own"><animateMotion dur="2.4s" begin="1.6s" repeatCount="indefinite"><mpath href={`#rd-page-${kind}`} /></animateMotion></circle>
+    </g>
+
+    <g class="node"><rect x="20" y="30" width="180" height="64" rx="10" /><text x="38" y="57" class="name">Your services</text><text x="38" y="77" class="sub">send messages</text></g>
+    <g class="node strong">
+      <rect x="310" y="30" width="180" height="64" rx="10" />
+      <rect x="324" y="46" width="32" height="32" rx="7" class="tile" />
+      <svg x={340 - 12 * icon.scale} y={62 - 12 * icon.scale} width={24 * icon.scale} height={24 * icon.scale} viewBox={icon.viewBox} class="glyph"><path fill-rule="evenodd" d={icon.path} /></svg>
+      <text x="368" y="57" class="name">{TEXT.name}</text><text x="368" y="77" class="sub">{TEXT.holds}</text>
+    </g>
+    <g class="node"><rect x="600" y="30" width="180" height="64" rx="10" /><text x="618" y="57" class="name">Your services</text><text x="618" y="77" class="sub">{TEXT.readers}</text></g>
+
+    <g class="pill"><rect x="290" y="140" width="220" height="28" rx="14" /><text x="400" y="158.5" text-anchor="middle">{TEXT.own}</text></g>
+
+    <g class="node own">
+      <rect x="310" y="216" width="180" height="64" rx="10" />
+      <rect x="324" y="232" width="32" height="32" rx="7" class="mark" />
+      <g class="markBars"><rect x="329" y="238.5" width="14.5" height="4.8" rx="2.4" /><rect x="334.5" y="245.6" width="17" height="4.8" rx="2.4" /><rect x="329" y="252.7" width="10.5" height="4.8" rx="2.4" /></g>
+      <text x="368" y="243" class="name">streamview</text><text x="368" y="263" class="sub">only reads</text>
+    </g>
+    <g class="node">
+      <rect x="600" y="216" width="180" height="64" rx="10" />
+      <text x="618" y="243" class="name">Your browser</text><text x="618" y="263" class="sub">the timeline</text>
+      <g class="ticks" aria-hidden="true"><rect x="716" y="252" width="2" height="12" /><rect x="724" y="252" width="2" height="12" /><rect x="737" y="252" width="2" height="12" /><rect x="743" y="252" width="2" height="12" class="flagged" /><rect x="756" y="252" width="2" height="12" /><rect x="763" y="252" width="2" height="12" /></g>
+    </g>
+
+    <g class="notes">
+      {TEXT.notes.map((note, i) => (<g><rect x="20" y={236 + i * 24} width="8" height="1.5" /><text x="36" y={241 + i * 24}>{note}</text></g>))}
+    </g>
+  </svg>
+</figure>
+
+<style>
+  .readDiagram { margin: 1.5rem 0 2rem; padding: 0; border: 1px solid var(--sl-color-gray-5); border-radius: 12px; background: var(--sl-color-black); overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 640px; height: auto; font-family: var(--sl-font); }
+  .wire { fill: none; stroke: var(--sl-color-gray-4); stroke-width: 1.25; }
+  .wire.own { stroke: #3291ff; stroke-dasharray: 4 4; }
+  .head { fill: none; stroke: var(--sl-color-gray-4); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+  .head.own { stroke: #3291ff; }
+  .dot { fill: var(--sl-color-gray-2); }
+  .dot.own { fill: #3291ff; }
+  .node > rect:first-child { fill: var(--sl-color-gray-6); stroke: var(--sl-color-gray-5); }
+  .node.own > rect:first-child { stroke: #3291ff; }
+  .name { fill: var(--sl-color-white); font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { fill: var(--sl-color-gray-3); font-size: 12px; }
+  .tile { fill: var(--sl-color-black); stroke: var(--sl-color-gray-5); }
+  .glyph { fill: var(--sl-color-white); }
+  .mark { fill: var(--sl-color-white); }
+  .markBars rect { fill: var(--sl-color-black); }
+  .pill rect { fill: var(--sl-color-black); stroke: #3291ff; }
+  .pill text { fill: var(--sl-color-white); font-size: 12px; font-weight: 500; }
+  .ticks rect { fill: var(--sl-color-gray-3); }
+  .ticks rect.flagged { fill: #f5a623; }
+  .notes rect { fill: var(--sl-color-gray-4); }
+  .notes text { fill: var(--sl-color-gray-2); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { .dots { display: none; } }
+</style>
