@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://streamview-app.vercel.app">
-    <img src=".github/assets/banner.png" alt="streamview by EventCatalog. See every event in your system, live. A timeline for your Kafka topics and NATS subjects, in your browser." width="100%">
+    <img src=".github/assets/banner.png" alt="streamview by EventCatalog. One timeline for every event in your system. See what was sent, when, and what came next." width="100%">
   </a>
 </p>
 
