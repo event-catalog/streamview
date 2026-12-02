@@ -14,6 +14,8 @@ Time goes from left to right. Each lane shows one channel.
 - The height of a bar uses a square-root scale, and each lane has its own scale.
 - The text `max` at the right of a lane gives the rate of a full bar.
 - The lanes are in the sequence of the order flow. A cause is above its effect.
+- If you drag a lane to a different position, the lanes keep your sequence. **Reset order** gives the automatic sequence again.
+- With a filter, a lane that has no events that match goes to the bottom of the list. A pinned lane stays at the top.
 
 The text below a channel name gives the broker, the event rate, and the number of events in the view.
 
@@ -63,6 +65,9 @@ You can give a channel a different color. Flagged events stay amber.
 | Move a note | Drag its flag or its ring. |
 | Give a channel a color | Click the icon at the left of the channel name. |
 | Keep a lane at the top | Move the pointer over the lane. Then click the pin. |
+| Move a lane | Drag the name of the channel up or down. Press Escape to cancel. |
+| Go back to the automatic sequence of the lanes | Click **Reset order** above the list of channels. |
+| Go back to the start | Click **streamview** at the top left. This shows all channels and all events, and removes the filters. |
 | Make all lanes small | Click the button with four lines. |
 | Copy the link of the view | Click **Copy link**. |
 | Save the events in view to a file | Click **Export**. The file has one CloudEvent on each line. The maximum is 100,000 events. |
@@ -96,7 +101,8 @@ The panel shows these parts:
 - The full event as JSON.
 
 For a flagged event, the panel lists each difference from the usual shape, one on each line.
-The JSON shows a mark at each field that is different. A missing field is only in the list.
+The JSON shows a mark at each field that is different, with a warning icon at the end of the line.
+Move the pointer over the icon to read the difference. A missing field is only in the list.
 
 With the mock day (`streamview` with no command), the labels are **Conforms to schema** and **Schema violation**.
 

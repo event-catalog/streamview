@@ -476,7 +476,8 @@ fn export_events(live: &Live, body: &[u8]) -> Result<String, String> {
 }
 
 /// What people have configured, stored as one JSON value per key: `sets` is an array,
-/// `colors` an object from event type to colour, `pins` an array of event types, and
+/// `colors` an object from event type to colour, `pins` an array of event types, `order`
+/// an array of lanes in the order that a person dragged them into, and
 /// `notes` an array of the notes people have left on the timeline.
 fn read_setting(live: &Live, key: &str, empty: &str) -> String {
     Connection::open_with_flags(&live.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
@@ -519,8 +520,9 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
         ("GET", "/api/sets") => json(stream, "200 OK", read_setting(live, "sets", "[]")),
         ("GET", "/api/colors") => json(stream, "200 OK", read_setting(live, "colors", "{}")),
         ("GET", "/api/pins") => json(stream, "200 OK", read_setting(live, "pins", "[]")),
+        ("GET", "/api/order") => json(stream, "200 OK", read_setting(live, "order", "[]")),
         ("GET", "/api/notes") => json(stream, "200 OK", read_setting(live, "notes", "[]")),
-        ("PUT", "/api/sets" | "/api/colors" | "/api/pins" | "/api/notes") => match write_setting(live, &request.path["/api/".len()..], &request.body) {
+        ("PUT", "/api/sets" | "/api/colors" | "/api/pins" | "/api/order" | "/api/notes") => match write_setting(live, &request.path["/api/".len()..], &request.body) {
             Ok(()) => json(stream, "200 OK", "{\"saved\":true}".into()),
             Err(error) => json(stream, "400 Bad Request", serde_json::json!({ "error": error }).to_string()),
         },

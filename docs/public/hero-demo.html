@@ -89,6 +89,17 @@
   @keyframes pulse { 50% { opacity: 0.25; } }
   @media (prefers-reduced-motion: reduce) { .live .dot { animation: none !important; } }
   .lane.muted { opacity: 0.32; }
+  /* a lane can be dragged to a different place in the list */
+  .lane { cursor: grab; }
+  .lane .grip { position: absolute; left: 5px; top: 50%; width: 8px; height: 14px; margin-top: -7px; opacity: 0; color: var(--faint); transition: opacity 0.12s; pointer-events: none; }
+  .lane:hover .grip { opacity: 1; }
+  .gutter.reordering, .gutter.reordering .lane { cursor: grabbing; user-select: none; }
+  .gutter.reordering .lane:hover .grip { opacity: 0; }
+  .lane.dragging { z-index: 3; background: #111; box-shadow: 0 0 0 1px var(--border-strong), 0 8px 24px rgba(0, 0, 0, 0.6); opacity: 1; }
+  .lane.dragging .grip { opacity: 1 !important; color: var(--text); }
+  .drop-line { position: fixed; z-index: 4; height: 2px; margin-top: -1px; background: var(--ok); border-radius: 1px; pointer-events: none; }
+  .gutter-tabs .order-reset { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 11.5px; color: var(--faint); }
+  .gutter-tabs .order-reset[hidden] { display: none; }
   pre.code button.val { all: unset; cursor: pointer; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; border-radius: 3px; }
   pre.code button.val:hover { background: rgba(50, 145, 255, 0.2); text-decoration-color: currentColor; }
   pre.code button.val:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; }
@@ -185,6 +196,14 @@
   pre.code { margin: 0; padding: 12px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font: 12.5px/1.6 var(--mono); overflow: auto; }
   pre.code .ln { display: block; padding: 0 14px; white-space: pre; }
   pre.code .flag { background: rgba(245, 166, 35, 0.12); box-shadow: inset 2px 0 0 var(--bad); }
+  /* the icon at the end of a marked line; the pointer on it shows why the line is marked */
+  pre.code .why { all: unset; display: inline-flex; vertical-align: -2px; margin-left: 10px; color: var(--bad); cursor: help; border-radius: 4px; }
+  pre.code .why:focus-visible { outline: 2px solid var(--bad); outline-offset: 2px; }
+  .why-tip { position: fixed; z-index: 30; max-width: 320px; padding: 8px 10px; background: #0a0a0a; border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7); font: 12px/1.45 var(--sans); color: var(--text); pointer-events: none; }
+  .why-tip b { display: block; margin-bottom: 2px; font: 500 11px/1.4 var(--sans); color: var(--bad); }
+  .why-tip code { font: 12px var(--mono); }
+  .brand { all: unset; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; letter-spacing: -0.02em; cursor: pointer; border-radius: 6px; }
+  .brand:focus-visible { outline: 2px solid var(--ok); outline-offset: 4px; }
   .k { color: var(--text); } .s { color: #62c073; } .n { color: #52a8ff; } .b { color: #bf7af0; } .p { color: var(--faint); }
 
   @media (max-width: 860px) { .gutter { width: 150px; } .legend { margin-left: 0; } .stats { margin-left: 0; } }

@@ -84,6 +84,17 @@
   @keyframes pulse { 50% { opacity: 0.25; } }
   @media (prefers-reduced-motion: reduce) { .live .dot { animation: none !important; } }
   .lane.muted { opacity: 0.32; }
+  /* a lane can be dragged to a different place in the list */
+  .lane { cursor: grab; }
+  .lane .grip { position: absolute; left: 5px; top: 50%; width: 8px; height: 14px; margin-top: -7px; opacity: 0; color: var(--faint); transition: opacity 0.12s; pointer-events: none; }
+  .lane:hover .grip { opacity: 1; }
+  .gutter.reordering, .gutter.reordering .lane { cursor: grabbing; user-select: none; }
+  .gutter.reordering .lane:hover .grip { opacity: 0; }
+  .lane.dragging { z-index: 3; background: #111; box-shadow: 0 0 0 1px var(--border-strong), 0 8px 24px rgba(0, 0, 0, 0.6); opacity: 1; }
+  .lane.dragging .grip { opacity: 1 !important; color: var(--text); }
+  .drop-line { position: fixed; z-index: 4; height: 2px; margin-top: -1px; background: var(--ok); border-radius: 1px; pointer-events: none; }
+  .gutter-tabs .order-reset { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 11.5px; color: var(--faint); }
+  .gutter-tabs .order-reset[hidden] { display: none; }
   pre.code button.val { all: unset; cursor: pointer; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; border-radius: 3px; }
   pre.code button.val:hover { background: rgba(50, 145, 255, 0.2); text-decoration-color: currentColor; }
   pre.code button.val:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; }
@@ -180,6 +191,14 @@
   pre.code { margin: 0; padding: 12px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font: 12.5px/1.6 var(--mono); overflow: auto; }
   pre.code .ln { display: block; padding: 0 14px; white-space: pre; }
   pre.code .flag { background: rgba(245, 166, 35, 0.12); box-shadow: inset 2px 0 0 var(--bad); }
+  /* the icon at the end of a marked line; the pointer on it shows why the line is marked */
+  pre.code .why { all: unset; display: inline-flex; vertical-align: -2px; margin-left: 10px; color: var(--bad); cursor: help; border-radius: 4px; }
+  pre.code .why:focus-visible { outline: 2px solid var(--bad); outline-offset: 2px; }
+  .why-tip { position: fixed; z-index: 30; max-width: 320px; padding: 8px 10px; background: #0a0a0a; border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7); font: 12px/1.45 var(--sans); color: var(--text); pointer-events: none; }
+  .why-tip b { display: block; margin-bottom: 2px; font: 500 11px/1.4 var(--sans); color: var(--bad); }
+  .why-tip code { font: 12px var(--mono); }
+  .brand { all: unset; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; letter-spacing: -0.02em; cursor: pointer; border-radius: 6px; }
+  .brand:focus-visible { outline: 2px solid var(--ok); outline-offset: 4px; }
   .k { color: var(--text); } .s { color: #62c073; } .n { color: #52a8ff; } .b { color: #bf7af0; } .p { color: var(--faint); }
 
   @media (max-width: 860px) { .gutter { width: 150px; } .legend { margin-left: 0; } .stats { margin-left: 0; } }
@@ -368,10 +387,10 @@
 </head>
 <body>
 <div class="nav">
-  <div class="brand">
+  <button type="button" class="brand" id="home" title="Back to the start: all channels, all events, no filters">
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2" y="3" width="10" height="3" rx="1.5" fill="#ededed"/><rect x="6" y="8.5" width="12" height="3" rx="1.5" fill="#ededed"/><rect x="2" y="14" width="7" height="3" rx="1.5" fill="#ededed"/></svg>
     streamview
-  </div>
+  </button>
   <span class="slash" aria-hidden="true">/</span>
   <span class="crumb" id="crumb"></span>
   <span class="pill" id="pill"></span>
@@ -410,6 +429,7 @@
     <div class="axis-gap gutter-tabs" role="group" aria-label="Left panel">
       <button type="button" id="tab-channels" aria-pressed="true"><span id="gutter-title">Channels</span></button>
       <button type="button" id="tab-notes" aria-pressed="false">Notes <span id="notes-count" class="count">0</span></button>
+      <button type="button" id="order-reset" class="order-reset" title="Put the channels back in their automatic order" hidden>Reset order</button>
     </div>
     <div id="notes-panel" class="notes-panel" inert><ul id="notes-list"></ul></div>
     <div id="pinned" class="lanes-pinned"></div>
@@ -489,7 +509,7 @@ const canvas = $('canvas'), overlay = $('overlay'), tip = $('tip'), modal = $('m
 const ctx = canvas.getContext('2d', { alpha: false }), octx = overlay.getContext('2d');
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const COLOR = { neutral: '#c4c4c4', failure: '#ff6166', ok: css('--ok'), bad: css('--bad'), grid: css('--grid'), line: css('--border'), text: css('--text'), muted: css('--faint'), select: css('--ok') };   // the accent marks what is selected; traffic itself is neutral
-const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 let wasm, names = [], channels = [], total = 0;
 let labels = [];                // channel index -> the text that names its lane; see loadMeta
@@ -558,6 +578,10 @@ const automaticColour = (channel) => (FAILURE.test(channel.type) ? COLOR.failure
 const brokerShort = (kind) => ({ kafka: 'Kafka', nats: 'NATS', rabbitmq: 'RabbitMQ', sns: 'SNS', sqs: 'SQS', eventbridge: 'EventBridge' })[kind] || '';
 let colors = {};                // event type -> colour, only for channels given one
 let pins = new Set();           // event types pinned to the top
+let manualOrder = [];           // lane keys in the order that a person dragged them into; empty: automatic
+const emptyLanes = new Set();   // channels that have no event that passes the filters
+// What a lane is: one type on one address of one broker. The server uses the same three.
+const laneKey = (channel) => [channel.type, channel.broker || '', channel.address || ''].join('\u0001');
 let mixedBrokers = false;       // true when the lanes on screen come from more than one kind of broker
 let flowRank = [];              // channel index -> where it sits in the flow; lower is earlier
 let channelColor = [];          // channel index -> the colour its events are drawn in
@@ -609,7 +633,20 @@ const xAt = (t) => (t - view.t0) / msPerPx();
 // Lanes have a fixed height. Pinned lanes stay at the top; the rest scroll under them.
 let laneHeight = 44, pinnedCount = 0, scrollTop = 0, compact = false;
 const pinnedBottom = () => AXIS_H + pinnedCount * laneHeight;
-const laneTop = (position) => AXIS_H + position * laneHeight - (position < pinnedCount ? 0 : scrollTop);
+// When the order of the lanes changes, each lane moves to its new place over a moment, so
+// that the eye can follow it. `laneAnim` holds how far each channel still is from its place.
+const LANE_MS = 320;
+let laneAnim = null;            // { start, delta: Map<channel, pixels> }
+let drag = null;                // the lane that a person drags: { row, channel, startY, dy, active, ... }
+function laneShift(position) {
+  const channel = laneChannels[position];
+  if (drag && drag.active && drag.channel === channel) return drag.dy;
+  const delta = laneAnim && laneAnim.delta.get(channel);
+  if (!delta) return 0;
+  const done = Math.min(1, (performance.now() - laneAnim.start) / LANE_MS);
+  return delta * Math.pow(1 - done, 3);
+}
+const laneTop = (position) => AXIS_H + position * laneHeight - (position < pinnedCount ? 0 : scrollTop) + laneShift(position);
 function laneAt(y) {
   if (y < AXIS_H) return -1;
   if (y < pinnedBottom()) return Math.floor((y - AXIS_H) / laneHeight);
@@ -725,6 +762,10 @@ function niceCeil(n) {
 }
 
 function draw() {
+  if (laneAnim) {
+    if (performance.now() - laneAnim.start >= LANE_MS) laneAnim = null;
+    else requestAnimationFrame(() => { invalidate(); invalidateOverlay(); });
+  }
   if (!laneChannels.length) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size.w, size.h); showEmpty(false); return; }   // nothing has arrived yet
   const frameStart = performance.now();
   const lanes = names.length, lh = laneHeight, span = view.t1 - view.t0;
@@ -1027,9 +1068,27 @@ function channelFilter(channel) {
   return requires;
 }
 function markMuted() {
-  laneRows.forEach((row, position) => row.closest('.lane').classList.toggle('muted', !channelFilter(channels[laneChannels[position]])));
+  laneRows.forEach((row, position) => row.closest('.lane').classList.toggle('muted', emptyLanes.has(laneChannels[position]) || !channelFilter(channels[laneChannels[position]])));
+}
+// Which channels have no event at all that passes the filters. Those lanes go to the bottom
+// of the list. It counts over all time, not over the view: if it followed the view, the
+// lanes would change places while a person pans.
+function findEmptyLanes() {
+  emptyLanes.clear();
+  if (!criteria.length || !total) return;
+  const all = range();
+  wasm.sv_bin(all.t0, all.t1 + 1, 1);
+  const counted = new Uint32Array(wasm.memory.buffer, wasm.sv_lanes_ptr(), channels.length * 3);
+  channels.forEach((_, index) => { if (channelLane[index] >= 0 && !counted[index * 3]) emptyLanes.add(index); });
 }
 function applyCriteria() {
+  applyFilter();
+  // A filter can leave a lane with nothing, or give a lane its events back: then the order changes.
+  if (laneOrder(laneChannels).join() !== laneChannels.join()) return buildLanes();
+  afterFilter();
+}
+// Tells the engine what the set and the filters hide.
+function applyFilter() {
   wasm.sv_filter_clear();
   channels.forEach((channel, index) => {
     const requires = channelLane[index] < 0 ? null : channelFilter(channel);   // channels outside the set are hidden too
@@ -1043,6 +1102,9 @@ function applyCriteria() {
     const id = mode === 'mock' ? Number(order.value.replace(/^ord_/, '')) : corrIds.get(order.value);
     wasm.sv_filter_correlation(id === undefined ? 4294967294 : id);   // an unknown id matches nothing
   }
+  findEmptyLanes();
+}
+function afterFilter() {
   markMuted();
   renderChips();
   if (selected && panelOpen()) showModal(selected);   // refresh which payload values are marked
@@ -1136,7 +1198,9 @@ function parseFindings(violation) {
   return findings;
 }
 
-// `flagKeys`: the fields in `data` that are different. A field that is missing has no line.
+// `flagKeys`: the fields in `data` that are different, each with the text that says how.
+// A field that is missing has no line.
+const WHY_ICON = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.3 13.3H1.7z"/><path d="M8 6.7v3"/><path d="M8 11.5v.01"/></svg>';
 function highlight(json, flagKeys, clickable, active) {
   let inData = false;
   return json.split('\n').map((line) => {
@@ -1151,7 +1215,10 @@ function highlight(json, flagKeys, clickable, active) {
     const shown = clickable.has(key)
       ? '<button type="button" class="val' + (active.has(key) ? ' on' : '') + '" data-key="' + esc(key) + '" title="Filter the timeline by this value">' + esc(value) + '</button>'
       : esc(value);
-    return '<span class="ln' + (inData && indent.length === 4 && flagKeys.has(key) ? ' flag' : '') + '">' + indent + '<span class="k">"' + esc(key) + '"</span><span class="p">: </span><span class="' + kind + '">' + shown + '</span><span class="p">' + comma + '</span></span>';
+    const flagged = inData && indent.length === 4 && flagKeys.has(key);
+    // The banner at the top says why the event is flagged. The icon says it again at the line.
+    const why = flagged ? '<button type="button" class="why" data-key="' + esc(key) + '" data-why="' + esc(flagKeys.get(key)) + '" aria-label="' + esc(words().bad + ': ' + key + ' ' + flagKeys.get(key)) + '">' + WHY_ICON + '</button>' : '';
+    return '<span class="ln' + (flagged ? ' flag' : '') + '">' + indent + '<span class="k">"' + esc(key) + '"</span><span class="p">: </span><span class="' + kind + '">' + shown + '</span><span class="p">' + comma + '</span>' + why + '</span>';
   }).join('');
 }
 
@@ -1275,7 +1342,7 @@ function showModal(event) {
     + (body
       ? '<h3>CloudEvent · specversion ' + esc(body.specversion || '?') + ' <button type="button" id="m-copy">Copy JSON</button></h3>'
         + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
-        + '<pre class="code">' + highlight(json, new Set(findings.map((finding) => finding.key)), filterableKeys(event), activeKeys(event)) + '</pre>'
+        + '<pre class="code">' + highlight(json, new Map(findings.map((finding) => [finding.key, finding.text])), filterableKeys(event), activeKeys(event)) + '</pre>'
       : '<p class="hint" style="margin-top: 20px">' + (pending ? 'Loading the event…' : failed ? 'This event could not be loaded from the store.' : '') + '</p>')
     + '</div>';
 
@@ -1563,6 +1630,32 @@ renderChips();
 
 const jump = (rangeOf) => () => { remember(); setLive(false); const [t0, t1] = rangeOf(); setView(t0, t1); };
 $('back').onclick = back;
+// The name at the top left is the way back to the start: all channels, all events, no
+// filters, and no event open.
+$('home').onclick = () => {
+  if (criteria.length) { criteria = []; applyCriteria(); }
+  if (activeSet) showSet(null);
+  select(null);
+  $('p0').click();
+};
+
+// Why a line of the payload is marked: shown while the pointer or the keyboard is on its icon.
+const whyTip = document.createElement('div'); whyTip.className = 'why-tip'; whyTip.hidden = true; whyTip.setAttribute('role', 'tooltip'); document.body.append(whyTip);
+function showWhy(icon) {
+  whyTip.innerHTML = '<b>' + esc(words().bad) + '</b><code>' + esc(icon.dataset.key) + '</code>: ' + esc(icon.dataset.why);
+  whyTip.hidden = false;
+  const at = icon.getBoundingClientRect(), box = whyTip.getBoundingClientRect();
+  // Above the icon and starting at it, and always inside the window.
+  const left = Math.max(8, Math.min(innerWidth - box.width - 8, at.left - 12));
+  const top = at.top - box.height - 8 >= 8 ? at.top - box.height - 8 : at.bottom + 8;
+  whyTip.style.left = left + 'px'; whyTip.style.top = top + 'px';
+}
+const hideWhy = () => { whyTip.hidden = true; };
+$('modal').addEventListener('mouseover', (e) => { const icon = e.target.closest('.why'); if (icon) showWhy(icon); });
+$('modal').addEventListener('mouseout', (e) => { if (e.target.closest('.why')) hideWhy(); });
+$('modal').addEventListener('focusin', (e) => { const icon = e.target.closest('.why'); if (icon) showWhy(icon); });
+$('modal').addEventListener('focusout', hideWhy);
+$('modal').addEventListener('scroll', hideWhy, true);
 $('live').onclick = () => { if (!live) remember(); setLive(!live); };
 
 // Labels, jump buttons and time display that differ between the mock day and live data.
@@ -1648,6 +1741,10 @@ async function loadSets() {
     const saved = shared() ? await fetch('/api/pins').then((response) => response.json()) : JSON.parse(localStorage.getItem(localKey('pins')));
     pins = new Set(Array.isArray(saved) ? saved.filter((type) => typeof type === 'string') : []);
   } catch (error) { pins = new Set(); }
+  try {
+    const saved = shared() ? await fetch('/api/order').then((response) => response.json()) : JSON.parse(localStorage.getItem(localKey('order')));
+    manualOrder = Array.isArray(saved) ? saved.filter((key) => typeof key === 'string') : [];
+  } catch (error) { manualOrder = []; }
   try { compact = !!localStorage.getItem('streamview.compact'); } catch (error) { /* storage unavailable */ }
   applyDensity();
   sets = (Array.isArray(stored) ? stored : []).filter((set) => set && typeof set.id === 'string' && typeof set.name === 'string' && Array.isArray(set.channels));
@@ -1660,6 +1757,14 @@ function saveSets() {
       .catch(() => { $('pill').textContent = 'Could not save sets'; });
   } else {
     try { localStorage.setItem(localKey('sets'), JSON.stringify(sets)); } catch (error) { /* storage unavailable */ }
+  }
+}
+function saveOrder() {
+  if (shared()) {
+    fetch('/api/order', { method: 'PUT', body: JSON.stringify(manualOrder) }).then((response) => { if (!response.ok) throw new Error(); })
+      .catch(() => { $('pill').textContent = 'Could not save the order'; });
+  } else {
+    try { localStorage.setItem(localKey('order'), JSON.stringify(manualOrder)); } catch (error) { /* storage unavailable */ }
   }
 }
 function savePins() {
@@ -1737,8 +1842,16 @@ function computeFlow() {
   const n = wasm.sv_flow(), offsets = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), n);
   flowRank = Array.from(offsets, (offset, index) => (offset < 0 ? 1e15 + index : offset));
 }
-const laneOrder = (list) => list.slice().sort((a, b) =>
-  (pins.has(channels[b].type) - pins.has(channels[a].type)) || (flowRank[a] - flowRank[b]) || (a - b));
+// Pinned lanes come first. A lane with no event that passes the filters goes to the bottom,
+// unless it is pinned. Between those, a person's own order (from dragging) decides, and
+// then the flow.
+function laneOrder(list) {
+  const place = new Map(manualOrder.map((key, index) => [key, index]));
+  const manual = (index) => { const at = place.get(laneKey(channels[index])); return at === undefined ? Infinity : at; };
+  const pinned = (index) => pins.has(channels[index].type);
+  const sunk = (index) => !pinned(index) && emptyLanes.has(index);
+  return list.slice().sort((a, b) => (pinned(b) - pinned(a)) || (sunk(a) - sunk(b)) || ((manual(a) - manual(b)) || 0) || (flowRank[a] - flowRank[b]) || (a - b));
+}
 
 // Works out which channels the active set shows and in what order, and rebuilds the lane
 // labels and tabs.
@@ -1746,20 +1859,30 @@ function buildLanes() {
   const set = currentSet();
   computeFlow();
   // A set lists types. One type can have two or more lanes, and the set shows all of them.
-  laneChannels = laneOrder(channels.map((_, index) => index).filter((index) => !set || set.channels.includes(channels[index].type)));
+  const shown = channels.map((_, index) => index).filter((index) => !set || set.channels.includes(channels[index].type));
+  // The filters decide which lanes go to the bottom, and the engine must know the set
+  // before it can apply the filters. So: the set, then the filters, then the order.
+  channelLane = channels.map(() => -1);
+  shown.forEach((channel) => { channelLane[channel] = 0; });
+  applyFilter();
+  laneChannels = laneOrder(shown);
   pinnedCount = laneChannels.filter((index) => pins.has(channels[index].type)).length;
   channelLane = channels.map(() => -1);
   laneChannels.forEach((channel, position) => { channelLane[channel] = position; });
   channelColor = channels.map((channel) => colors[channel.type] || automaticColour(channel));
 
   const pinnedBox = $('pinned'), scroller = $('scroller');
+  // Where each lane is now, to move it from there to its new place.
+  const before = new Map();
+  $('gutter').querySelectorAll('.lane').forEach((row) => before.set(Number(row.dataset.channel), row.getBoundingClientRect().top));
   $('gutter').querySelectorAll('.lane, .empty-set').forEach((row) => row.remove());
   laneRows.length = 0;
   laneChannels.forEach((index, position) => {
     const channel = channels[index], pinned = position < pinnedCount;
-    const row = document.createElement('div'); row.className = 'lane';
+    const row = document.createElement('div'); row.className = 'lane'; row.dataset.channel = index;
     // The icon is the button for choosing the channel's colour, and takes that colour.
     row.innerHTML = '<button type="button" class="lane-colour" data-channel="' + index + '" aria-label="Choose a colour for ' + esc(channel.label) + '">' + brokerIcon(channel.broker) + '</button>'
+      + '<svg class="grip" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.1"/><circle cx="6" cy="2" r="1.1"/><circle cx="2" cy="7" r="1.1"/><circle cx="6" cy="7" r="1.1"/><circle cx="2" cy="12" r="1.1"/><circle cx="6" cy="12" r="1.1"/></svg>'
       + '<div class="lane-text"><span class="name"></span><span class="rate"></span></div>'
       + '<button type="button" class="lane-pin" data-channel="' + index + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin ' : 'Pin ') + esc(channel.label) + (pinned ? '' : ' to the top') + '" title="' + (pinned ? 'Unpin' : 'Pin to the top') + '">'
       + '<svg width="12" height="12" viewBox="0 0 16 16" fill="' + (pinned ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5.5 2h5l-.7 4.2 2.2 2.3v1H4v-1l2.2-2.3z"/><path d="M8 9.5V14"/></svg></button>';
@@ -1783,14 +1906,97 @@ function buildLanes() {
   layoutLanes();
   renderSets();
   textShownAt = 0;
-  applyCriteria();   // the set is part of what is filtered out
+  $('order-reset').hidden = !manualOrder.length;
+  afterFilter();
+  moveLanes(before);
 }
+// Moves each lane from where it was to where it is now: the label with a CSS animation,
+// and the lane on the timeline through `laneShift`.
+function moveLanes(before) {
+  laneAnim = null;
+  if (!before.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const delta = new Map();
+  $('gutter').querySelectorAll('.lane').forEach((row) => {
+    const channel = Number(row.dataset.channel), was = before.get(channel);
+    if (was === undefined) return;
+    const moved = was - row.getBoundingClientRect().top;
+    if (Math.abs(moved) < 1) return;
+    delta.set(channel, moved);
+    row.animate([{ transform: 'translateY(' + moved + 'px)' }, { transform: 'none' }], { duration: LANE_MS, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' });
+  });
+  if (delta.size) { laneAnim = { start: performance.now(), delta }; invalidate(); invalidateOverlay(); }
+}
+
+// ---- drag a lane to a different place ---------------------------------------------
+// A person takes a lane by its label and puts it between two others. Pinned lanes stay
+// with the pinned lanes, and the others with the others. The order is saved as pins are.
+const dropLine = document.createElement('div'); dropLine.className = 'drop-line'; dropLine.hidden = true; document.body.append(dropLine);
+$('gutter').addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.lane');
+  if (!row || e.button !== 0 || e.target.closest('button')) return;
+  drag = { row, channel: Number(row.dataset.channel), box: row.parentElement, startY: e.clientY, startScroll: $('scroller').scrollTop, dy: 0, active: false, before: null, pointerY: e.clientY };
+});
+function dragMove() {
+  const { row, box } = drag, scroller = $('scroller');
+  // Near the top or the bottom of the list, the list moves, so that all places can be reached.
+  if (box === scroller) {
+    const edge = scroller.getBoundingClientRect();
+    if (drag.pointerY < edge.top + 28) scroller.scrollTop -= 10; else if (drag.pointerY > edge.bottom - 28) scroller.scrollTop += 10;
+  }
+  drag.dy = drag.pointerY - drag.startY + (box === scroller ? scroller.scrollTop - drag.startScroll : 0);
+  row.style.transform = 'translateY(' + drag.dy + 'px)';
+  // The lane goes before the first other lane whose middle is below the pointer.
+  const others = [...box.querySelectorAll('.lane')].filter((other) => other !== row);
+  drag.before = others.find((other) => { const at = other.getBoundingClientRect(); return drag.pointerY < at.top + at.height / 2; }) || null;
+  const last = others[others.length - 1], side = $('gutter').getBoundingClientRect(), limit = box.getBoundingClientRect();
+  const y = drag.before ? drag.before.getBoundingClientRect().top : last ? last.getBoundingClientRect().bottom : limit.top;
+  dropLine.hidden = y < limit.top - 1 || y > limit.bottom + 1;
+  dropLine.style.cssText += ';left:' + side.left + 'px;width:' + side.width + 'px;top:' + y + 'px';
+  invalidate(); invalidateOverlay();
+}
+window.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.pointerY = e.clientY;
+  if (!drag.active) {
+    if (Math.abs(e.clientY - drag.startY) < 5) return;
+    drag.active = true;
+    drag.row.classList.add('dragging'); $('gutter').classList.add('reordering');
+    drag.scroll = setInterval(dragMove, 40);   // the list also moves while the pointer is still
+  }
+  dragMove();
+});
+function dragEnd(keep) {
+  if (!drag) return;
+  const { row, channel, before, active } = drag;
+  clearInterval(drag.scroll);
+  if (!active) { drag = null; return; }
+  $('gutter').classList.remove('reordering'); dropLine.hidden = true;
+  if (keep) {
+    // The new order is the full list as it is now, with this lane in its new place.
+    const keys = laneOrder(channels.map((_, index) => index)).map((index) => laneKey(channels[index])).filter((key) => key !== laneKey(channels[channel]));
+    const others = [...drag.box.querySelectorAll('.lane')].filter((other) => other !== row);
+    const last = others[others.length - 1];
+    let at = keys.length;
+    if (before) at = keys.indexOf(laneKey(channels[Number(before.dataset.channel)]));
+    else if (last) at = keys.indexOf(laneKey(channels[Number(last.dataset.channel)])) + 1;
+    keys.splice(at < 0 ? keys.length : at, 0, laneKey(channels[channel]));
+    manualOrder = keys;
+    saveOrder();
+  }
+  drag = null;       // from here the lane on the timeline moves with the animation, not with the pointer
+  buildLanes();      // it reads where the label is now, and moves it from there to its place
+}
+window.addEventListener('pointerup', () => dragEnd(true));
+window.addEventListener('pointercancel', () => dragEnd(false));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag && drag.active) { e.stopPropagation(); dragEnd(false); } }, true);
+$('order-reset').onclick = () => { manualOrder = []; saveOrder(); buildLanes(); };
 // The flow can only be worked out once orders have run through it, so on a live stream
 // the order is checked again now and then.
 setInterval(() => {
   if (mode !== 'live' || !total || !laneChannels.length) return;
   computeFlow();
-  if (laneOrder(laneChannels).join() !== laneChannels.join()) buildLanes();
+  findEmptyLanes();   // on a live stream, a lane that had nothing can get an event that passes
+  if (laneOrder(laneChannels).join() !== laneChannels.join()) buildLanes(); else markMuted();
 }, 10000);
 
 function renderSets() {

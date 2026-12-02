@@ -76,11 +76,12 @@ If no event has this correlation ID, the answer is `{"id":null}`.
 
 ## Read and change settings
 
-### GET /api/sets, /api/colors, /api/pins, /api/notes
+### GET /api/sets, /api/colors, /api/pins, /api/order, /api/notes
 
-Each endpoint gives one JSON value. `sets`, `pins`, and `notes` are arrays. `colors` is an object.
+Each endpoint gives one JSON value. `sets`, `pins`, `order`, and `notes` are arrays. `colors` is an object.
+`order` is the sequence of the lanes after a person moved a lane.
 
-### PUT /api/sets, /api/colors, /api/pins, /api/notes
+### PUT /api/sets, /api/colors, /api/pins, /api/order, /api/notes
 
 Each endpoint replaces the full value. The body must be JSON of the correct kind, and 256 KB or smaller.
 The answer is `{"saved":true}`. If the body is not correct, the answer has the status `400`.

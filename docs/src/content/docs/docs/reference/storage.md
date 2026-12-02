@@ -1,6 +1,6 @@
 ---
 title: Storage
-description: Where streamview keeps events, sets, colors, pins, and notes, on the server and in the browser.
+description: Where streamview keeps events, sets, colors, pins, the lane sequence, and notes, on the server and in the browser.
 sidebar:
   order: 5
 ---
@@ -10,7 +10,7 @@ sidebar:
 | Data | `kafka`, `nats`, `serve` | With `--read-only` | `demo` | `streamview` with no command |
 |---|---|---|---|---|
 | Events | In the SQLite file | In the SQLite file | In a temporary file | Not stored |
-| Sets, colors, pins, and notes | In the SQLite file. All users of the server see them. | In the browser of each user | In the temporary file. With `--public`, in the browser of each user. | In the browser of each user |
+| Sets, colors, pins, the lane sequence, and notes | In the SQLite file. All users of the server see them. | In the browser of each user | In the temporary file. With `--public`, in the browser of each user. | In the browser of each user |
 
 ## The SQLite file
 
@@ -26,7 +26,8 @@ The default file is `streamview.db` in the current directory. The `--db` option 
 
 The page keeps all events of the server in the memory of the browser.
 
-When the server does not keep the settings, the page keeps sets, colors, pins, and notes in the local storage of the browser.
+When the server does not keep the settings, the page keeps them in the local storage of the browser.
+The settings are the sets, the colors, the pins, the lane sequence, and the notes.
 The settings then apply to one browser and one server address.
 
 ## The adapters
