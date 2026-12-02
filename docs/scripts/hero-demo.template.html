@@ -496,7 +496,9 @@ function codeLines(value, indent, flagged) {
       const shown = typeof item === 'string'
         ? '<span class="s">' + (FILTERABLE.has(key) ? '<button type="button" class="val" tabindex="-1" data-key="' + key + '">' + text + '</button>' : text) + '</span>'
         : '<span class="n">' + text + '</span>';
-      lines.push('<span class="ln' + (flagged && key === 'total' ? ' flag' : '') + '">' + start + shown + comma + '</span>');
+      // A marked line ends with the warning icon, as on the real page.
+      const why = flagged && key === 'total' ? '<span class="why"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.3 13.3H1.7z"/><path d="M8 6.7v3"/><path d="M8 11.5v.01"/></svg></span>' : '';
+      lines.push('<span class="ln' + (flagged && key === 'total' ? ' flag' : '') + '">' + start + shown + comma + why + '</span>');
     }
   });
   return lines;
@@ -513,7 +515,12 @@ function openPanel(order, stepIndex) {
     + '<div><dt>Type</dt><dd>' + event.type + '</dd></div><div><dt>Source</dt><dd>' + event.source + '</dd></div>'
     + '<div><dt>Time</dt><dd>' + clock(step.time, 'milli') + '</dd></div><div><dt>ID</dt><dd>' + event.id + '</dd></div>'
     + '<div><dt>Correlation</dt><dd>' + event.correlationid + '</dd></div><div><dt>Size</dt><dd>' + json.length + ' B</dd></div></dl>'
-    + '<h3>Trace · ' + shown.length + ' events · ' + duration(shown[shown.length - 1].time - first) + '</h3><ol class="trace">'
+    + '<h3><span>Trace · ' + shown.length + ' events · ' + duration(shown[shown.length - 1].time - first) + '</span>'
+    // The two arrows that go through the trace, as on the real page.
+    + '<span class="trace-walk"><span class="at">' + (Math.min(stepIndex, shown.length - 1) + 1) + ' / ' + shown.length + '</span>'
+    + '<button type="button" tabindex="-1"' + (stepIndex <= 0 ? ' disabled' : '') + '><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>'
+    + '<button type="button" tabindex="-1"' + (stepIndex >= shown.length - 1 ? ' disabled' : '') + '><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></span>'
+    + '</h3><ol class="trace">'
     + shown.map((s, i) => '<li><button type="button" tabindex="-1" data-step="' + i + '"' + (i === stepIndex ? ' class="current"' : '') + '><span class="node"></span><span class="label">' + CHANNELS[s.lane].name + '</span><span class="step">' + clock(s.time, 'milli') + '</span><span class="offset">+' + duration(s.time - first) + '</span></button></li>').join('')
     + '</ol><h3>CloudEvent · specversion 1.0 <button type="button" id="m-copy" tabindex="-1">Copy JSON</button></h3>'
     + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
