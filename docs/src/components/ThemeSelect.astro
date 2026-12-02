@@ -1,0 +1,24 @@
+---
+// One button that changes between the dark theme (the default) and the light theme.
+// It replaces the menu of Starlight, which has a third value that follows the system.
+---
+<button class="sv-theme" type="button" aria-label="Change between the dark theme and the light theme" title="Dark or light">
+  <svg class="sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>
+  <svg class="moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg>
+</button>
+<style>
+  .sv-theme { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--sl-color-gray-2); cursor: pointer; }
+  .sv-theme:hover { background: var(--sl-color-gray-6); color: var(--sl-color-white); }
+  .sv-theme .moon { display: none; }
+  :global(:root[data-theme='light']) .sv-theme .sun { display: none; }
+  :global(:root[data-theme='light']) .sv-theme .moon { display: block; }
+</style>
+<script>
+  for (const button of document.querySelectorAll('.sv-theme')) {
+    button.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('starlight-theme', next);
+    });
+  }
+</script>

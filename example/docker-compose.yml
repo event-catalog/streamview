@@ -1,0 +1,92 @@
+# A small order system on a real Kafka-compatible broker, to watch with streamview.
+#
+#   docker compose up -d --build        start the broker, six services, and streamview
+#   open http://localhost:4747          watch them
+#   docker compose logs -f payments     watch one service
+#   docker compose down -v              stop and delete everything
+#
+# The services only talk to each other through Kafka topics. Nothing about their timing
+# is scripted: a slow payment gateway makes real consumer lag, and a backlog drains at
+# whatever rate the consumer can manage.
+#
+# Things go wrong on their own (CHAOS=auto), or on demand:
+#   curl -X POST 'localhost:18080/chaos/bad-deploy?seconds=45'   orders sends `total` as text
+#   curl -X POST 'localhost:18081/chaos/outage?seconds=60'       the payment gateway goes down
+
+x-service: &service
+  build: ./services
+  restart: unless-stopped
+  depends_on:
+    redpanda:
+      condition: service_healthy
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:latest
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --default-log-level=warn
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"   # for a streamview that runs on this machine, not in a container
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  orders:
+    <<: *service
+    command: node orders.mjs
+    environment: { SERVICE: orders, CHAOS: auto }
+    ports: ["18080:8080"]
+
+  inventory:
+    <<: *service
+    command: node inventory.mjs
+    environment: { SERVICE: inventory }
+
+  payments:
+    <<: *service
+    command: node payments.mjs
+    environment: { SERVICE: payments, CHAOS: auto }
+    ports: ["18081:8081"]
+
+  shipping:
+    <<: *service
+    command: node shipping.mjs
+    environment: { SERVICE: shipping }
+
+  notifications:
+    <<: *service
+    command: node notifications.mjs
+    environment: { SERVICE: notifications }
+
+  storefront:
+    <<: *service
+    command: node storefront.mjs
+    environment: { SERVICE: storefront, ORDERS_URL: "http://orders:8080", ORDERS_PER_SECOND: "3" }
+    depends_on:
+      redpanda: { condition: service_healthy }
+      orders: { condition: service_started }
+
+  # streamview itself, reading every topic. The page is at http://localhost:4747.
+  streamview:
+    build: ..
+    init: true
+    restart: unless-stopped
+    command: kafka --brokers redpanda:9092 --correlation-field orderId --type-prefix com.acme. --db /data/streamview.db
+    ports: ["127.0.0.1:4747:4747"]   # this machine only: streamview has no login
+    volumes: ["streamview-data:/data"]
+    depends_on:
+      redpanda: { condition: service_healthy }
+
+volumes:
+  streamview-data:

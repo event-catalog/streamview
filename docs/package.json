@@ -1,0 +1,25 @@
+{
+  "name": "streamview-docs",
+  "type": "module",
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "check:ste": "node scripts/check-ste.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "hero": "node scripts/build-hero-demo.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.1",
+    "astro": "^7.3.6",
+    "sharp": "^0.35.3"
+  },
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

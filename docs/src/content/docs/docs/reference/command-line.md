@@ -1,0 +1,140 @@
+---
+title: Command line
+description: All commands and options of the streamview program, with their default values.
+sidebar:
+  order: 1
+---
+
+```
+streamview [COMMAND] [OPTIONS]
+```
+
+| Command | What it shows |
+|---|---|
+| [`streamview`](#streamview) | One full day of mock data. This view is not live. |
+| [`streamview demo`](#streamview-demo) | A mock order system that makes events continuously. |
+| [`streamview kafka`](#streamview-kafka) | Kafka topics. |
+| [`streamview nats`](#streamview-nats) | NATS subjects and JetStream streams. |
+| [`streamview serve`](#streamview-serve) | Events from a file, from standard input, or from HTTP. |
+| [`streamview mock`](#streamview-mock) | Nothing. It prints mock events. |
+
+`streamview --help` and `streamview -h` print a summary. An unknown command prints the same summary.
+
+`streamview --version` and `streamview -V` print the version.
+
+## Options for all commands that show a page
+
+These options work with `streamview`, `demo`, `kafka`, `nats`, and `serve`.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--port N` | `4747` | Gives the port of the page. |
+| `--host ADDR` | `127.0.0.1` | Gives the address that the server listens on. With `127.0.0.1`, only the same computer can connect. |
+| `--open` | | Opens the browser. |
+| `--no-open` | | Does not open the browser. |
+
+If there is no `--host` option, the server uses the `STREAMVIEW_HOST` environment variable.
+
+`demo`, `kafka`, and `nats` open the browser automatically, if the host is `127.0.0.1`.
+`streamview` and `serve` open the browser only with `--open`.
+The server opens the browser with `open` on macOS, and with `xdg-open` on other systems.
+
+## Options for demo, kafka, nats, and serve
+
+| Option | Default | What it does |
+|---|---|---|
+| `--keep SECONDS` | `0` | Deletes events that are older than this number of seconds, by event time. With `0`, the server keeps all events. |
+| `--read-only` | | Refuses new events from HTTP, and refuses changes to sets, colors, pins, and notes. The page keeps those in the browser. |
+
+## streamview
+
+Shows one full day of mock data, approximately 5 million events. The browser makes the data. The view is not live.
+
+The server does not store data, and it has no `POST /events` endpoint in this mode.
+
+## streamview demo
+
+Shows a mock order system that makes events continuously.
+The demo starts with the events of the last 15 minutes.
+The demo keeps its events in a temporary file, and does not load them again at the next start.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--rate N` | `5` | Gives the number of orders for each second. |
+| `--public` | | Makes the demo applicable for a public server. See below. |
+
+`--public` changes three defaults:
+
+- It sets `--read-only`.
+- It sets `--keep` to `3600`.
+- It sets `--host` to `0.0.0.0`.
+
+## streamview kafka
+
+Reads Kafka topics. This command needs Node.js.
+The first time, it installs the Kafka adapter in the cache directory of the user.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--brokers HOST:PORT[,...]` | `localhost:9092` | Gives the broker addresses, with a comma between them. |
+| `--topics REGEX` | `^[^_]` | Gives a regular expression. streamview reads only the topics that match. The default matches all topics that do not start with `_`. |
+| `--latest` | | Reads only new messages. Without this option, streamview reads all stored messages first. |
+| `--group NAME` | A new name for each start | Gives the name of the consumer group. The default name is `streamview-` and eight random characters. |
+| `--correlation-field NAME` | | Gives the field that connects messages that are not CloudEvents, for example `orderId`. |
+| `--type-prefix TEXT` | | Gives the text to put before the topic name, to make the event type. |
+| `--db PATH` | `streamview.db` | Gives the SQLite file. |
+| `--prepare` | | Installs the Kafka adapter and stops. Use it when you build a container image. |
+
+The adapter looks for new topics continuously.
+
+## streamview nats
+
+Reads NATS subjects and JetStream streams. This command needs Node.js.
+The first time, it installs the NATS adapter in the cache directory of the user.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--servers HOST:PORT[,...]` | `localhost:4222` | Gives the server addresses, with a comma between them. |
+| `--subjects SUBJECT[,...]` | `>` | Gives the subjects to read, with a comma between them. `>` is all subjects. |
+| `--depth N` | `0` | Gives the number of subject parts that make the event type. With `0`, the full subject is the event type. |
+| `--latest` | | Reads only new messages from streams. Without this option, streamview reads each stream from its first message. |
+| `--no-jetstream` | | Does not read streams. streamview subscribes to all subjects instead. |
+| `--correlation-field NAME` | | Gives the field that connects messages that are not CloudEvents, for example `orderId`. |
+| `--type-prefix TEXT` | | Gives the text to put before the subject, to make the event type. |
+| `--user NAME` and `--password TEXT` | | Give the name and the password for the server. |
+| `--token TEXT` | | Gives the token for the server. |
+| `--creds FILE` | | Gives the path of a credentials file. |
+| `--db PATH` | `streamview.db` | Gives the SQLite file. |
+| `--prepare` | | Installs the NATS adapter and stops. Use it when you build a container image. |
+
+The adapter looks for new streams at intervals of 5 seconds.
+
+## streamview serve
+
+```
+streamview serve [FILE|-] [OPTIONS]
+```
+
+Reads events from `FILE`, with one JSON object on each line. With `-`, it reads from standard input.
+With or without a file, it also accepts events at `POST /events`.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--db PATH` | `streamview.db` | Gives the SQLite file. |
+
+## streamview mock
+
+```
+streamview mock [--rate N] [--backfill SECONDS] [--once]
+```
+
+Prints the events of a mock order system to standard output, with one event on each line.
+It does not start a server.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--rate N` | `5` | Gives the number of orders for each second. |
+| `--backfill SECONDS` | `600` | Gives the number of seconds of old events to print first. |
+| `--once` | | Stops the command after it prints the old events. |
+
+The mock order system makes two faults in each interval of ten minutes: a bad release and a payment outage.

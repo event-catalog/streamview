@@ -1,0 +1,48 @@
+# Runs on each push and pull request: the tests, a release build, and the website.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  program:
+    name: Test and build the program
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - name: Test
+        run: cargo test --workspace
+      - name: Build
+        run: cargo build --release -p streamview
+      - name: Run
+        run: ./target/release/streamview --version
+      - name: Check the install script
+        run: sh -n install.sh
+
+  website:
+    name: Check and build the website
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+      - name: Check the documentation text
+        run: npm run check:ste
+      - run: npm run build

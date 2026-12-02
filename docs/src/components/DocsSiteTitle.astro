@@ -1,0 +1,29 @@
+---
+// The title in the documentation header: the project name, then "by EventCatalog" with a link.
+// It has the same look as the header of the landing page.
+import { SITE } from '../site';
+---
+<span class="sv-title">
+  <a href="/" class="sv-title-home">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect width="20" height="20" rx="4.5" fill="currentColor"/><g class="sv-title-bars"><rect x="3" y="4" width="9" height="3" rx="1.5"/><rect x="6.5" y="8.5" width="10.5" height="3" rx="1.5"/><rect x="3" y="13" width="6.5" height="3" rx="1.5"/></g></svg>
+    <span>{SITE.name}</span>
+  </a>
+  <a href={SITE.eventcatalog} class="sv-title-by" target="_blank" rel="noopener">
+    <span>by</span>
+    <img src="/eventcatalog-mark.svg" alt="" width="16" height="16" />
+    <span>EventCatalog</span>
+  </a>
+</span>
+<style>
+  .sv-title { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+  .sv-title-home { display: inline-flex; align-items: center; gap: 9px; color: var(--sl-color-white); font-size: 16px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; text-decoration: none; }
+  .sv-title-home svg { color: var(--sl-color-white); }
+  .sv-title-bars { fill: var(--sl-color-black); }
+  .sv-title-by { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 9px; border: 1px solid var(--sl-color-gray-5); border-radius: 999px; color: var(--sl-color-gray-2); font-size: 12.5px; font-weight: 500; line-height: 1; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }
+  .sv-title-by:hover { background: var(--sl-color-gray-6); color: var(--sl-color-white); }
+  .sv-title-by img { width: 16px; height: 16px; }
+  /* The mark is black. Make it light on the dark theme. */
+  :global(:root:not([data-theme='light'])) .sv-title-by img { filter: invert(1); }
+  @media (max-width: 800px) { .sv-title-by span:first-child { display: none; } }
+  @media (max-width: 420px) { .sv-title-by { display: none; } }
+</style>

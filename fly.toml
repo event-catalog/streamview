@@ -1,0 +1,24 @@
+# Hosts the streamview demo on Fly.io: made-up data, read-only, the last hour only.
+#
+#   fly launch --copy-config --no-deploy     once, to pick a name and a region
+#   fly deploy
+#
+# The machine stops when nobody is looking and starts again on the next visit. A fresh
+# start fills in the last fifteen minutes, so there is something to see at once.
+
+app = "streamview-demo"
+
+[processes]
+  app = "demo --public"
+
+[http_service]
+  internal_port = 4747
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+[[vm]]
+  memory = "512mb"
+  cpus = 1

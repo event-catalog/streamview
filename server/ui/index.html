@@ -1,0 +1,2029 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>streamview</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4'/%3E%3Cg fill='%23ededed'%3E%3Crect x='3' y='4' width='9' height='3' rx='1.5'/%3E%3Crect x='6.5' y='8.5' width='10.5' height='3' rx='1.5'/%3E%3Crect x='3' y='13' width='6.5' height='3' rx='1.5'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #000; --surface: #0a0a0a; --raised: #111; --hover: #1a1a1a;
+    --border: #1f1f1f; --border-strong: #2e2e2e; --grid: #141414;
+    --text: #ededed; --muted: #a1a1a1; --faint: #707070;
+    --ok: #3291ff; --bad: #f5a623; --good: #45d483; --select: #ffffff;
+    --sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; letter-spacing: -0.006em; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* top bar */
+  .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 8px 20px; border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+  .brand svg { display: block; }
+  .slash { color: var(--border-strong); font-size: 20px; font-weight: 300; line-height: 1; }
+  .crumb { color: var(--muted); font-size: 14px; }
+  .pill { font-size: 11px; font-weight: 500; color: var(--muted); border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 8px; }
+  .stats { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 12px; color: var(--faint); }
+  .stats b { font-family: var(--mono); font-weight: 500; color: var(--text); margin-left: 6px; font-variant-numeric: tabular-nums; }
+
+  /* sets: named groups of lanes, shown as tabs */
+  .sets { display: flex; flex-wrap: wrap; align-items: stretch; gap: 2px; min-height: 40px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+  .sets button { height: auto; min-height: 40px; padding: 0 10px; border: 0; border-radius: 0; background: none; color: var(--muted); font-weight: 400; position: relative; }
+  .sets button:hover { color: var(--text); background: none; }
+  .sets .set[aria-pressed="true"] { color: var(--text); font-weight: 500; }
+  .sets .set[aria-pressed="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--text); }
+  .sets .set .count { margin-left: 6px; font: 11px var(--mono); color: var(--faint); }
+  .sets .divider { width: 1px; margin: 11px 6px; background: var(--border-strong); }
+  .sets .action { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); }
+  .empty-set { padding: 16px 20px; color: var(--faint); font-size: 12.5px; line-height: 1.5; }
+  /* set editor */
+  dialog.editor { width: min(520px, calc(100vw - 32px)); max-height: min(680px, calc(100vh - 48px)); padding: 0; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7); overflow: hidden; }
+  dialog.editor[open] { display: flex; }
+  dialog.editor::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); }
+  dialog.editor form { display: flex; flex-direction: column; min-height: 0; width: 100%; }
+  .se-top { padding: 20px 20px 4px; }
+  .se-top h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  .se-top p { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .se-top label, .se-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .se-top input[type="text"] { width: 100%; height: 36px; padding: 0 12px; margin-bottom: 16px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--text); font: 14px var(--sans); outline: 0; }
+  .se-top input[type="text"]:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.07); }
+  .se-head span { flex: 1; }
+  .se-head button { height: 24px; padding: 0 8px; font-size: 12px; }
+  .se-list { flex: 1; min-height: 80px; overflow: auto; margin: 0 20px; border: 1px solid var(--border); border-radius: 8px; }
+  .se-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; }
+  .se-row + .se-row { border-top: 1px solid var(--border); }
+  .se-row:hover { background: var(--raised); }
+  .se-row input { width: 16px; height: 16px; margin: 0; accent-color: #fff; flex: none; }
+  .se-row .name { font: 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .se-row .where { margin-left: auto; font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .se-note { min-height: 18px; margin: 8px 20px 0; font-size: 12px; color: #ff6369; }
+  .se-actions { display: flex; align-items: center; gap: 8px; padding: 12px 20px 20px; }
+  .se-actions .spacer { flex: 1; }
+  .se-actions .primary { background: var(--text); color: #000; border-color: var(--text); }
+  .se-actions .primary:hover { background: #fff; color: #000; }
+  .se-actions .danger { color: #ff6369; }
+  .se-actions .danger[hidden] { display: none; }
+
+  /* toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .segmented { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg); }
+  .segmented button { border: 0; border-right: 1px solid var(--border-strong); border-radius: 0; }
+  .segmented button:last-child { border-right: 0; }
+  button { font: 500 13px/1 var(--sans); color: var(--muted); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px; height: 32px; padding: 0 12px; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+  button:hover { background: var(--hover); color: var(--text); }
+  button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; position: relative; z-index: 1; }
+  button:disabled { color: var(--faint); opacity: 0.5; cursor: default; background: var(--bg); }
+  .back { display: inline-flex; align-items: center; gap: 6px; }
+  .live { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+  .live .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .live[aria-pressed="true"] { background: var(--text); color: #000; border-color: var(--text); }
+  .live[aria-pressed="true"] .dot { background: #e5484d; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .live .dot { animation: none !important; } }
+  .lane.muted { opacity: 0.32; }
+  pre.code button.val { all: unset; cursor: pointer; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; border-radius: 3px; }
+  pre.code button.val:hover { background: rgba(50, 145, 255, 0.2); text-decoration-color: currentColor; }
+  pre.code button.val:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; }
+  pre.code button.val.on { background: rgba(50, 145, 255, 0.28); }
+  .hint { margin: -2px 0 10px; font-size: 12px; color: var(--faint); }
+  /* search box: filter chips, a text input and a dropdown of suggestions */
+  .search { position: relative; flex: 1 1 340px; max-width: 640px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 32px; padding: 3px 8px 3px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--faint); transition: border-color 0.15s, box-shadow 0.15s; }
+  .search:focus-within { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.07); }
+  .search > svg { flex: none; }
+  .chips { display: contents; }
+  .chip { display: inline-flex; align-items: center; height: 22px; padding: 0 2px 0 7px; border: 1px solid rgba(50, 145, 255, 0.4); border-radius: 5px; background: rgba(50, 145, 255, 0.14); color: var(--text); font: 12px var(--mono); white-space: nowrap; }
+  .chip .k, .suggest .k { color: var(--muted); }
+  .chip button { width: 18px; height: 18px; margin-left: 2px; padding: 0; border: 0; border-radius: 4px; background: none; display: inline-flex; align-items: center; justify-content: center; }
+  .chip button:hover { background: rgba(255, 255, 255, 0.12); }
+  .search input { flex: 1 1 140px; min-width: 100px; height: 24px; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: 13px var(--mono); }
+  .search input::placeholder { color: var(--faint); font-family: var(--sans); }
+  .suggest { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: min(560px, 92vw); max-height: 360px; overflow: auto; margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7); }
+  .suggest[hidden] { display: none; }
+  .suggest li { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 10px; border-radius: 6px; cursor: pointer; font: 13px var(--mono); color: var(--text); }
+  .suggest li[aria-selected="true"] { background: var(--hover); }
+  .suggest li.head { min-height: 0; padding: 6px 10px 4px; cursor: default; font: 500 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); }
+  .suggest li.none { cursor: default; color: var(--faint); font-family: var(--sans); }
+  .suggest .plain { font-family: var(--sans); }
+  .suggest .hint { margin-left: auto; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--sans); color: var(--faint); }
+  .legend { margin-left: auto; display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
+  .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+
+  /* timeline */
+  main { flex: 1; min-height: 0; display: flex; }
+  .gutter { width: 228px; flex: none; border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .gutter .axis-gap { height: 28px; flex: none; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px 0 20px; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .lane { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--grid); overflow: hidden; }
+  .lane-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .broker { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .lane:last-child { border-bottom: 0; }
+  .lane .name { font: 500 12.5px/1.2 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lane .rate { font: 11.5px/1.2 var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .bad { color: var(--bad); }
+  .stage { flex: 1; min-width: 0; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  #overlay { pointer-events: none; }
+  canvas.dragging { cursor: grabbing; }
+  canvas.pointing { cursor: pointer; }
+  .tip { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; font: 11.5px/1.3 var(--mono); white-space: nowrap; display: none; z-index: 2; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); }
+  .tip .dim { color: var(--faint); }
+  .loading[hidden] { display: none; }
+  .loading { text-align: center; padding: 24px; line-height: 1.7; }
+  .loading code { font: 12.5px var(--mono); color: var(--text); }
+  .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); z-index: 3; background: var(--bg); font-size: 13px; }
+  footer { padding: 8px 20px; border-top: 1px solid var(--border); color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-between; }
+  kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 5px; }
+
+  /* event panel, docked on the right so the timeline stays usable */
+  .panel { width: 440px; flex: none; min-height: 0; display: none; flex-direction: column; border-left: 1px solid var(--border); background: var(--surface); }
+  .panel.open { display: flex; }
+  /* drag handle on the panel's left edge */
+  .resizer { flex: none; width: 0; position: relative; display: none; z-index: 5; outline: 0; }
+  .resizer.open { display: block; }
+  .resizer::before { content: ""; position: absolute; top: 0; bottom: 0; left: -5px; width: 11px; cursor: col-resize; }
+  .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: transparent; transition: background 0.15s; pointer-events: none; }
+  .resizer:hover::after, .resizer.active::after, .resizer:focus-visible::after { background: var(--ok); }
+  @media (max-width: 1000px) { .resizer.open { display: none; } }
+  @media (max-width: 1000px) { .panel.open { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 4; box-shadow: -24px 0 48px rgba(0, 0, 0, 0.6); } main { position: relative; } }
+  .m-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 20px 16px; border-bottom: 1px solid var(--border); }
+  .m-head .broker { margin-top: 1px; border-radius: 8px; }
+  .m-title { flex: 1; min-width: 0; }
+  .m-title h2 { margin: 0 0 6px; font: 600 16px/1.2 var(--mono); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .m-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font: 12.5px var(--mono); }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--sans); border-radius: 999px; padding: 4px 9px; border: 1px solid; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.good { color: var(--good); border-color: rgba(69, 212, 131, 0.3); background: rgba(69, 212, 131, 0.08); }
+  .badge.warn { color: var(--bad); border-color: rgba(245, 166, 35, 0.35); background: rgba(245, 166, 35, 0.08); }
+  .icon-button { width: 32px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: transparent; }
+  .m-body { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 20px; }
+  .m-body h3 { font: 500 12px/1 var(--sans); color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; margin: 20px 0 10px; display: flex; align-items: center; justify-content: space-between; }
+  .m-body h3 button { height: 26px; padding: 0 10px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .callout { margin-top: 16px; padding: 10px 12px; border: 1px solid rgba(245, 166, 35, 0.35); background: rgba(245, 166, 35, 0.07); border-radius: 8px; color: var(--bad); font-size: 13px; }
+  .callout b { font-weight: 600; }
+  .callout code { font: 12.5px var(--mono); }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-top: 16px; }
+  .meta div { background: var(--surface); padding: 10px 12px; min-width: 0; }
+  .meta dt { font-size: 11.5px; color: var(--faint); margin-bottom: 4px; }
+  .meta dd { margin: 0; font: 13px var(--mono); overflow-wrap: anywhere; }
+  .trace { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .trace li + li { border-top: 1px solid var(--border); }
+  .trace button { width: 100%; height: auto; border: 0; border-radius: 0; background: transparent; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 9px 10px; text-align: left; font: 13px var(--mono); color: var(--muted); }
+  .trace button:hover { background: var(--raised); color: var(--text); }
+  .trace .node { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--faint); justify-self: center; }
+  .trace .current { color: var(--text); background: var(--raised); }
+  .trace .current .node { background: var(--ok); border-color: var(--ok); }
+  .trace .step { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .trace .offset { font-size: 12px; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; }
+  .trace .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  pre.code { margin: 0; padding: 12px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font: 12.5px/1.6 var(--mono); overflow: auto; }
+  pre.code .ln { display: block; padding: 0 14px; white-space: pre; }
+  pre.code .flag { background: rgba(245, 166, 35, 0.12); box-shadow: inset 2px 0 0 var(--bad); }
+  .k { color: var(--text); } .s { color: #62c073; } .n { color: #52a8ff; } .b { color: #bf7af0; } .p { color: var(--faint); }
+
+  @media (max-width: 860px) { .gutter { width: 150px; } .legend { margin-left: 0; } .stats { margin-left: 0; } }
+
+  /* ---- refinements: type, spacing and chart treatment ---- */
+  @font-face { font-family: "Geist"; src: url("/fonts/Geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url("/fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root { --border: #1f1f1f; --border-strong: #2e2e2e; --grid: #121212; --muted: #a1a1a1; --faint: #7d7d7d; }
+  body { font-size: 14px; letter-spacing: -0.006em; font-feature-settings: "liga" 1, "calt" 1; text-rendering: optimizeLegibility; }
+
+  .nav { min-height: 64px; padding: 12px 24px; gap: 10px 14px; }
+  .brand { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+  .slash { color: #333; font-size: 22px; }
+  .crumb { color: var(--text); font-weight: 500; }
+  .pill { height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border: 0; background: #1f1f1f; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .search { min-height: 36px; border-radius: 8px; border-color: var(--border-strong); background: #0a0a0a; margin-left: 6px; }
+  .search:focus-within { border-color: #5c5c5c; box-shadow: 0 0 0 1px #5c5c5c; }
+  .search kbd { height: 20px; min-width: 20px; display: inline-flex; align-items: center; justify-content: center; }
+  .stats { gap: 4px 24px; font-size: 13px; color: var(--faint); }
+  .stats b { font-weight: 500; }
+  .stats #s-of { color: var(--faint); font: 13px var(--mono); }
+
+  .subnav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 0 24px 0 12px; border-bottom: 1px solid var(--border); }
+  .sets { flex: 1 1 auto; min-height: 46px; padding: 0; gap: 0; border-bottom: 0; }
+  .sets button { min-height: 46px; padding: 0 12px; font-size: 14px; isolation: isolate; transition: color 0.15s; }
+  .sets button::before { content: ""; position: absolute; inset: 8px 0; border-radius: 6px; background: transparent; z-index: -1; transition: background 0.15s; }
+  .sets button:hover::before { background: #1a1a1a; }
+  .sets .set[aria-pressed="true"]::after { left: 12px; right: 12px; bottom: 0; }
+  .sets .set .count { font-size: 11.5px; color: var(--faint); background: #1a1a1a; border-radius: 999px; padding: 1px 6px; margin-left: 8px; }
+  .sets .divider { margin: 14px 8px; }
+  .sets .action { font-size: 13px; }
+  .controls { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+  button { height: 32px; font-size: 13px; border-radius: 6px; }
+  .segmented { background: #0a0a0a; }
+  .segmented button { background: transparent; }
+  .segmented button:hover { background: var(--hover); }
+  .back { width: 32px; padding: 0; justify-content: center; }
+  .live { padding: 0 12px 0 10px; }
+
+  .gutter { width: 248px; }
+  .gutter .axis-gap { padding: 0 24px; font-size: 11px; letter-spacing: 0.06em; color: var(--faint); }
+  .lane { padding: 0 12px 0 24px; gap: 12px; }
+  .lane .name { font-size: 13px; font-weight: 500; letter-spacing: -0.01em; }
+  .lane .rate { font-size: 11.5px; }
+  .broker { border-color: var(--border-strong); background: #0a0a0a; border-radius: 6px; }
+  .tip { border-radius: 8px; padding: 7px 10px; background: #0a0a0a; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7); }
+
+  footer { align-items: center; min-height: 36px; padding: 0 24px; gap: 4px 24px; font-size: 12px; }
+  footer .legend { margin: 0; color: var(--muted); gap: 16px; }
+  footer .legend .scale { color: var(--faint); cursor: help; border-bottom: 1px dotted var(--faint); }
+  footer .hints { color: var(--faint); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  footer .hints kbd { margin-left: 8px; }
+  footer .hints kbd:first-child, footer .hints kbd + kbd { margin-left: 0; }
+  footer .perf { font: 11.5px var(--mono); color: var(--faint); }
+  footer .perf b { font-weight: 500; color: var(--muted); margin: 0 10px 0 4px; }
+  kbd { border-radius: 5px; padding: 1px 5px; background: #0a0a0a; }
+
+  .panel { background: #0a0a0a; }
+  .m-head { padding: 24px 24px 18px; }
+  .m-body { padding: 0 24px 24px; }
+  .m-title h2 { font-family: var(--sans); font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  .m-sub { font-family: var(--sans); font-size: 13px; }
+  .meta, .trace, pre.code { border-radius: 8px; }
+  .meta dt { font-size: 12px; }
+  .m-body h3 { font-size: 12px; letter-spacing: 0.05em; margin-top: 24px; }
+  @media (max-width: 860px) { .gutter { width: 160px; } .nav, .subnav, footer { padding-left: 14px; padding-right: 14px; } .lane, .gutter .axis-gap { padding-left: 14px; } }
+
+  /* channel colour */
+  .lane-colour { all: unset; cursor: pointer; display: inline-flex; border-radius: 6px; }
+  .lane-colour:hover .broker { border-color: #5c5c5c; }
+  .lane-colour:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+  .colour-menu { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #0a0a0a; border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7); }
+  .colour-menu[hidden] { display: none; }
+  .colour-menu .title { font-size: 12px; color: var(--muted); }
+  .colour-menu .title b { color: var(--text); font: 500 12.5px var(--mono); }
+  .swatches { display: flex; gap: 8px; }
+  .swatches button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 0; background: var(--c); box-shadow: 0 0 0 2px #0a0a0a, 0 0 0 3px transparent; }
+  .swatches button:hover { background: var(--c); box-shadow: 0 0 0 2px #0a0a0a, 0 0 0 3px #5c5c5c; }
+  .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px #0a0a0a, 0 0 0 4px #fff; }
+
+  /* lanes: fixed-height rows, pinned ones on top, the rest scrolling */
+  .lanes-pinned { flex: none; }
+  .lanes-pinned:not(:empty) { border-bottom: 1px solid var(--border-strong); }
+  .lanes-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+  .lane { flex: none; height: var(--lane-h, 44px); min-height: 0; border-bottom: 1px solid var(--grid); }
+  .lane:last-child { border-bottom: 1px solid var(--grid); }
+  .lane-text { flex: 1; }
+  .lane { position: relative; }
+  .gutter { width: 264px; }
+  .lane-pin { all: unset; position: absolute; right: 8px; top: 50%; margin-top: -11px; background: #000; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; color: var(--faint); cursor: pointer; opacity: 0; }
+  .lane:hover .lane-pin, .lane-pin:focus-visible, .lane-pin[aria-pressed="true"] { opacity: 1; }
+  .lane-pin:hover { background: #1a1a1a; color: var(--text); }
+  .lane-pin:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; }
+  .lane-pin[aria-pressed="true"] { color: var(--text); }
+  .gutter.compact .lane { gap: 8px; }
+  .gutter.compact .lane-text { flex-direction: row; align-items: baseline; gap: 8px; }
+  .gutter.compact .lane .name { font-size: 12px; flex: 0 1 auto; }
+  .gutter.compact .lane .rate { font-size: 11px; margin-left: auto; flex: 0 2 auto; }
+  .gutter.compact .broker { width: 18px !important; height: 18px !important; border-radius: 4px; }
+  .gutter.compact .broker svg { max-width: 100%; max-height: 100%; }
+  .gutter.compact .lane-pin { width: 18px; height: 18px; margin-top: -9px; }
+  .lanes-pinned .lane .lane-text { padding-right: 24px; }
+  .icon-toggle { width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .icon-toggle[aria-pressed="true"] { background: var(--text); color: #000; border-color: var(--text); }
+
+  /* notes left on the timeline */
+  canvas.placing { cursor: copy; }
+  .note-pop { position: absolute; z-index: 6; width: 300px; padding: 12px; background: #0a0a0a; border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7); }
+  .note-pop[hidden] { display: none; }
+  .note-pop .when { font: 12px var(--mono); color: var(--muted); margin-bottom: 8px; }
+  .note-pop textarea, .note-pop input { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: #000; color: var(--text); font: 13px/1.45 var(--sans); outline: 0; }
+  .note-pop textarea { min-height: 76px; resize: vertical; display: block; }
+  .note-pop input { height: 32px; margin-top: 8px; }
+  .note-pop textarea:focus, .note-pop input:focus { border-color: #5c5c5c; box-shadow: 0 0 0 1px #5c5c5c; }
+  .note-pop .meta-line { margin-top: 8px; font-size: 12px; color: var(--faint); }
+  .note-pop .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .note-pop .actions .spacer { flex: 1; }
+  .note-pop .primary { background: var(--text); color: #000; border-color: var(--text); }
+  .note-pop .primary:hover { background: #fff; color: #000; }
+  .note-pop .danger { color: #ff6369; }
+  .note-pop .danger[hidden] { display: none; }
+  #note-add { display: inline-flex; align-items: center; gap: 6px; }
+  #note-add[aria-pressed="true"] { background: var(--text); color: #000; border-color: var(--text); }
+
+  /* left panel: channels, or the list of notes sliding up over them */
+  .gutter { position: relative; overflow: hidden; }
+  .gutter .axis-gap.gutter-tabs { padding: 0 12px 0 16px; gap: 2px; justify-content: flex-start; }
+  .gutter-tabs button { all: unset; cursor: pointer; position: relative; height: 27px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+  .gutter-tabs button:hover { color: var(--text); }
+  .gutter-tabs button[aria-pressed="true"] { color: var(--text); }
+  .gutter-tabs button[aria-pressed="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 1px; background: var(--text); }
+  .gutter-tabs button:focus-visible { outline: 2px solid var(--ok); outline-offset: -2px; }
+  .gutter-tabs .count { font: 10.5px var(--mono); letter-spacing: 0; color: var(--muted); background: #1a1a1a; border-radius: 999px; padding: 0 6px; }
+  .notes-panel { position: absolute; left: 0; right: 0; top: 28px; bottom: 0; z-index: 2; background: #000; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; transform: translateY(100%); visibility: hidden; transition: transform 0.22s ease, visibility 0s 0.22s; }
+  .notes-panel.open { transform: none; visibility: visible; transition: transform 0.22s ease; }
+  @media (prefers-reduced-motion: reduce) { .notes-panel, .notes-panel.open { transition: none; } }
+  .notes-panel ul { list-style: none; margin: 0; padding: 0; }
+  .notes-panel li + li { border-top: 1px solid var(--grid); }
+  .notes-panel button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 12px 24px; }
+  .notes-panel button:hover { background: #0f0f0f; }
+  .notes-panel button:focus-visible { outline: 2px solid var(--ok); outline-offset: -2px; }
+  .notes-panel button.current { background: #141414; }
+  .notes-panel button.current .when { color: var(--ok); }
+  .notes-panel .when { font: 11.5px var(--mono); color: var(--faint); }
+  .notes-panel .text { font-size: 13px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .notes-panel .by { font-size: 12px; color: var(--muted); }
+  .notes-panel .empty { padding: 16px 24px; color: var(--faint); font-size: 12.5px; line-height: 1.5; }
+
+  /* right-click menu on the timeline */
+  .context-menu { position: absolute; z-index: 7; min-width: 190px; padding: 4px; background: #0a0a0a; border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7); }
+  .context-menu[hidden] { display: none; }
+  .context-menu button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 5px; font-size: 13px; color: var(--text); cursor: pointer; white-space: nowrap; }
+  .context-menu button:hover, .context-menu button:focus-visible { background: #1a1a1a; }
+  .context-menu button.danger { color: #ff6369; }
+  .context-menu .dim { color: var(--faint); font: 12px var(--mono); margin-left: auto; padding-left: 16px; }
+</style>
+</head>
+<body>
+<div class="nav">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2" y="3" width="10" height="3" rx="1.5" fill="#ededed"/><rect x="6" y="8.5" width="12" height="3" rx="1.5" fill="#ededed"/><rect x="2" y="14" width="7" height="3" rx="1.5" fill="#ededed"/></svg>
+    streamview
+  </div>
+  <span class="slash" aria-hidden="true">/</span>
+  <span class="crumb" id="crumb"></span>
+  <span class="pill" id="pill"></span>
+  <div id="search" class="search" role="search">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+    <div id="chips" class="chips"></div>
+    <input id="q" type="text" role="combobox" aria-label="Filter events or find an order" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+    <kbd>/</kbd>
+    <ul id="suggest" class="suggest" role="listbox" aria-label="Filter suggestions" hidden></ul>
+  </div>
+  <div class="stats">
+    <span>Window<b id="s-span">–</b></span>
+    <span>Events<b id="s-visible">–</b><span id="s-of"></span></span>
+  </div>
+</div>
+<div class="subnav">
+  <div class="sets" id="sets" role="group" aria-label="Sets"></div>
+  <div class="controls">
+    <button id="compact" class="icon-toggle" type="button" aria-pressed="false" aria-label="Compact rows" title="Compact rows"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h11"/></svg></button>
+    <div class="segmented" role="group" aria-label="Jump to">
+      <button id="p0" type="button"></button>
+      <button id="p1" type="button"></button>
+      <button id="p2" type="button"></button>
+      <button id="p3" type="button"></button>
+    </div>
+    <button id="back" class="back" type="button" disabled aria-label="Back to the previous view"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
+    <button id="live" class="live" type="button" aria-pressed="false"><span class="dot"></span>Live</button>
+    <button id="note-add" type="button" aria-pressed="false" title="Leave a note at a point in time: click here, then click the timeline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
+    <button id="share" type="button" title="Copy a link to exactly this view: the set, time window, filters and selected event">Copy link</button>
+  </div>
+</div>
+<main>
+  <div class="gutter" id="gutter">
+    <div class="axis-gap gutter-tabs" role="group" aria-label="Left panel">
+      <button type="button" id="tab-channels" aria-pressed="true"><span id="gutter-title">Channels</span></button>
+      <button type="button" id="tab-notes" aria-pressed="false">Notes <span id="notes-count" class="count">0</span></button>
+    </div>
+    <div id="notes-panel" class="notes-panel" inert><ul id="notes-list"></ul></div>
+    <div id="pinned" class="lanes-pinned"></div>
+    <div id="scroller" class="lanes-scroll"></div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="loading" id="loading">Starting…</div>
+    <canvas id="canvas" role="img" aria-label="Timeline of events per channel"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <div class="tip" id="tip"></div>
+    <div id="context-menu" class="context-menu" role="menu" aria-label="Timeline actions" hidden></div>
+    <form id="note-pop" class="note-pop" aria-label="Note" hidden>
+      <div class="when" id="note-when"></div>
+      <label class="sr-only" for="note-text" hidden>Note</label>
+      <textarea id="note-text" maxlength="500" placeholder="What should a teammate notice here?" aria-label="Note" required></textarea>
+      <input id="note-author" type="text" maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="name">
+      <div class="meta-line" id="note-meta"></div>
+      <div class="actions">
+        <button type="button" id="note-delete" class="danger">Delete note</button>
+        <span class="spacer"></span>
+        <button type="button" id="note-cancel">Cancel</button>
+        <button type="submit" class="primary">Save note</button>
+      </div>
+    </form>
+  </div>
+  <div id="resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize event panel" tabindex="0"></div>
+  <aside id="modal" class="panel" aria-label="Selected event"></aside>
+</main>
+<footer>
+  <span class="legend">
+    <span><span class="swatch" style="background: #c4c4c4"></span>Events</span>
+    <span><span class="swatch" style="background: #ff6166"></span>Failures</span>
+    <span><span class="swatch" style="background: var(--bad)"></span><span id="legend-bad"></span></span>
+    <span class="scale" title="Bar height uses a square-root scale within each channel, so a burst does not flatten ordinary traffic. Each lane shows the rate a full-height bar stands for">bar height: sqrt of rate, per channel</span>
+  </span>
+  <span class="hints"><kbd>drag</kbd> zoom to a range <kbd>shift</kbd> <kbd>drag</kbd> pan <kbd>scroll</kbd> zoom <kbd>click</kbd> inspect <kbd>/</kbd> filter</span>
+  <span class="perf">query <b id="s-query">–</b> frame <b id="s-frame">–</b></span>
+</footer>
+<div id="colour-menu" class="colour-menu" role="dialog" aria-label="Channel colour" hidden></div>
+<dialog id="set-editor" class="editor" aria-labelledby="se-title">
+  <form id="se-form" method="dialog">
+    <div class="se-top">
+      <h2 id="se-title"></h2>
+      <p>A set is a group of channels shown together. Make one for each flow or team you watch.</p>
+      <label for="se-name">Name</label>
+      <input id="se-name" type="text" maxlength="40" placeholder="Payments" autocomplete="off" required>
+      <div class="se-head"><span id="se-count">Channels</span><button type="button" id="se-all">Select all</button><button type="button" id="se-none">Clear</button></div>
+    </div>
+    <div id="se-list" class="se-list"></div>
+    <p id="se-note" class="se-note" role="alert"></p>
+    <div class="se-actions">
+      <button type="button" id="se-delete" class="danger">Delete set</button>
+      <span class="spacer"></span>
+      <button type="button" id="se-cancel">Cancel</button>
+      <button type="submit" class="primary">Save set</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+const DAY = 86400000, MINUTE = 60000, HOUR = 3600000;
+const MOCK_START = Date.UTC(2026, 10, 30);   // the day the mock data is set on
+const MIN_SPAN = 20;            // ms
+const EVENT_MODE_MAX = 3000;    // at or below this many visible events, draw each one
+const AXIS_H = 28;
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('canvas'), overlay = $('overlay'), tip = $('tip'), modal = $('modal');
+// The bars canvas is opaque, so the browser can skip blending it with the page.
+const ctx = canvas.getContext('2d', { alpha: false }), octx = overlay.getContext('2d');
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COLOR = { neutral: '#c4c4c4', failure: '#ff6166', ok: css('--ok'), bad: css('--bad'), grid: css('--grid'), line: css('--border'), text: css('--text'), muted: css('--faint'), select: css('--ok') };   // the accent marks what is selected; traffic itself is neutral
+const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+let wasm, names = [], channels = [], total = 0;
+let readOnly = false, demo = false;   // a read-only server saves nothing: settings stay in this browser
+const shared = () => mode === 'live' && !readOnly;   // are sets, colours, pins and notes kept on the server?
+const localKey = (name) => 'streamview.' + name + (mode === 'mock' ? '.mock' : '.local.' + location.host);
+let mode = 'mock';              // 'mock': the built-in day. 'live': events streamed from the server.
+let tz = 0;                     // added to times for display: zero in mock mode, the local offset when live
+let metaVersion = -1;
+const payloads = new Map();     // live mode: event seq -> its stored CloudEvent
+const corrIds = new Map();      // live mode: correlation text -> the engine's id for it
+// What a flagged event is called. Mock events are checked against a schema; live ones are
+// compared with the usual shape of their type, because no schemas are loaded.
+const words = () => mode === 'mock'
+  ? { bad: 'Schema violation', good: 'Conforms to schema', callout: 'Does not match the documented schema.', legend: 'Schema violations', tip: 'schema violation', many: 'violations', one: 'violation' }
+  : { bad: 'Shape drift', good: 'Usual shape', callout: 'Differs from the usual shape of this type.', legend: 'Shape drift', tip: 'shape drift', many: 'drifted', one: 'drifted' };
+
+// Broker marks, drawn in one colour. Kafka's is from the Simple Icons set; the SNS, SQS and
+// EventBridge glyphs are from the AWS Architecture Icons set, without the coloured tile.
+const BROKERS = {
+  kafka: { label: "Kafka topic", viewBox: "0 0 24 24", scale: 0.62, path: "M9.71 2.136a1.43 1.43 0 0 0-2.047 0h-.007a1.48 1.48 0 0 0-.421 1.042c0 .41.161.777.422 1.039l.007.007c.257.264.616.426 1.019.426.404 0 .766-.162 1.027-.426l.003-.007c.261-.262.421-.629.421-1.039 0-.408-.159-.777-.421-1.042H9.71zM8.683 22.295c.404 0 .766-.167 1.027-.429l.003-.008c.261-.261.421-.631.421-1.036 0-.41-.159-.778-.421-1.044H9.71a1.42 1.42 0 0 0-1.027-.432 1.4 1.4 0 0 0-1.02.432h-.007c-.26.266-.422.634-.422 1.044 0 .406.161.775.422 1.036l.007.008c.258.262.617.429 1.02.429zm7.89-4.462c.359-.096.683-.33.882-.684l.027-.052a1.47 1.47 0 0 0 .114-1.067 1.454 1.454 0 0 0-.675-.896l-.021-.014a1.425 1.425 0 0 0-1.078-.132c-.36.091-.684.335-.881.686-.2.349-.241.75-.146 1.119.099.363.33.691.675.896h.002c.346.203.737.239 1.101.144zm-6.405-7.342a2.083 2.083 0 0 0-1.485-.627c-.58 0-1.103.242-1.482.627-.378.385-.612.916-.612 1.507s.233 1.124.612 1.514a2.08 2.08 0 0 0 2.967 0c.379-.39.612-.923.612-1.514s-.233-1.122-.612-1.507zm-.835-2.51c.843.141 1.6.552 2.178 1.144h.004c.092.093.182.196.265.299l1.446-.851a3.176 3.176 0 0 1-.047-1.808 3.149 3.149 0 0 1 1.456-1.926l.025-.016a3.062 3.062 0 0 1 2.345-.306c.77.21 1.465.721 1.898 1.482v.002c.431.757.518 1.626.313 2.408a3.145 3.145 0 0 1-1.456 1.928l-.198.118h-.02a3.095 3.095 0 0 1-2.154.201 3.127 3.127 0 0 1-1.514-.944l-1.444.848a4.162 4.162 0 0 1 0 2.879l1.444.846c.413-.47.939-.789 1.514-.944a3.041 3.041 0 0 1 2.371.319l.048.023v.002a3.17 3.17 0 0 1 1.408 1.906 3.215 3.215 0 0 1-.313 2.405l-.026.053-.003-.005a3.147 3.147 0 0 1-1.867 1.436 3.096 3.096 0 0 1-2.371-.318v-.006a3.156 3.156 0 0 1-1.456-1.927 3.175 3.175 0 0 1 .047-1.805l-1.446-.848a3.905 3.905 0 0 1-.265.294l-.004.005a3.938 3.938 0 0 1-2.178 1.138v1.699a3.09 3.09 0 0 1 1.56.862l.002.004c.565.572.914 1.368.914 2.243 0 .873-.35 1.664-.914 2.239l-.002.009a3.1 3.1 0 0 1-2.21.931 3.1 3.1 0 0 1-2.206-.93h-.002v-.009a3.186 3.186 0 0 1-.916-2.239c0-.875.35-1.672.916-2.243v-.004h.002a3.1 3.1 0 0 1 1.558-.862v-1.699a3.926 3.926 0 0 1-2.176-1.138l-.006-.005a4.098 4.098 0 0 1-1.173-2.874c0-1.122.452-2.136 1.173-2.872h.006a3.947 3.947 0 0 1 2.176-1.144V6.289a3.137 3.137 0 0 1-1.558-.864h-.002v-.004a3.192 3.192 0 0 1-.916-2.243c0-.871.35-1.669.916-2.243l.002-.002A3.084 3.084 0 0 1 8.683 0c.861 0 1.641.355 2.21.932v.002h.002c.565.574.914 1.372.914 2.243 0 .876-.35 1.667-.914 2.243l-.002.005a3.142 3.142 0 0 1-1.56.864v1.692zm8.121-1.129l-.012-.019a1.452 1.452 0 0 0-.87-.668 1.43 1.43 0 0 0-1.103.146h.002c-.347.2-.58.529-.677.896-.095.365-.054.768.146 1.119l.007.009c.2.347.519.579.874.673.357.103.755.059 1.098-.144l.019-.009a1.47 1.47 0 0 0 .657-.885 1.493 1.493 0 0 0-.141-1.118" },
+  sns: { label: "SNS topic", viewBox: "0 0 64 64", scale: 1.0, path: "M14 31a1.001 1.001 0 0 1 0 2 1.001 1.001 0 0 1 0-2m19.396 20c-8.888 0-16.574-6.919-18.244-16.232A3 3 0 0 0 16.815 33H22v-2h-5.185a3 3 0 0 0-1.66-1.768C16.776 20.49 24.451 14 33.396 14c4.191 0 7.192.844 10.033 2.821l1.142-1.642C41.411 12.98 37.965 12 33.396 12c-10.002 0-18.57 7.322-20.255 17.14A2.99 2.99 0 0 0 11 32c0 1.353.906 2.486 2.139 2.859C14.88 45.248 23.456 53 33.396 53c4.232 0 8.333-1.409 12.189-4.189l-1.17-1.622C40.907 49.718 37.199 51 33.396 51m-8.334-21.541c1.395.378 3.029.541 4.372.541 1.282 0 2.826-.145 4.184-.474l-3.513 7.027A1 1 0 0 0 30 37v3.501a26 26 0 0 0-.399.331c-.394.33-1.169.981-1.601 1.142V37q0-.192-.071-.372zM29.434 26c2.599 0 4.581.566 5.335 1-.754.434-2.736 1-5.335 1-2.695 0-4.533-.601-5.216-1 .683-.399 2.521-1 5.216-1M27 44h1q.065 0 .128-.008c.966-.125 1.918-.924 2.758-1.628.259-.217.486-.412.66-.526.283-.185.454-.5.454-.838v-3.764l4.592-9.183c.258-.308.408-.657.408-1.053 0-2.201-4.525-3-7.566-3-2.989 0-7.434.799-7.434 3 0 .317.101.601.268.862L26 37.192V43a1 1 0 0 0 1 1m22-1a1.001 1.001 0 0 1 0 2 1.001 1.001 0 0 1 0-2m0-24a1.001 1.001 0 0 1 0 2 1.001 1.001 0 0 1 0-2m2 12a1.001 1.001 0 0 1 0 2 1.001 1.001 0 0 1 0-2m-7 2h4.185A2.99 2.99 0 0 0 51 35c1.654 0 3-1.346 3-3s-1.346-3-3-3a2.99 2.99 0 0 0-2.815 2H44V21h2.185A2.99 2.99 0 0 0 49 23c1.654 0 3-1.346 3-3s-1.346-3-3-3a2.99 2.99 0 0 0-2.815 2H43a1 1 0 0 0-1 1v11h-5v2h5v11a1 1 0 0 0 1 1h3.185A2.99 2.99 0 0 0 49 47c1.654 0 3-1.346 3-3s-1.346-3-3-3a2.99 2.99 0 0 0-2.815 2H44z" },
+  sqs: { label: "SQS queue", viewBox: "0 0 64 64", scale: 1.0, path: "m23.847 35.514 1.999-2.95a.98.98 0 0 0 .002-1.096l-2-2.976-1.665 1.092.96 1.429h-3.127v1.975h3.136l-.967 1.427zm17.996-.002 2-2.964a.98.98 0 0 0 0-1.096l-2-2.962-1.664 1.095.964 1.429h-3.131v1.975h3.13l-.963 1.427zM28.494 32c0 1.485-.232 2.896-.667 4.154a13.4 13.4 0 0 1 4.188-.654c1.44 0 2.879.218 4.188.654-.434-1.258-.667-2.669-.667-4.154 0-1.483.233-2.894.667-4.152-2.62.872-5.755.872-8.376 0 .435 1.258.667 2.669.667 4.152m-4.19 7.62a.98.98 0 0 1 0-1.397c1.372-1.356 2.19-3.682 2.19-6.223 0-2.539-.818-4.865-2.19-6.221a.98.98 0 0 1 0-1.397 1.007 1.007 0 0 1 1.413 0c2.942 2.907 9.654 2.907 12.597 0a1.007 1.007 0 0 1 1.414 0 .98.98 0 0 1 0 1.397c-1.373 1.356-2.193 3.682-2.193 6.221s.82 4.867 2.193 6.223a.98.98 0 0 1 0 1.397 1 1 0 0 1-.707.29 1 1 0 0 1-.707-.29c-2.943-2.907-9.655-2.907-12.597 0a1.007 1.007 0 0 1-1.414 0m26.969-9.357a2.5 2.5 0 0 0-1.764-.722 2.5 2.5 0 0 0-1.763.722 2.43 2.43 0 0 0-.731 1.741c0 .66.26 1.278.73 1.743a2.52 2.52 0 0 0 3.528 0 2.446 2.446 0 0 0 0-3.484m1.413 4.88a4.5 4.5 0 0 1-3.177 1.3 4.5 4.5 0 0 1-3.177-1.3 4.38 4.38 0 0 1-1.317-3.139c0-1.185.468-2.3 1.317-3.139a4.5 4.5 0 0 1 3.177-1.3c1.2 0 2.329.462 3.177 1.301a4.406 4.406 0 0 1 0 6.277M16.254 30.28a2.5 2.5 0 0 0-1.762-.721c-.667 0-1.293.256-1.765.72a2.447 2.447 0 0 0 0 3.486c.942.929 2.586.93 3.527 0a2.447 2.447 0 0 0 0-3.485m1.414 4.881a4.5 4.5 0 0 1-3.176 1.3 4.5 4.5 0 0 1-3.178-1.3 4.407 4.407 0 0 1 0-6.278 4.5 4.5 0 0 1 3.178-1.3c1.2 0 2.328.462 3.176 1.3a4.407 4.407 0 0 1 0 6.278m25.763 8.175c-6.329 6.253-16.627 6.253-22.956 0-1.634-1.614-2.651-3.275-3.513-5.732l-1.89.647c.968 2.762 2.125 4.64 3.99 6.481C22.616 48.245 27.284 50 31.952 50c4.67 0 9.338-1.755 12.892-5.268 1.989-1.964 3.22-3.904 4.111-6.485l-1.891-.64c-.788 2.279-1.874 3.991-3.633 5.729M16.96 26.399l-1.887-.649c.96-2.728 2.153-4.667 3.993-6.484 7.105-7.021 18.667-7.021 25.772 0 1.943 1.919 3.211 3.919 4.114 6.484l-1.887.649c-.81-2.3-1.899-4.016-3.64-5.737-6.327-6.25-16.62-6.25-22.946 0-1.633 1.614-2.653 3.277-3.519 5.737" },
+  nats: { label: "NATS subject", viewBox: "0 0 24 24", scale: 0.58, path: "M12.004 0H.404v18.807h9.938l1.714 1.602v-.026L15.966 24v-5.193h7.63V0H12.003zm7.578 14.45H15.38L6.898 6.519v7.93H4.116V4.376h4.349l8.344 7.784V4.375h2.773V14.45z" },
+  eventbridge: { label: "EventBridge bus", viewBox: "0 0 64 64", scale: 1.0, path: "M43.262 52c-1.566 0-2.84-1.264-2.84-2.818s1.274-2.818 2.84-2.818 2.839 1.264 2.839 2.818S44.827 52 43.26 52m-6.718-13H28.4l-4.072-7 4.072-7h8.144l4.072 7zM22.746 17.636c-1.566 0-2.84-1.264-2.84-2.818S21.18 12 22.746 12s2.84 1.264 2.84 2.818-1.275 2.818-2.84 2.818m20.516 26.728c-.542 0-1.055.109-1.543.272l-3.103-5.198 4.036-6.938c.18-.31.18-.69 0-1l-4.654-8c-.18-.31-.512-.5-.873-.5h-8.324l-2.777-4.651c.963-.881 1.576-2.132 1.576-3.531 0-2.656-2.177-4.818-4.854-4.818s-4.855 2.162-4.855 4.818c0 2.657 2.177 4.818 4.855 4.818.542 0 1.055-.109 1.542-.272l2.566 4.295-4.561 7.841c-.18.31-.18.69 0 1l4.653 8c.18.31.512.5.873.5h9.306c.026 0 .05-.008.075-.01l2.783 4.661c-.962.881-1.575 2.132-1.575 3.531 0 2.656 2.177 4.818 4.854 4.818s4.854-2.162 4.854-4.818c0-2.657-2.177-4.818-4.854-4.818m4.672-18.728c-1.566 0-2.84-1.264-2.84-2.818S46.367 20 47.933 20c1.564 0 2.839 1.264 2.839 2.818s-1.275 2.818-2.84 2.818m3.045.903c1.094-.884 1.809-2.214 1.809-3.721 0-2.656-2.177-4.818-4.854-4.818a4.8 4.8 0 0 0-1.8.353l-2.73-3.921c-.189-.27-.499-.432-.83-.432h-9.067v2h8.54l2.41 3.466a4.78 4.78 0 0 0-1.379 3.352c0 2.657 2.178 4.818 4.856 4.818.434 0 .848-.075 1.25-.182L51.83 32l-3.85 6.616 1.746 1 4.139-7.116c.18-.31.18-.69 0-1zM17.71 43.636c-1.566 0-2.84-1.264-2.84-2.818S16.142 38 17.708 38c1.564 0 2.839 1.264 2.839 2.818s-1.275 2.818-2.84 2.818m2.913 1.011c1.17-.88 1.94-2.261 1.94-3.829 0-2.656-2.177-4.818-4.854-4.818-.7 0-1.364.155-1.965.421L13.17 32l4.472-7.689-1.745-1-4.763 8.189c-.18.31-.18.69 0 1l2.974 5.114c-.771.854-1.256 1.969-1.256 3.204 0 2.657 2.178 4.818 4.855 4.818.368 0 .723-.048 1.066-.125l2.821 4.057c.189.27.498.432.83.432h9.067v-2h-8.537z" },
+};
+// For events that do not say which broker carried them.
+BROKERS.generic = { label: 'Channel', viewBox: '0 0 16 16', scale: 0.72, path: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zm0 1.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z' };
+const brokerOf = (kind) => BROKERS[kind] || BROKERS.generic;
+function brokerIcon(kind, size = 24) {
+  const broker = brokerOf(kind), inner = Math.round(size * broker.scale);
+  return '<span class="broker" style="width: ' + size + 'px; height: ' + size + 'px" role="img" aria-label="' + broker.label + '">'
+    + '<svg width="' + inner + '" height="' + inner + '" viewBox="' + broker.viewBox + '" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="' + broker.path + '"/></svg></span>';
+}
+let view = { t0: MOCK_START, t1: MOCK_START + DAY };
+let size = { w: 0, h: 0 };
+// The whole stretch of time there is to look at.
+function range() {
+  if (mode === 'mock') return { t0: MOCK_START, t1: MOCK_START + DAY };
+  const now = Date.now(), first = total ? wasm.sv_first() : now - 5 * MINUTE, last = Math.max(now, total ? wasm.sv_last() : now);
+  const room = Math.max(2000, (last - first) * 0.02);
+  return { t0: first - room, t1: last + room };
+}
+// Live: the window follows "now". With real data that is the clock. The mock day pretends
+// it is 13:00 when the page loads.
+const liveEpoch = performance.now();
+let live = false, liveSpan = 30000;
+const liveNow = () => (mode === 'mock' ? Math.min(MOCK_START + DAY, MOCK_START + 13 * HOUR + (performance.now() - liveEpoch)) : Date.now());
+let selected = null;            // { time, channel, violation, correlation, chain: [{ time, channel }] }
+let hover = null;               // { x, y }
+let brush = null;               // { x0, x1 } while a time range is being dragged out
+const history = [];             // earlier views, for Back
+let lastFrame = { mode: 'density', cols: 0, offset: 0, binMs: 0 };
+let counts = new Uint32Array(0); // (events, violations) per lane per column for the last frame; reused between frames
+const laneRows = [];            // the stats element of each lane, by position
+// The lanes on screen, top to bottom, are the active set's channels.
+let laneChannels = [];          // lane position -> channel index
+let channelLane = [];
+// Colours people have given channels. Amber is not offered: it marks flagged events.
+const PALETTE = [['Default', ''], ['Blue', '#3291ff'], ['Teal', '#0ac7b4'], ['Green', '#62c073'], ['Purple', '#bf7af0'], ['Pink', '#f75f8f'], ['Red', '#ff6166']];
+// Colour is kept for meaning. Ordinary traffic is grey, channels that carry failures are
+// red, and flagged events are amber. People can still give a channel a colour of its own.
+const FAILURE = /fail|reject|error|declin|timeout|dead.?letter|dlq/i;
+const automaticColour = (channel) => (FAILURE.test(channel.type) ? COLOR.failure : COLOR.neutral);
+const brokerShort = (kind) => ({ kafka: 'Kafka', nats: 'NATS', sns: 'SNS', sqs: 'SQS', eventbridge: 'EventBridge' })[kind] || '';
+let colors = {};                // event type -> colour, only for channels given one
+let pins = new Set();           // event types pinned to the top
+let mixedBrokers = false;       // true when the lanes on screen come from more than one kind of broker
+let flowRank = [];              // channel index -> where it sits in the flow; lower is earlier
+let channelColor = [];          // channel index -> the colour its events are drawn in
+const softShades = new Map();
+function softOf(colour) {
+  if (!softShades.has(colour)) {
+    const n = parseInt(colour.slice(1), 16);
+    softShades.set(colour, 'rgba(' + (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', 0.42)');
+  }
+  return softShades.get(colour);
+}           // channel index -> lane position, or -1 if it is not in the set
+
+// ---- formatting ---------------------------------------------------------------
+const NUMBER = new Intl.NumberFormat('en-US');   // one shared formatter: much cheaper than toLocaleString per call
+const int = (n) => NUMBER.format(Math.round(n));
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const short = (n) => (n < 1000 ? int(n) : COMPACT.format(n));   // 300,809 -> 300.8K, where space is tight
+const pad = (n, width = 2) => String(n).padStart(width, '0');
+function clock(t, precision) {
+  const ms = Math.floor((((t + tz) % DAY) + DAY) % DAY);
+  const base = pad(Math.floor(ms / HOUR)) + ':' + pad(Math.floor(ms / MINUTE) % 60);
+  if (precision === 'minute') return base;
+  const seconds = base + ':' + pad(Math.floor(ms / 1000) % 60);
+  return precision === 'second' ? seconds : seconds + '.' + pad(ms % 1000, 3);
+}
+function duration(ms) {
+  if (ms >= HOUR) return (ms / HOUR).toFixed(ms >= 10 * HOUR ? 0 : 1) + ' h';
+  if (ms >= MINUTE) return (ms / MINUTE).toFixed(ms >= 10 * MINUTE ? 0 : 1) + ' min';
+  if (ms >= 1000) return (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + ' s';
+  return ms.toFixed(ms >= 10 ? 0 : 1) + ' ms';
+}
+function rate(count, spanMs) {
+  const perSecond = count / (spanMs / 1000);
+  if (perSecond >= 100) return int(perSecond) + '/s';
+  if (perSecond >= 1) return perSecond.toFixed(1) + '/s';
+  return (perSecond * 60).toFixed(1) + '/min';
+}
+
+// ---- view ---------------------------------------------------------------------
+function setView(t0, t1) {
+  const all = range(), span = Math.min(all.t1 - all.t0, Math.max(MIN_SPAN, t1 - t0));
+  t0 = Math.max(all.t0, Math.min(all.t1 - span, t0));
+  view = { t0, t1: t0 + span };
+  invalidate();
+}
+const msPerPx = () => (view.t1 - view.t0) / size.w;
+const timeAt = (x) => view.t0 + x * msPerPx();
+const xAt = (t) => (t - view.t0) / msPerPx();
+// Lanes have a fixed height. Pinned lanes stay at the top; the rest scroll under them.
+let laneHeight = 44, pinnedCount = 0, scrollTop = 0, compact = false;
+const pinnedBottom = () => AXIS_H + pinnedCount * laneHeight;
+const laneTop = (position) => AXIS_H + position * laneHeight - (position < pinnedCount ? 0 : scrollTop);
+function laneAt(y) {
+  if (y < AXIS_H) return -1;
+  if (y < pinnedBottom()) return Math.floor((y - AXIS_H) / laneHeight);
+  const position = Math.floor((y - AXIS_H + scrollTop) / laneHeight);
+  return position >= pinnedCount && position < laneChannels.length ? position : -1;
+}
+function layoutLanes() {
+  // Comfortable rows share the space, within limits. Compact rows are as small as stays readable.
+  laneHeight = compact ? 26 : Math.max(44, Math.min(76, Math.floor((size.h - AXIS_H) / Math.max(1, laneChannels.length))));
+  $('gutter').style.setProperty('--lane-h', laneHeight + 'px');
+  scrollTop = $('scroller').scrollTop;
+}
+
+function zoom(factor, anchorX) {
+  const anchor = timeAt(anchorX), span = (view.t1 - view.t0) * factor;
+  const all = range(), clamped = Math.min(all.t1 - all.t0, Math.max(MIN_SPAN, span));
+  if (live) { liveSpan = Math.min(mode === 'mock' ? 10 * MINUTE : 6 * HOUR, clamped); invalidate(); return; }   // zooming while live changes how much history shows
+  setView(anchor - (anchorX / size.w) * clamped, anchor - (anchorX / size.w) * clamped + clamped);
+}
+function setLive(on) {
+  live = on; glide = null; invalidate();
+  $('live').setAttribute('aria-pressed', String(on));
+}
+function remember() {
+  history.push({ ...view }); if (history.length > 50) history.shift();
+  $('back').disabled = false;
+}
+function back() {
+  const previous = history.pop();
+  $('back').disabled = history.length === 0;
+  if (previous) { setLive(false); setView(previous.t0, previous.t1); }
+}
+// ---- drawing ------------------------------------------------------------------
+// Two canvases. `canvas` holds the axis, bars and selection, which need an engine query.
+// `overlay` holds the crosshair and drag selection, which change on every pointer move and
+// need none. Frames are drawn only when something changed; nothing runs while idle.
+const FONT = { axis: '11px ' + css('--mono'), brush: '11.5px ' + css('--mono'), peak: '10px ' + css('--mono') };
+const AXIS_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 4 * HOUR];
+const STAT = { span: $('s-span'), visible: $('s-visible'), query: $('s-query'), frame: $('s-frame') };
+let frameQueued = false, inFrame = false, baseDirty = false, overlayDirty = false, textShownAt = 0, textTimer = 0;
+
+function queue() {
+  if (frameQueued || inFrame || !wasm) return;
+  frameQueued = true;
+  requestAnimationFrame(frame);
+}
+function invalidate() { baseDirty = true; queue(); }
+function invalidateOverlay() { overlayDirty = true; queue(); }
+// Writes to the page only when the text changed, so an unchanged frame causes no layout.
+function put(element, text, asHtml) {
+  if (element.shown === text) return;
+  element.shown = text;
+  if (asHtml) element.innerHTML = text; else element.textContent = text;
+}
+
+function resize() {
+  const box = $('stage').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  size = { w: Math.max(50, Math.floor(box.width)), h: Math.max(50, Math.floor(box.height)) };
+  for (const [element, context] of [[canvas, ctx], [overlay, octx]]) {
+    element.width = size.w * dpr; element.height = size.h * dpr;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  layoutLanes();
+  invalidate();
+}
+
+function drawAxis() {
+  const step = AXIS_STEPS.find((s) => s / msPerPx() >= 110) || 4 * HOUR;
+  const precision = step >= MINUTE ? 'minute' : step >= 1000 ? 'second' : 'milli';
+  ctx.font = FONT.axis; ctx.textBaseline = 'middle';
+  ctx.strokeStyle = COLOR.grid; ctx.fillStyle = COLOR.muted; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let t = Math.ceil((view.t0 + tz) / step) * step - tz; t <= view.t1; t += step) {   // ticks on round local times
+    const x = Math.round(xAt(t)) + 0.5;
+    ctx.moveTo(x, AXIS_H - 6); ctx.lineTo(x, size.h);
+    ctx.fillText(clock(t, precision), x + 6, AXIS_H / 2);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = COLOR.line; ctx.beginPath();
+  ctx.moveTo(0, AXIS_H - 0.5); ctx.lineTo(size.w, AXIS_H - 0.5);
+  ctx.stroke();
+}
+
+const BIN = 4;                  // density bars sit this many pixels apart: three of bar, one of gap
+const RULE = css('--border-strong');
+let heights = new Float32Array(0);   // bar heights for the lane being drawn; reused
+// Rounds a lane's busiest bar up to 1, 2 or 5 times a power of ten. Bars are scaled to
+// this, so the scale only changes when traffic changes a lot, not on every frame.
+function niceCeil(n) {
+  const power = Math.pow(10, Math.floor(Math.log10(n))), lead = n / power;
+  return (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 5 ? 5 : 10) * power;
+}
+
+function draw() {
+  if (!laneChannels.length) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size.w, size.h); return; }   // nothing has arrived yet
+  const frameStart = performance.now();
+  const lanes = names.length, lh = laneHeight, span = view.t1 - view.t0;
+
+  // Exact totals for the window: what the counters show, and what decides how to draw.
+  const visible = wasm.sv_bin(view.t0, view.t1, 1);
+  const totals = new Uint32Array(wasm.memory.buffer, wasm.sv_lanes_ptr(), lanes * 3).slice();
+
+  // Individual marks are drawn only while they would not overlap: few events in view, and
+  // no lane with more than about one every four pixels. Otherwise events are binned into
+  // bars whose height is the rate, so a busy lane shows its shape and not a solid block.
+  let busiest = 0;
+  for (const lane of laneChannels) if (totals[lane * 3] > busiest) busiest = totals[lane * 3];
+  const eventMode = visible <= EVENT_MODE_MAX && busiest <= size.w / 4;
+
+  // Bins sit on a fixed grid in time, not on the edge of the window. As a live window
+  // slides, each bar keeps its events and moves left; only the newest bar is still growing.
+  // (Bins tied to the window edge would re-divide the events on every frame.)
+  const binMs = span / Math.max(1, Math.floor(size.w / BIN)), gridStart = Math.floor(view.t0 / binMs) * binMs;
+  const cols = Math.floor(size.w / BIN) + 2;
+  const slide = ((gridStart - view.t0) / binMs) * BIN, offset = live ? slide : Math.round(slide);   // whole pixels keep a still view crisp
+  let peaks = null, events = null;
+  if (eventMode) {
+    const n = wasm.sv_visible(view.t0, view.t1, EVENT_MODE_MAX);
+    events = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), n * 6);
+  } else {
+    wasm.sv_bin(gridStart, gridStart + cols * binMs, cols);
+    // Copied into a reused buffer: the tooltip reads it later, after other engine calls.
+    if (counts.length !== lanes * cols * 2) counts = new Uint32Array(lanes * cols * 2);
+    counts.set(new Uint32Array(wasm.memory.buffer, wasm.sv_out_ptr(), counts.length));
+    peaks = new Uint32Array(wasm.memory.buffer, wasm.sv_lanes_ptr(), lanes * 3);
+    if (heights.length < cols) heights = new Float32Array(cols);
+  }
+  const queryMs = performance.now() - frameStart;
+
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size.w, size.h);
+  drawAxis();
+
+  const split = pinnedBottom(), scale = size.w / span, markH = Math.min(24, Math.round(lh * 0.5));
+  ctx.font = FONT.peak; ctx.textBaseline = 'top'; ctx.textAlign = 'right';
+  // Lanes that scroll are drawn first, clipped below the pinned ones; then the pinned ones.
+  // Bars are drawn straight onto the canvas. Collecting them into separate path objects
+  // made enough garbage to cause pauses of tens of milliseconds, and drawing each bar as
+  // its own rectangle was several times slower.
+  for (let region = 0; region < 2; region++) {
+    const scrolls = region === 0, from = scrolls ? pinnedCount : 0, to = scrolls ? laneChannels.length : pinnedCount;
+    if (from >= to) continue;
+    const floor = scrolls ? split : AXIS_H;
+    ctx.save();
+    if (scrolls) { ctx.beginPath(); ctx.rect(0, split, size.w, size.h - split); ctx.clip(); }
+
+    for (let position = from; position < to; position++) {
+      const top = laneTop(position);
+      if (top + lh <= floor || top >= size.h) continue;        // scrolled out of sight
+      ctx.fillStyle = COLOR.grid; ctx.fillRect(0, top + lh - 1, size.w, 1);
+      if (eventMode) continue;
+      const lane = laneChannels[position], busiestBar = peaks[lane * 3 + 2];
+      if (!busiestBar) continue;
+      const full = niceCeil(busiestBar), colour = channelColor[lane], base = lane * cols * 2;
+      const bottom = top + lh - 3, room = lh - (compact ? 7 : 16);
+      // Square-root scale, so a burst does not flatten ordinary traffic in the same lane.
+      // One path per lane for the bars, one for their bright top edges, one for flagged
+      // events: three fills, however many bars there are.
+      ctx.beginPath();
+      for (let col = 0; col < cols; col++) {
+        const count = counts[base + col * 2];
+        const height = heights[col] = count ? Math.max(1.5, Math.sqrt(count / full) * room) : 0;
+        if (height) ctx.rect(offset + col * BIN, bottom - height, BIN - 1, height);
+      }
+      ctx.fillStyle = softOf(colour); ctx.fill();
+      ctx.beginPath();
+      for (let col = 0; col < cols; col++) if (heights[col]) ctx.rect(offset + col * BIN, bottom - heights[col], BIN - 1, 1.5);
+      ctx.fillStyle = colour; ctx.fill();
+      if (peaks[lane * 3 + 1]) {
+        ctx.beginPath();
+        for (let col = 0; col < cols; col++) {
+          const bad = counts[base + col * 2 + 1];
+          if (!bad) continue;
+          const share = bad / counts[base + col * 2], badHeight = share >= 0.03 ? Math.max(2, share * heights[col]) : share * heights[col];
+          if (badHeight >= 0.75) ctx.rect(offset + col * BIN, bottom - badHeight, BIN - 1, badHeight);
+        }
+        ctx.fillStyle = COLOR.bad; ctx.fill();
+      }
+      // Each lane has its own scale, so say what a full-height bar stands for.
+      if (!compact) { ctx.fillStyle = COLOR.muted; ctx.fillText('max ' + rate(full, binMs), size.w - 8, top + 4); }
+    }
+    if (events) {
+      let colour = null;
+      for (let i = 0; i < events.length; i += 6) {
+        const position = channelLane[events[i + 1]];
+        if (position < from || position >= to) continue;
+        const top = laneTop(position);
+        if (top + lh <= floor || top >= size.h) continue;
+        const next = events[i + 2] ? COLOR.bad : channelColor[events[i + 1]];
+        if (next !== colour) ctx.fillStyle = colour = next;
+        ctx.fillRect(Math.round((events[i] - view.t0) * scale) - 1, top + (lh - markH) / 2, 2, markH);
+      }
+    }
+    ctx.restore();
+  }
+  ctx.textAlign = 'left';
+  if (pinnedCount) { ctx.fillStyle = RULE; ctx.fillRect(0, split - 1, size.w, 1); }
+  drawNotes(lh);
+  if (selected) drawSelection(lh);
+
+  // Text on the page is rewritten a few times a second while the view is moving, and once
+  // more when it settles. Rewriting it on every frame makes the browser lay out the page
+  // every frame.
+  const now = performance.now();
+  if (now - textShownAt >= 120) {
+    textShownAt = now;
+    clearTimeout(textTimer); textTimer = 0;
+    for (let position = 0; position < laneChannels.length; position++) {
+      const lane = laneChannels[position], count = totals[lane * 3], bad = totals[lane * 3 + 1], broker = mixedBrokers ? brokerShort(channels[lane].broker) : '';
+      put(laneRows[position], (broker ? broker + ' · ' : '') + rate(count, span) + ' · ' + short(count) + (bad ? ' · <span class="bad">' + short(bad) + ' bad</span>' : ''), true);
+    }
+    put(STAT.span, duration(span));
+    put(STAT.visible, int(visible));
+    put(STAT.query, queryMs.toFixed(2) + ' ms');
+    put(STAT.frame, (now - frameStart).toFixed(1) + ' ms');
+  } else if (!textTimer) {
+    textTimer = setTimeout(() => { textTimer = 0; textShownAt = 0; invalidate(); }, 140);
+  }
+  scheduleUrl();
+  lastFrame = { mode: eventMode ? 'events' : 'density', cols, offset, binMs };
+}
+
+function drawOverlay() {
+  octx.clearRect(0, 0, size.w, size.h);
+  if (brush) drawBrush();
+  if (hover && !dragging) {
+    octx.strokeStyle = COLOR.muted; octx.globalAlpha = 0.6; octx.lineWidth = 1; octx.beginPath();
+    octx.moveTo(hover.x + 0.5, AXIS_H); octx.lineTo(hover.x + 0.5, size.h); octx.stroke(); octx.globalAlpha = 1;
+  }
+  updateTip();
+}
+
+function drawSelection(lh) {
+  // The middle of a channel's lane, or null if it is not on screen: outside the set, or
+  // scrolled under the pinned lanes or off the bottom.
+  const middle = (channel) => {
+    const position = channelLane[channel];
+    if (position < 0) return null;
+    const y = laneTop(position) + lh / 2;
+    return (position >= pinnedCount && y < pinnedBottom()) || y > size.h ? null : y;
+  };
+  const steps = selected.chain.map((step) => ({ x: xAt(step.time), y: middle(step.channel) })).filter((step) => step.y !== null);
+  if (steps.length > 1) {
+    ctx.strokeStyle = COLOR.select; ctx.lineWidth = 1.5; ctx.beginPath();
+    steps.forEach((step, i) => { if (i) ctx.lineTo(step.x, step.y); else ctx.moveTo(step.x, step.y); });
+    ctx.stroke(); ctx.lineWidth = 1;
+    for (const step of steps) {
+      ctx.beginPath(); ctx.arc(step.x, step.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#000'; ctx.fill(); ctx.strokeStyle = COLOR.select; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
+    }
+  }
+  const own = middle(selected.channel);
+  if (own === null) return;
+  ctx.beginPath(); ctx.arc(xAt(selected.time), own, 5, 0, Math.PI * 2);
+  ctx.fillStyle = COLOR.select; ctx.fill();
+}
+
+function drawBrush() {
+  const left = Math.min(brush.x0, brush.x1), right = Math.max(brush.x0, brush.x1), span = (right - left) * msPerPx();
+  octx.fillStyle = 'rgba(50, 145, 255, 0.14)'; octx.fillRect(left, AXIS_H, right - left, size.h - AXIS_H);
+  octx.strokeStyle = COLOR.ok; octx.lineWidth = 1; octx.beginPath();
+  octx.moveTo(Math.round(left) + 0.5, AXIS_H); octx.lineTo(Math.round(left) + 0.5, size.h);
+  octx.moveTo(Math.round(right) + 0.5, AXIS_H); octx.lineTo(Math.round(right) + 0.5, size.h);
+  octx.stroke();
+
+  const precision = span >= 10 * MINUTE ? 'minute' : span >= 5000 ? 'second' : 'milli';
+  const label = clock(timeAt(left), precision) + ' → ' + clock(timeAt(right), precision) + '  ·  ' + duration(span);
+  octx.font = FONT.brush; octx.textBaseline = 'middle';
+  const width = octx.measureText(label).width + 16, x = Math.max(4, Math.min(size.w - width - 4, (left + right) / 2 - width / 2));
+  octx.fillStyle = '#0a0a0a'; octx.strokeStyle = COLOR.ok; octx.beginPath(); octx.roundRect(x + 0.5, AXIS_H + 6.5, width, 22, 5); octx.fill(); octx.stroke();
+  octx.fillStyle = COLOR.text; octx.fillText(label, x + 8, AXIS_H + 18);
+}
+
+// ---- hover --------------------------------------------------------------------
+function readEvent() {
+  const e = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), 6);
+  return { time: e[0], channel: e[1], violation: !!e[2], correlation: e[3], index: e[4], seq: e[5] };
+}
+function pickAt(x, y) {
+  const position = laneAt(y);
+  if (position < 0 || position >= laneChannels.length) return null;
+  return wasm.sv_pick(laneChannels[position], timeAt(x), 6 * msPerPx()) ? readEvent() : null;
+}
+
+let pointing = false;
+function setPointing(on) { if (on !== pointing) { pointing = on; canvas.classList.toggle('pointing', on); } }
+function hideTip() { setPointing(false); if (tip.shown !== null) { tip.shown = null; tip.style.display = 'none'; } }
+function updateTip() {
+  if (press && press.note && press.moved) {
+    const html = 'Move note to ' + clock(press.note.time, msPerPx() >= 1000 ? 'second' : 'milli');
+    if (tip.shown !== html) { if (tip.shown == null) tip.style.display = 'block'; tip.shown = html; tip.innerHTML = html; }
+    tip.style.transform = 'translate(' + Math.max(4, Math.min(size.w - 190, xAt(press.note.time) + 14)) + 'px,' + (AXIS_H + 4) + 'px)';
+    return;
+  }
+  if (!hover || dragging) return hideTip();
+  const note = noteAt(hover.x, hover.y);
+  if (note || hover.y < AXIS_H) {
+    // Over a note's flag or its ring: show what it says.
+    if (!note) return hideTip();
+    setPointing(true);
+    const html = esc(note.text.length > 90 ? note.text.slice(0, 90) + '…' : note.text) + (note.author ? ' <span class="dim">· ' + esc(note.author) + '</span>' : '')
+      + ' <span class="dim">· click to edit or delete, drag to move</span>';
+    if (tip.shown !== html) { if (tip.shown == null) tip.style.display = 'block'; tip.shown = html; tip.innerHTML = html; }
+    const y = hover.y < AXIS_H ? AXIS_H + 4 : Math.max(AXIS_H + 2, hover.y - 36);
+    tip.style.transform = hover.x > size.w * 0.6 ? 'translate(' + (hover.x - 12) + 'px,' + y + 'px) translateX(-100%)' : 'translate(' + (hover.x + 12) + 'px,' + y + 'px)';
+    return;
+  }
+  const position = laneAt(hover.y);
+  if (position < 0 || position >= laneChannels.length) return hideTip();
+  const lane = laneChannels[position];
+  const dot = ' <span class="dim">·</span> ';
+  let html;
+  if (lastFrame.mode === 'events') {
+    const event = pickAt(hover.x, hover.y);
+    if (!event) return hideTip();
+    setPointing(true);
+    html = names[lane] + dot + clock(event.time, 'milli') + (event.violation ? dot + '<span class="bad">' + words().tip + '</span>' : '');
+  } else {
+    setPointing(false);
+    const at = (lane * lastFrame.cols + Math.min(lastFrame.cols - 1, Math.max(0, Math.floor((hover.x - lastFrame.offset) / BIN)))) * 2;
+    const count = counts[at], bad = counts[at + 1];
+    html = names[lane] + dot + clock(timeAt(hover.x), msPerPx() >= 1000 ? 'second' : 'milli') + dot + int(count) + ' events <span class="dim">in ' + duration(lastFrame.binMs) + '</span>'
+      + (bad ? dot + '<span class="bad">' + int(bad) + ' ' + (bad === 1 ? words().one : words().many) + '</span>' : '');
+  }
+  if (tip.shown !== html) { if (tip.shown == null) tip.style.display = 'block'; tip.shown = html; tip.innerHTML = html; }
+  // Placed with a transform, flipped to the left of the pointer on the right half, so the
+  // browser never has to measure the tooltip.
+  const y = Math.max(AXIS_H + 2, hover.y - 34);
+  tip.style.transform = hover.x > size.w * 0.6
+    ? 'translate(' + (hover.x - 12) + 'px,' + y + 'px) translateX(-100%)'
+    : 'translate(' + (hover.x + 12) + 'px,' + y + 'px)';
+}
+
+// ---- filter -------------------------------------------------------------------
+// Filtering runs in the engine, on what it stores: the order (correlation), the channel an
+// event travels on, whether it violates its schema, and one property per event type.
+// Criteria combine with AND. There is one value per key: choosing another replaces it.
+let criteria = [];              // [{ key, value }]
+// Payload keys that identify the order. Live events are only correlated by these two.
+const orderKeys = () => (mode === 'mock' ? ['subject', 'correlationid', 'traceparent', 'orderId'] : ['correlationid', 'traceparent']);
+const orderId = (correlation) => 'ord_' + pad(correlation, 7);
+
+// The criterion a payload key stands for on this event, or null if it cannot be filtered on.
+function criterionFor(key, event) {
+  const own = channels[event.channel];
+  if (orderKeys().includes(key)) return event.correlationText ? { key: 'correlationid', value: event.correlationText } : null;
+  if (key === 'broker') return own.broker ? { key, value: own.broker } : null;
+  if (key === 'channel') return own.address ? { key, value: own.address } : null;
+  if (key === 'source') return own.source ? { key, value: own.source } : null;
+  if (key === 'type' || key === 'dataschema') return { key: 'type', value: own.name };
+  const field = own.fields.find((candidate) => candidate.name === key);
+  const value = field && field.values[wasm.sv_value(event.channel, event.index, field.index)];
+  return value === undefined ? null : { key, value };
+}
+function filterableKeys(event) {
+  const keys = ['source', 'type', 'dataschema', 'broker', 'channel', ...orderKeys(), ...channels[event.channel].fields.map((field) => field.name)];
+  return new Set(keys.filter((key) => criterionFor(key, event)));
+}
+const hasCriterion = (wanted) => !!wanted && criteria.some((c) => c.key === wanted.key && c.value === wanted.value);
+function activeKeys(event) {
+  return new Set([...filterableKeys(event)].filter((key) => hasCriterion(criterionFor(key, event))));
+}
+
+// What one channel shows under the criteria: null for nothing, otherwise the
+// [field, value] pairs its events must match (none means everything).
+function channelFilter(channel) {
+  const requires = [];
+  for (const { key, value } of criteria) {
+    if (key === 'correlationid' || key === 'is') continue;
+    if (key === 'broker') { if (channel.broker !== value) return null; }
+    else if (key === 'channel') { if (channel.address !== value) return null; }
+    else if (key === 'source') { if (channel.source !== value) return null; }
+    else if (key === 'type') { if (channel.name !== value) return null; }
+    else {
+      const field = channel.fields.find((candidate) => candidate.name === key), index = field ? field.values.indexOf(value) : -1;
+      if (index < 0) return null;
+      requires.push([field.index, index]);
+    }
+  }
+  return requires;
+}
+function markMuted() {
+  laneRows.forEach((row, position) => row.closest('.lane').classList.toggle('muted', !channelFilter(channels[laneChannels[position]])));
+}
+function applyCriteria() {
+  wasm.sv_filter_clear();
+  channels.forEach((channel, index) => {
+    const requires = channelLane[index] < 0 ? null : channelFilter(channel);   // channels outside the set are hidden too
+    if (!requires) wasm.sv_filter_exclude(index);
+    else for (const [field, value] of requires) wasm.sv_filter_require(index, field, value);
+  });
+  if (criteria.some((c) => c.key === 'is' && c.value === 'violation')) wasm.sv_filter_violations();
+  wasm.sv_filter_apply();
+  const order = criteria.find((c) => c.key === 'correlationid');
+  if (order) {
+    const id = mode === 'mock' ? Number(order.value.replace(/^ord_/, '')) : corrIds.get(order.value);
+    wasm.sv_filter_correlation(id === undefined ? 4294967294 : id);   // an unknown id matches nothing
+  }
+  markMuted();
+  renderChips();
+  if (selected && panelOpen()) showModal(selected);   // refresh which payload values are marked
+  invalidate();
+}
+function setCriterion(next) { criteria = criteria.filter((c) => c.key !== next.key).concat(next); applyCriteria(); }
+function removeCriterion(key) { criteria = criteria.filter((c) => c.key !== key); applyCriteria(); }
+function toggleCriterion(next) { if (!next) return; if (hasCriterion(next)) removeCriterion(next.key); else setCriterion(next); }
+
+// ---- event modal ----------------------------------------------------------------
+// Mock payloads, shaped as CloudEvents 1.0. The engine stores time, channel, violation and
+// correlation; the channel metadata (broker, address, source) also comes from the engine.
+// Deterministic hex digits, so every event of one order shares a trace id.
+function hex(seedValue, length) {
+  let x = seedValue >>> 0, out = '';
+  while (out.length < length) { x = (x * 1664525 + 1013904223) >>> 0; out += x.toString(16).padStart(8, '0'); }
+  return out.slice(0, length);
+}
+function mockPayload(event) {
+  let seed = ((event.correlation >= 0 ? event.correlation : Math.floor(event.time)) * 2654435761 + event.channel * 40503) >>> 0;
+  const next = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const orderId = event.correlation >= 0 ? 'ord_' + pad(event.correlation, 7) : undefined;
+  const name = names[event.channel], total = Math.round((5 + next() * 240) * 100) / 100;
+  // `info.field` is the one property the engine stores per event, so it is real and filterable.
+  const field = channels[event.channel].fields[0], F = field.name, V = field.values[wasm.sv_value(event.channel, event.index, field.index)];
+  const data =
+    name === 'orders.placed' ? { orderId, customerId: 'cus_' + Math.floor(next() * 90000 + 10000), total, currency: 'GBP', [F]: V, items: 1 + Math.floor(next() * 4) }
+    : name.startsWith('payments.') ? { orderId, paymentId: 'pay_' + Math.floor(next() * 1e8), amount: total, [F]: V, ...(name === 'payments.failed' ? { reason: ['insufficient_funds', 'gateway_timeout', 'card_declined'][Math.floor(next() * 3)] } : {}) }
+    : name === 'inventory.reserved' ? { orderId, [F]: V, lines: 1 + Math.floor(next() * 4) }
+    : name === 'shipments.created' ? { orderId, shipmentId: 'shp_' + Math.floor(next() * 1e7), [F]: V }
+    : name === 'notifications.sent' ? { orderId, [F]: V, template: 'order-shipped' }
+    : name === 'cart.updated' ? { cartId: 'crt_' + Math.floor(next() * 1e7), [F]: V, sku: 'SKU-' + Math.floor(next() * 9000 + 1000) }
+    : name === 'search.performed' ? { sessionId: 'ses_' + Math.floor(next() * 1e8), [F]: V, results: Math.floor(next() * 200), latencyMs: Math.floor(20 + next() * 180) }
+    : name === 'users.registered' ? { userId: 'usr_' + Math.floor(next() * 1e7), [F]: V }
+    : name === 'inventory.adjusted' ? { sku: 'SKU-' + Math.floor(next() * 9000 + 1000), delta: Math.floor(next() * 40) - 10, [F]: V }
+    : { actor: 'svc-' + ['orders', 'billing', 'gateway'][Math.floor(next() * 3)], [F]: V };
+  let finding = null;
+  if (event.violation) {
+    const numeric = Object.keys(data).find((key) => typeof data[key] === 'number');
+    if (numeric) { data[numeric] = String(data[numeric]); finding = { key: numeric, text: 'documented as number, sent as string' }; }
+    else { data.debugTrace = true; finding = { key: 'debugTrace', text: 'field is not in the documented schema' }; }
+  }
+  const id = 'evt_' + (seed >>> 0).toString(16).padStart(8, '0');
+  const channel = channels[event.channel];
+  const body = {
+    specversion: '1.0',
+    id,
+    source: channel.source,
+    type: 'com.example.' + name,
+    ...(orderId ? { subject: orderId } : {}),
+    time: '2026-11-30T' + clock(event.time, 'milli') + 'Z',
+    datacontenttype: 'application/json',
+    dataschema: 'https://schemas.example.com/' + name + '/1.0.0.json',
+    // Extension attributes: lower-case letters and digits only, per the specification.
+    broker: channel.broker,
+    channel: channel.address,
+    ...(orderId ? { correlationid: orderId, traceparent: '00-' + hex(event.correlation + 7, 32) + '-' + hex(seed, 16) + '-01' } : {}),
+    data,
+  };
+  return { finding, orderId, body };
+}
+
+function highlight(json, flagKey, clickable, active) {
+  return json.split('\n').map((line) => {
+    const match = line.match(/^(\s*)"([^"]+)": (.*?)(,?)$/);
+    if (!match) return '<span class="ln"><span class="p">' + esc(line) + '</span></span>';
+    const [, indent, key, value, comma] = match;
+    const kind = value.startsWith('"') ? 's' : /^(true|false|null)$/.test(value) ? 'b' : /^-?\d/.test(value) ? 'n' : 'p';
+    // Values the engine can filter on are buttons.
+    const shown = clickable.has(key)
+      ? '<button type="button" class="val' + (active.has(key) ? ' on' : '') + '" data-key="' + esc(key) + '" title="Filter the timeline by this value">' + esc(value) + '</button>'
+      : esc(value);
+    return '<span class="ln' + (key === flagKey ? ' flag' : '') + '">' + indent + '<span class="k">"' + esc(key) + '"</span><span class="p">: </span><span class="' + kind + '">' + shown + '</span><span class="p">' + comma + '</span></span>';
+  }).join('');
+}
+
+function select(event, open = true) {
+  selected = event; invalidate();
+  if (!event) { closePanel(); return; }
+  event.chain = [];
+  if (event.correlation >= 0) {
+    const n = wasm.sv_follow(event.correlation);
+    const steps = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), n * 3);
+    for (let i = 0; i < n * 3; i += 3) event.chain.push({ time: steps[i], channel: steps[i + 1], index: steps[i + 2] });
+    if (mode === 'mock') event.correlationText = orderId(event.correlation);
+  }
+  if (open) showModal(event);
+}
+
+const panelOpen = () => modal.classList.contains('open');
+function closePanel() { modal.classList.remove('open'); $('resizer').classList.remove('open'); modal.innerHTML = ''; }
+
+// ---- panel width ----------------------------------------------------------------
+const PANEL_DEFAULT = 440, PANEL_MIN = 320, PANEL_KEY = 'streamview.panelWidth';
+function setPanelWidth(width, save = true) {
+  const most = Math.max(PANEL_MIN, Math.min(960, window.innerWidth - 420));   // always leave room for the timeline
+  const clamped = Math.round(Math.max(PANEL_MIN, Math.min(most, width)));
+  modal.style.width = clamped + 'px';
+  $('resizer').setAttribute('aria-valuenow', clamped);
+  if (save) { try { localStorage.setItem(PANEL_KEY, clamped); } catch (error) { /* storage unavailable */ } }
+}
+(function setUpResizer() {
+  const handle = $('resizer');
+  let drag = null;
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, width: modal.getBoundingClientRect().width };
+    handle.classList.add('active'); document.body.style.userSelect = 'none'; document.body.style.cursor = 'col-resize';
+    try { handle.setPointerCapture(e.pointerId); } catch (error) { /* pointer already gone */ }
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', (e) => { if (drag) setPanelWidth(drag.width + (drag.x - e.clientX), false); });
+  const finish = () => {
+    if (!drag) return;
+    drag = null; handle.classList.remove('active'); document.body.style.userSelect = ''; document.body.style.cursor = '';
+    setPanelWidth(modal.getBoundingClientRect().width);
+  };
+  handle.addEventListener('pointerup', finish);
+  handle.addEventListener('pointercancel', finish);
+  handle.addEventListener('dblclick', () => setPanelWidth(PANEL_DEFAULT));
+  handle.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0;
+    if (step) { e.preventDefault(); setPanelWidth(modal.getBoundingClientRect().width + step); }
+  });
+  let stored = NaN;
+  try { stored = Number(localStorage.getItem(PANEL_KEY)); } catch (error) { /* storage unavailable */ }
+  setPanelWidth(stored >= PANEL_MIN ? stored : PANEL_DEFAULT, false);
+})();
+
+// Scrolls the timeline so `time` is centred, keeping the current zoom.
+let glide = null;
+function glideTo(time) {
+  const all = range(), span = view.t1 - view.t0, target = Math.max(all.t0, Math.min(all.t1 - span, time - span / 2));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setView(target, target + span); return; }
+  glide = { from: view.t0, to: target, span, start: performance.now() };
+  queue();
+}
+
+// Live mode: fetches the stored CloudEvent. The store writes in batches, so an event that
+// has only just arrived may take a moment to be readable.
+function loadPayload(event, attempt = 0) {
+  payloads.set(event.seq, { pending: true });
+  fetch('/api/event/' + event.seq)
+    .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+    .then((stored) => {
+      const split = stored.violation ? stored.violation.indexOf(': ') : -1;
+      const finding = split > 0 ? { key: stored.violation.slice(0, split), text: stored.violation.slice(split + 2) } : null;
+      payloads.set(event.seq, { body: stored.event, finding });
+      if (selected === event) showModal(event);
+    })
+    .catch(() => {
+      if (attempt < 6) setTimeout(() => loadPayload(event, attempt + 1), 250);
+      else { payloads.set(event.seq, { failed: true }); if (selected === event) showModal(event); }
+    });
+}
+// The event's CloudEvent and what is wrong with it, or a state while it loads.
+function eventDetails(event) {
+  if (mode === 'mock') return mockPayload(event);
+  const stored = payloads.get(event.seq);
+  if (!stored) { loadPayload(event); return { pending: true }; }
+  if (stored.body && event.correlation >= 0 && !event.correlationText) {
+    // The server correlates on `correlationid`, or failing that the trace id.
+    event.correlationText = stored.body.correlationid || String(stored.body.traceparent || '').slice(3, 35) || null;
+    if (event.correlationText) corrIds.set(event.correlationText, event.correlation);
+  }
+  return stored;
+}
+
+function showModal(event) {
+  const scrolled = panelOpen() && modal.querySelector('.m-body') ? modal.querySelector('.m-body').scrollTop : 0;
+  const { finding, body, pending, failed } = eventDetails(event), channel = channels[event.channel], label = words();
+  const json = body ? JSON.stringify(body, null, 2) : '';
+  const first = event.chain.length ? event.chain[0].time : event.time;
+  const trace = event.chain.map((step, index) => {
+    const current = step.index === event.index && step.channel === event.channel;
+    return '<li><button type="button" data-step="' + index + '"' + (current ? ' class="current" aria-current="true"' : '') + '>'
+      + '<span class="node"></span><span class="label">' + esc(names[step.channel]) + '</span>'
+      + '<span class="step">' + clock(step.time, 'milli') + '</span><span class="offset">+' + duration(step.time - first) + '</span></button></li>';
+  }).join('');
+  const where = [brokerOf(channel.broker).label, channel.address].filter(Boolean).join(' · ');
+  const cell = (name, value) => '<div><dt>' + name + '</dt><dd>' + (value ? esc(value) : '<span class="p">none</span>') + '</dd></div>';
+
+  modal.innerHTML =
+    '<div class="m-head">' + brokerIcon(channel.broker, 40) + '<div class="m-title"><h2 id="m-name">' + esc(channel.name) + '</h2>'
+    + '<div class="m-sub"><span class="badge ' + (event.violation ? 'warn">' + label.bad : 'good">' + label.good) + '</span><span>' + esc(where) + '</span></div></div>'
+    + '<button class="icon-button" type="button" id="m-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>'
+    + '<div class="m-body">'
+    + (finding ? '<div class="callout"><b>' + label.callout + '</b> <code>' + esc(finding.key) + '</code>: ' + esc(finding.text) + '.</div>' : '')
+    + (body ? '<dl class="meta">' + cell('Type', body.type) + cell('Source', body.source) + cell('Time', clock(event.time, 'milli')) + cell('ID', body.id)
+        + cell('Correlation', event.correlationText) + cell('Size', new Blob([JSON.stringify(body)]).size + ' B') + '</dl>' : '')
+    + (event.chain.length > 1 ? '<h3>Trace · ' + event.chain.length + ' events · ' + duration(event.chain[event.chain.length - 1].time - first) + '</h3><ol class="trace">' + trace + '</ol>' : '')
+    + (body
+      ? '<h3>CloudEvent · specversion ' + esc(body.specversion || '?') + ' <button type="button" id="m-copy">Copy JSON</button></h3>'
+        + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
+        + '<pre class="code">' + highlight(json, finding && finding.key, filterableKeys(event), activeKeys(event)) + '</pre>'
+      : '<p class="hint" style="margin-top: 20px">' + (pending ? 'Loading the event…' : failed ? 'This event could not be loaded from the store.' : '') + '</p>')
+    + '</div>';
+
+  $('m-close').onclick = closePanel;
+  if (body) {
+    modal.querySelector('pre.code').onclick = (e) => {
+      const value = e.target.closest('[data-key]');
+      if (value) toggleCriterion(criterionFor(value.dataset.key, event));
+    };
+    $('m-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(json); $('m-copy').textContent = 'Copied'; } catch (error) { $('m-copy').textContent = 'Copy failed'; }
+      setTimeout(() => { if ($('m-copy')) $('m-copy').textContent = 'Copy JSON'; }, 1400);
+    };
+  }
+  for (const button of modal.querySelectorAll('[data-step]')) {
+    button.onclick = () => {
+      const step = event.chain[Number(button.dataset.step)];
+      if (!wasm.sv_event(step.channel, step.index)) return;   // a trace step opens even if the filter hides it
+      if (live) setLive(false);
+      select(readEvent());
+      glideTo(step.time);
+    };
+  }
+  modal.classList.add('open'); $('resizer').classList.add('open');
+  modal.querySelector('.m-body').scrollTop = scrolled;
+}
+
+// ---- input ----------------------------------------------------------------------
+let dragging = false, press = null;
+// Position inside the canvas, in CSS pixels.
+function at(e) { const box = canvas.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top }; }
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault(); glide = null;
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { if (live) setLive(false); const shift = e.deltaX * msPerPx(); setView(view.t0 + shift, view.t1 + shift); }
+  else zoom(Math.exp(e.deltaY * 0.0018), at(e).x);
+}, { passive: false });
+canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.ctrlKey) return; glide = null; press = { ...at(e), t0: view.t0, t1: view.t1, pan: e.shiftKey }; press.note = placingNote ? null : noteAt(press.x, press.y); try { canvas.setPointerCapture(e.pointerId); } catch (error) { /* pointer already gone */ } });
+canvas.addEventListener('pointermove', (e) => {
+  hover = at(e);
+  if (press && press.note) {
+    // Dragging a note's flag moves the note to another time.
+    if (press.moved || Math.abs(hover.x - press.x) > 3) {
+      if (!press.moved) { press.moved = true; canvas.classList.add('dragging'); closeNote(); if (live) setLive(false); }
+      const all = range();
+      press.note.time = Math.max(all.t0, Math.min(all.t1, timeAt(Math.max(0, Math.min(size.w, hover.x)))));
+      invalidate(); invalidateOverlay();
+    }
+    return;
+  }
+  if (press && (dragging || Math.abs(hover.x - press.x) > 3)) {
+    if (!dragging) { dragging = true; if (press.pan) canvas.classList.add('dragging'); if (live) { setLive(false); press.t0 = view.t0; press.t1 = view.t1; } }
+    if (press.pan) {
+      const shift = (press.x - hover.x) * (press.t1 - press.t0) / size.w;
+      setView(press.t0 + shift, press.t1 + shift);
+    } else {
+      brush = { x0: press.x, x1: Math.max(0, Math.min(size.w, hover.x)) };
+    }
+  }
+  invalidateOverlay();   // the crosshair and selection live on the overlay: no engine query needed
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (press && press.note && press.moved) { saveNotes(); cancelDrag(); return; }   // a note was dragged to a new time
+  if (press && !dragging) {
+    // A click on a note's flag opens it; a click while adding a note places one.
+    const point = at(e), note = noteAt(point.x, point.y);
+    if (note || placingNote) { openNote(note || { id: null, time: timeAt(point.x), channel: laneAt(point.y) >= 0 ? channels[laneChannels[laneAt(point.y)]].type : null }, point.x); cancelDrag(); return; }
+  }
+  if (press && !dragging && lastFrame.mode === 'events') {
+    const point = at(e), event = pickAt(point.x, point.y);
+    if (event) { if (live) setLive(false); select(event); } else if (selected) select(null);
+  }
+  if (brush && Math.abs(brush.x1 - brush.x0) >= 4) {
+    const t0 = timeAt(Math.min(brush.x0, brush.x1)), t1 = timeAt(Math.max(brush.x0, brush.x1));
+    remember(); setView(t0, t1);
+  }
+  cancelDrag();
+});
+function cancelDrag() { press = null; dragging = false; brush = null; canvas.classList.remove('dragging'); invalidateOverlay(); }
+canvas.addEventListener('pointercancel', cancelDrag);
+canvas.addEventListener('pointerleave', () => { hover = null; invalidateOverlay(); });
+canvas.addEventListener('dblclick', (e) => { if (lastFrame.mode !== 'events') zoom(0.2, at(e).x); });
+window.addEventListener('keydown', (e) => {
+  const typing = e.target instanceof HTMLInputElement;
+  if (e.key === 'Escape' && typing && e.target.closest('#note-pop')) { closeNote(); setPlacing(false); }
+  else if (e.key === 'Escape' && typing) e.target.blur();
+  else if (e.key === 'Escape' && (placingNote || !$('note-pop').hidden)) { if (!typing) closeNote(); setPlacing(false); }
+  else if (e.key === 'Escape' && press) cancelDrag();
+  else if (e.key === 'Escape' && panelOpen()) closePanel();
+  else if (e.key === '/' && !typing) { e.preventDefault(); q.focus(); }
+});
+
+// ---- search box: build filters, or go to an order ---------------------------------
+const q = $('q'), suggestBox = $('suggest'), chipBox = $('chips');
+const placeholder = () => 'Filter by broker, channel, type…  or find ' + (mode === 'mock' ? 'an order' : 'a correlation ID');
+let suggested = [], activeIndex = 0, keyListCache = null;
+
+function renderChips() {
+  chipBox.innerHTML = criteria.map((c) =>
+    '<span class="chip"><span class="k">' + esc(c.key) + ':</span>' + esc(c.value)
+    + '<button type="button" data-remove="' + esc(c.key) + '" aria-label="Remove filter ' + esc(c.key) + ':' + esc(c.value) + '"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>').join('');
+  q.placeholder = criteria.length ? 'Add a filter…' : placeholder();
+}
+
+// Zooms to an order and opens it. Returns false if no such order exists.
+function goToOrder(correlation) {
+  if (!wasm.sv_find(correlation)) return false;
+  const event = readEvent();
+  setLive(false); select(event);
+  // Frame the whole order: first event to last, with some room either side.
+  const first = event.chain[0].time, last = event.chain[event.chain.length - 1].time, room = Math.max(1500, (last - first) * 0.15);
+  glide = null; remember(); setView(first - room, last + room);
+  return true;
+}
+
+function keyList() {
+  if (keyListCache) return keyListCache;
+  const fields = [...new Set(channels.flatMap((channel) => channel.fields.map((field) => field.name)))];
+  const any = (pick) => channels.some(pick);
+  return keyListCache = [
+    ...(any((c) => c.broker) ? [{ key: 'broker', hint: 'Kafka, SNS, SQS or EventBridge' }] : []),
+    ...(any((c) => c.address) ? [{ key: 'channel', hint: 'Topic, queue or bus' }] : []),
+    { key: 'type', hint: 'Event type' },
+    { key: 'source', hint: 'Producing service' },
+    { key: 'is', hint: 'violation: ' + words().tip },
+    { key: 'correlationid', hint: mode === 'mock' ? 'One order, such as ord_0156135' : 'One correlation or trace ID' },
+    ...fields.map((name) => ({ key: name, hint: 'data.' + name + ' on ' + channels.filter((c) => c.fields.some((field) => field.name === name)).map((c) => c.name).join(', ') })),
+  ];
+}
+function valuesFor(key) {
+  const unique = (pick, hint) => [...new Map(channels.filter(pick).map((c) => [pick(c), { value: pick(c), hint: hint(c) }])).values()];
+  const count = (test) => { const n = channels.filter(test).length; return n + (n === 1 ? ' channel' : ' channels'); };
+  if (key === 'broker') return unique((c) => c.broker, (c) => brokerOf(c.broker).label.replace(/ \w+$/, '') + ' · ' + count((o) => o.broker === c.broker));
+  if (key === 'channel') return unique((c) => c.address, (c) => brokerOf(c.broker).label + ' · ' + count((o) => o.address === c.address));
+  if (key === 'source') return unique((c) => c.source, (c) => count((o) => o.source === c.source));
+  if (key === 'type') return channels.map((c) => ({ value: c.name, hint: c.source }));
+  if (key === 'is') return [{ value: 'violation', hint: words().callout }];
+  const values = new Map();
+  for (const c of channels) for (const field of c.fields) if (field.name === key) for (const value of field.values) values.set(value, { value, hint: (values.has(value) ? values.get(value).hint + ', ' : '') + c.name });
+  return [...values.values()];
+}
+// Ways to use a correlation id: go to it, or filter to it. Mock ids are checked at once.
+// Live ids are text the server has to look up, which happens when one is chosen.
+function correlationSuggestions(text, withJump) {
+  if (mode === 'mock') {
+    const match = text.match(/^(?:ord_)?(\d{1,10})$/i);
+    if (!match || Number(match[1]) >= 4294967295) return [];
+    const correlation = Number(match[1]), id = orderId(correlation);
+    if (!wasm.sv_find(correlation)) return [{ kind: 'none', label: 'No order ' + id }];
+    return [
+      ...(withJump ? [{ kind: 'jump', label: 'Go to order ' + id, hint: 'Zoom to its events and open it', correlation }] : []),
+      { kind: 'add', key: 'correlationid', value: id, hint: 'Show only this order' },
+    ];
+  }
+  if (!text) return [];
+  return [
+    ...(withJump ? [{ kind: 'jump', label: 'Go to correlation ID ' + text, hint: 'Zoom to its events and open it', lookup: text }] : []),
+    { kind: 'add', key: 'correlationid', value: text, hint: 'Show only events with this ID', lookup: text },
+  ];
+}
+function buildSuggestions(text) {
+  const typed = text.trim(), lower = typed.toLowerCase(), colon = typed.indexOf(':');
+  if (colon >= 0) {
+    const key = lower.slice(0, colon), partial = typed.slice(colon + 1).trim();
+    if (key === 'correlationid') return { head: 'Correlation', items: correlationSuggestions(partial, false) };
+    return { head: 'Values for ' + key, items: valuesFor(key).filter((v) => v.value.toLowerCase().includes(partial.toLowerCase())).map((v) => ({ kind: 'add', key, value: v.value, hint: v.hint })) };
+  }
+  const items = [];
+  for (const entry of keyList()) if (entry.key.startsWith(lower)) items.push({ kind: 'key', key: entry.key, hint: entry.hint });
+  // A value typed on its own, such as "kafka" or "paypal", also finds its filter.
+  if (lower.length >= 2) for (const entry of keyList()) for (const v of valuesFor(entry.key)) if (v.value.toLowerCase().includes(lower)) items.push({ kind: 'add', key: entry.key, value: v.value, hint: v.hint });
+  // A mock order id is recognisable, so it goes first. Live ids are free text, so they go last.
+  const correlations = correlationSuggestions(typed, true);
+  return { head: typed ? 'Matches' : 'Filter by', items: mode === 'mock' ? correlations.concat(items) : items.concat(correlations) };
+}
+
+function renderSuggestions(head, items) {
+  suggested = items;
+  activeIndex = Math.max(0, Math.min(activeIndex, items.length - 1));
+  if (items.length && items[activeIndex].kind === 'none') activeIndex = Math.min(items.length - 1, 1);
+  const label = (item) =>
+    item.kind === 'key' ? '<span><span class="k">' + esc(item.key) + ':</span></span>'
+    : item.kind === 'add' ? '<span><span class="k">' + esc(item.key) + ':</span>' + esc(item.value) + '</span>'
+    : '<span class="plain">' + esc(item.label) + '</span>';
+  suggestBox.innerHTML = '<li class="head" role="presentation">' + esc(items.length ? head : 'No matching filters') + '</li>'
+    + items.map((item, index) => '<li role="option" id="sg-' + index + '" data-index="' + index + '"' + (item.kind === 'none' ? ' class="none" aria-disabled="true"' : '') + ' aria-selected="' + (index === activeIndex && item.kind !== 'none') + '">'
+      + label(item) + '<span class="hint">' + esc(item.hint || '') + '</span></li>').join('');
+  suggestBox.hidden = false;
+  q.setAttribute('aria-expanded', 'true');
+  if (items.length) q.setAttribute('aria-activedescendant', 'sg-' + activeIndex); else q.removeAttribute('aria-activedescendant');
+  const active = suggestBox.querySelector('[aria-selected="true"]');
+  if (active) active.scrollIntoView({ block: 'nearest' });
+}
+function refreshSuggestions() { const { head, items } = buildSuggestions(q.value); renderSuggestions(head, items); }
+function closeSuggestions() { suggestBox.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); }
+
+// Asks the server for the engine's id for a correlation text. Null if it has seen none.
+async function resolveCorrelation(text) {
+  if (corrIds.has(text)) return corrIds.get(text);
+  const response = await fetch('/api/correlation?value=' + encodeURIComponent(text)).catch(() => null);
+  if (!response || !response.ok) return null;
+  const { id } = await response.json();
+  corrIds.set(text, id);
+  return id;
+}
+async function choose(item) {
+  if (!item || item.kind === 'none') return;
+  if (item.kind === 'key') { q.value = item.key + ':'; activeIndex = 0; refreshSuggestions(); return; }
+  let correlation = item.correlation;
+  if (item.lookup !== undefined) {
+    correlation = await resolveCorrelation(item.lookup);
+    if (correlation === null || !wasm.sv_find(correlation)) { activeIndex = 0; renderSuggestions('', [{ kind: 'none', label: 'No events with the correlation ID ' + item.lookup }]); return; }
+  }
+  if (item.kind === 'add') { setCriterion({ key: item.key, value: item.value }); q.value = ''; activeIndex = 0; refreshSuggestions(); }
+  else if (item.kind === 'jump') { goToOrder(correlation); q.value = ''; q.blur(); }
+}
+
+q.addEventListener('focus', () => { activeIndex = 0; refreshSuggestions(); });
+q.addEventListener('input', () => { activeIndex = 0; refreshSuggestions(); });
+q.addEventListener('blur', closeSuggestions);
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (suggestBox.hidden) { refreshSuggestions(); return; }
+    const step = e.key === 'ArrowDown' ? 1 : -1, n = suggested.length;
+    for (let tries = 0; tries < n; tries++) { activeIndex = (activeIndex + step + n) % n; if (suggested[activeIndex].kind !== 'none') break; }
+    refreshSuggestions();
+  } else if (e.key === 'Enter' || (e.key === 'Tab' && q.value.trim() && !suggestBox.hidden && suggested.length)) {
+    e.preventDefault();
+    choose(suggested[activeIndex]);
+  } else if (e.key === 'Backspace' && q.value === '' && criteria.length) {
+    removeCriterion(criteria[criteria.length - 1].key);
+    refreshSuggestions();
+  }
+});
+// Keep focus in the input while the pointer is used on the list or the chips.
+suggestBox.addEventListener('mousedown', (e) => e.preventDefault());
+suggestBox.addEventListener('click', (e) => { const row = e.target.closest('[data-index]'); if (row) choose(suggested[Number(row.dataset.index)]); });
+chipBox.addEventListener('mousedown', (e) => e.preventDefault());
+chipBox.addEventListener('click', (e) => { const button = e.target.closest('[data-remove]'); if (button) removeCriterion(button.dataset.remove); });
+$('search').addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) { e.preventDefault(); q.focus(); } });
+renderChips();
+
+const jump = (rangeOf) => () => { remember(); setLive(false); const [t0, t1] = rangeOf(); setView(t0, t1); };
+$('back').onclick = back;
+$('live').onclick = () => { if (!live) remember(); setLive(!live); };
+
+// Labels, jump buttons and time display that differ between the mock day and live data.
+function setUpMode() {
+  const mock = mode === 'mock', M = MOCK_START, ago = (ms) => () => [Date.now() - ms, Date.now()];
+  tz = mock ? 0 : -new Date().getTimezoneOffset() * MINUTE;
+  liveSpan = mock ? 30000 : MINUTE;
+  const presets = mock
+    ? [['Full day', () => [M, M + DAY]], ['Bad deploy · 10:00', () => [M + 9.75 * HOUR, M + 11 * HOUR]],
+       ['Payment outage · 15:20', () => [M + 15 * HOUR + 10 * MINUTE, M + 16 * HOUR]], ['Single events', () => [M + 13 * HOUR, M + 13 * HOUR + 4000]]]
+    : [['All', () => { const all = range(); return [all.t0, all.t1]; }], ['Last hour', ago(HOUR)], ['Last 5 min', ago(5 * MINUTE)], ['Last 30 s', ago(30000)]];
+  presets.forEach(([label, rangeOf], index) => { const button = $('p' + index); button.textContent = label; button.onclick = jump(rangeOf); });
+  $('crumb').textContent = mock ? 'order-system' : location.host;
+  $('pill').textContent = mock ? 'Mock data' : 'Connecting…';
+  $('legend-bad').textContent = words().legend;
+  renderChips();
+  $('loading').innerHTML = mock ? 'Generating a day of mock traffic…'
+    : '<div>Waiting for events.<br>Send CloudEvents to <code>POST ' + esc(location.origin) + '/events</code><br>or pipe them in: <code>streamview mock | streamview serve -</code></div>';
+}
+
+// Reads the channel list from the engine and rebuilds the lanes. Channels, fields and
+// values appear as data arrives, so this runs again whenever they change.
+function loadMeta() {
+  metaVersion = wasm.sv_meta_version();
+  const length = wasm.sv_meta();
+  channels = JSON.parse(new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, wasm.sv_text_ptr(), length)));
+  // Types often share a prefix such as "com.example."; lanes show the part that differs.
+  const parts = channels.map((channel) => channel.name.split('.'));
+  let shared = 0;
+  while (parts.length > 1 && parts.every((part) => part.length > shared + 1 && part[shared] === parts[0][shared])) shared++;
+  channels.forEach((channel, index) => { channel.type = channel.name; channel.name = parts[index].slice(shared).join('.'); });
+  names = channels.map((channel) => channel.name);
+
+  keyListCache = null;
+  buildLanes();
+}
+
+// ---- sets -------------------------------------------------------------------------
+// A set is a named group of channels: { id, name, channels: [event type, ...] }.
+// "All channels" is always there and is not stored. In live mode sets are saved on the
+// server, so everyone looking at it shares them; the mock day keeps them in this browser.
+let sets = [], activeSet = null;   // activeSet: a set id, or null for all channels
+const activeKey = () => 'streamview.activeSet.' + mode + '.' + location.host;
+const currentSet = () => sets.find((set) => set.id === activeSet) || null;
+
+async function loadSets() {
+  let stored = null;
+  try {
+    stored = shared() ? await fetch('/api/sets').then((response) => response.json()) : JSON.parse(localStorage.getItem(localKey('sets')));
+  } catch (error) { /* nothing saved, or storage unavailable */ }
+  if (!stored && demo && readOnly) {
+    // A hosted demo: every visitor starts with the same two examples.
+    const type = (name) => 'com.example.' + name;
+    stored = [
+      { id: 'example-order-flow', name: 'Order flow', channels: ['orders.placed', 'inventory.reserved', 'payments.authorized', 'payments.captured', 'shipments.created', 'notifications.sent'].map(type) },
+      { id: 'example-payments', name: 'Payments', channels: ['payments.authorized', 'payments.captured', 'payments.failed'].map(type) },
+    ];
+  }
+  if (!stored && mode === 'mock') {
+    // Two examples, so the idea is visible in the demo. They can be edited or deleted.
+    stored = [
+      { id: 'example-order-flow', name: 'Order flow', channels: ['orders.placed', 'inventory.reserved', 'payments.authorized', 'payments.captured', 'shipments.created', 'notifications.sent'] },
+      { id: 'example-payments', name: 'Payments', channels: ['payments.authorized', 'payments.captured', 'payments.failed'] },
+    ];
+  }
+  try {
+    const saved = shared() ? await fetch('/api/colors').then((response) => response.json()) : JSON.parse(localStorage.getItem(localKey('colors')));
+    colors = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  } catch (error) { colors = {}; }
+  // Only colours from the palette are used, whatever was stored.
+  for (const type of Object.keys(colors)) if (!PALETTE.some(([, colour]) => colour === colors[type])) delete colors[type];
+  try {
+    const saved = shared() ? await fetch('/api/pins').then((response) => response.json()) : JSON.parse(localStorage.getItem(localKey('pins')));
+    pins = new Set(Array.isArray(saved) ? saved.filter((type) => typeof type === 'string') : []);
+  } catch (error) { pins = new Set(); }
+  try { compact = !!localStorage.getItem('streamview.compact'); } catch (error) { /* storage unavailable */ }
+  applyDensity();
+  sets = (Array.isArray(stored) ? stored : []).filter((set) => set && typeof set.id === 'string' && typeof set.name === 'string' && Array.isArray(set.channels));
+  try { activeSet = localStorage.getItem(activeKey()); } catch (error) { /* storage unavailable */ }
+  if (!currentSet()) activeSet = null;
+}
+function saveSets() {
+  if (shared()) {
+    fetch('/api/sets', { method: 'PUT', body: JSON.stringify(sets) }).then((response) => { if (!response.ok) throw new Error(); })
+      .catch(() => { $('pill').textContent = 'Could not save sets'; });
+  } else {
+    try { localStorage.setItem(localKey('sets'), JSON.stringify(sets)); } catch (error) { /* storage unavailable */ }
+  }
+}
+function savePins() {
+  if (shared()) {
+    fetch('/api/pins', { method: 'PUT', body: JSON.stringify([...pins]) }).then((response) => { if (!response.ok) throw new Error(); })
+      .catch(() => { $('pill').textContent = 'Could not save pins'; });
+  } else {
+    try { localStorage.setItem(localKey('pins'), JSON.stringify([...pins])); } catch (error) { /* storage unavailable */ }
+  }
+}
+function saveColors() {
+  if (shared()) {
+    fetch('/api/colors', { method: 'PUT', body: JSON.stringify(colors) }).then((response) => { if (!response.ok) throw new Error(); })
+      .catch(() => { $('pill').textContent = 'Could not save colours'; });
+  } else {
+    try { localStorage.setItem(localKey('colors'), JSON.stringify(colors)); } catch (error) { /* storage unavailable */ }
+  }
+}
+
+// ---- channel colour ----------------------------------------------------------------
+const colourMenu = $('colour-menu');
+let colouring = null;           // the channel the menu is open for
+function openColourMenu(channel, anchor) {
+  colouring = channel;
+  const current = colors[channel.type] || '';
+  colourMenu.innerHTML = '<div class="title">Colour for <b>' + esc(channel.name) + '</b></div><div class="swatches">'
+    + PALETTE.map(([name, colour]) => '<button type="button" data-colour="' + colour + '" style="--c: ' + (colour || automaticColour(channel)) + '" aria-pressed="' + (colour === current) + '" aria-label="' + name + '" title="' + name + '"></button>').join('')
+    + '</div>';
+  colourMenu.hidden = false;
+  const box = anchor.getBoundingClientRect();
+  colourMenu.style.left = box.left + 'px';
+  colourMenu.style.top = Math.min(window.innerHeight - colourMenu.offsetHeight - 8, box.bottom + 6) + 'px';
+  colourMenu.querySelector('[aria-pressed="true"]').focus();
+}
+function closeColourMenu() { colourMenu.hidden = true; colouring = null; }
+colourMenu.addEventListener('click', (e) => {
+  const swatch = e.target.closest('[data-colour]');
+  if (!swatch || !colouring) return;
+  if (!swatch.dataset.colour) delete colors[colouring.type]; else colors[colouring.type] = swatch.dataset.colour;
+  saveColors(); closeColourMenu(); buildLanes();
+});
+document.addEventListener('pointerdown', (e) => { if (!colourMenu.hidden && !colourMenu.contains(e.target) && !e.target.closest('.lane-colour')) closeColourMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !colourMenu.hidden) { closeColourMenu(); e.stopPropagation(); } }, true);
+$('gutter').addEventListener('click', (e) => {
+  const button = e.target.closest('.lane-colour'), pin = e.target.closest('.lane-pin');
+  if (button) openColourMenu(channels[Number(button.dataset.channel)], button);
+  if (pin) {
+    const type = channels[Number(pin.dataset.channel)].type;
+    if (pins.has(type)) pins.delete(type); else pins.add(type);
+    savePins(); buildLanes();
+  }
+});
+$('scroller').addEventListener('scroll', () => { scrollTop = $('scroller').scrollTop; invalidate(); }, { passive: true });
+$('compact').onclick = () => {
+  compact = !compact;
+  try { localStorage.setItem('streamview.compact', compact ? '1' : ''); } catch (error) { /* storage unavailable */ }
+  applyDensity();
+};
+function applyDensity() {
+  $('compact').setAttribute('aria-pressed', String(compact));
+  $('gutter').classList.toggle('compact', compact);
+  layoutLanes(); invalidate();
+}
+
+function showSet(id) {
+  activeSet = id;
+  try { if (id) localStorage.setItem(activeKey(), id); else localStorage.removeItem(activeKey()); } catch (error) { /* storage unavailable */ }
+  buildLanes();
+}
+
+// Channels are ordered by where they sit in the flow: how long after an order starts their
+// events typically arrive. Cause then reads above effect. Channels whose events belong to
+// no order come after, in the order they first appeared.
+function computeFlow() {
+  const n = wasm.sv_flow(), offsets = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), n);
+  flowRank = Array.from(offsets, (offset, index) => (offset < 0 ? 1e15 + index : offset));
+}
+const laneOrder = (list) => list.slice().sort((a, b) =>
+  (pins.has(channels[b].type) - pins.has(channels[a].type)) || (flowRank[a] - flowRank[b]) || (a - b));
+
+// Works out which channels the active set shows and in what order, and rebuilds the lane
+// labels and tabs.
+function buildLanes() {
+  const set = currentSet();
+  computeFlow();
+  laneChannels = laneOrder(set
+    ? set.channels.map((type) => channels.findIndex((channel) => channel.type === type)).filter((index) => index >= 0)
+    : channels.map((_, index) => index));
+  pinnedCount = laneChannels.filter((index) => pins.has(channels[index].type)).length;
+  channelLane = channels.map(() => -1);
+  laneChannels.forEach((channel, position) => { channelLane[channel] = position; });
+  channelColor = channels.map((channel) => colors[channel.type] || automaticColour(channel));
+
+  const pinnedBox = $('pinned'), scroller = $('scroller');
+  $('gutter').querySelectorAll('.lane, .empty-set').forEach((row) => row.remove());
+  laneRows.length = 0;
+  laneChannels.forEach((index, position) => {
+    const channel = channels[index], pinned = position < pinnedCount;
+    const row = document.createElement('div'); row.className = 'lane';
+    // The icon is the button for choosing the channel's colour, and takes that colour.
+    row.innerHTML = '<button type="button" class="lane-colour" data-channel="' + index + '" aria-label="Choose a colour for ' + esc(channel.name) + '">' + brokerIcon(channel.broker) + '</button>'
+      + '<div class="lane-text"><span class="name"></span><span class="rate"></span></div>'
+      + '<button type="button" class="lane-pin" data-channel="' + index + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin ' : 'Pin ') + esc(channel.name) + (pinned ? '' : ' to the top') + '" title="' + (pinned ? 'Unpin' : 'Pin to the top') + '">'
+      + '<svg width="12" height="12" viewBox="0 0 16 16" fill="' + (pinned ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5.5 2h5l-.7 4.2 2.2 2.3v1H4v-1l2.2-2.3z"/><path d="M8 9.5V14"/></svg></button>';
+    row.querySelector('.name').textContent = channel.name;
+    row.querySelector('.lane-text').title = [channel.type, brokerOf(channel.broker).label, channel.address].filter(Boolean).join(' · ');
+    if (channelColor[index] !== COLOR.neutral) row.querySelector('.broker').style.color = channelColor[index];
+    (pinned ? pinnedBox : scroller).append(row); laneRows.push(row.querySelector('.rate'));
+  });
+  if (set && !laneChannels.length) {
+    const note = document.createElement('div'); note.className = 'empty-set';
+    note.textContent = 'None of this set’s channels has sent an event yet.';
+    scroller.append(note);
+  }
+  // If every lane is on the same kind of broker, say so once in the header.
+  const kinds = [...new Set(laneChannels.map((index) => channels[index].broker))];
+  mixedBrokers = kinds.length > 1;
+  $('gutter-title').textContent = kinds.length === 1 && brokerShort(kinds[0]) ? 'Channels · ' + brokerShort(kinds[0]) : 'Channels';
+  layoutLanes();
+  renderSets();
+  textShownAt = 0;
+  applyCriteria();   // the set is part of what is filtered out
+}
+// The flow can only be worked out once orders have run through it, so on a live stream
+// the order is checked again now and then.
+setInterval(() => {
+  if (mode !== 'live' || !total || !laneChannels.length) return;
+  computeFlow();
+  if (laneOrder(laneChannels).join() !== laneChannels.join()) buildLanes();
+}, 10000);
+
+function renderSets() {
+  const known = (set) => set.channels.filter((type) => channels.some((channel) => channel.type === type)).length;
+  const tab = (id, name, count) => '<button type="button" class="set" data-set="' + esc(id) + '" aria-pressed="' + ((activeSet || '') === id) + '">' + esc(name) + '<span class="count">' + count + '</span></button>';
+  $('sets').innerHTML = tab('', 'All channels', channels.length) + sets.map((set) => tab(set.id, set.name, known(set))).join('')
+    + '<span class="divider" aria-hidden="true"></span>'
+    + (currentSet() ? '<button type="button" class="action" id="set-edit">Edit set</button>' : '')
+    + '<button type="button" class="action" id="set-new"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 2v8M2 6h8"/></svg>New set</button>';
+}
+$('sets').addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.id === 'set-new') openSetEditor(null);
+  else if (button.id === 'set-edit') openSetEditor(currentSet());
+  else showSet(button.dataset.set || null);
+});
+
+// ---- set editor -------------------------------------------------------------------
+const editor = $('set-editor');
+let editing = null;             // the set being edited, or null for a new one
+function countChosen() {
+  const chosen = editor.querySelectorAll('#se-list input:checked').length;
+  $('se-count').textContent = 'Channels · ' + chosen + ' of ' + channels.length + ' chosen';
+}
+function openSetEditor(set) {
+  editing = set;
+  $('se-title').textContent = set ? 'Edit set' : 'New set';
+  $('se-name').value = set ? set.name : '';
+  $('se-note').textContent = '';
+  $('se-delete').hidden = !set;
+  // A new set starts from whatever is on screen now.
+  const chosen = new Set(set ? set.channels : laneChannels.map((index) => channels[index].type));
+  $('se-list').innerHTML = channels.map((channel) =>
+    '<label class="se-row"><input type="checkbox" value="' + esc(channel.type) + '"' + (chosen.has(channel.type) && (set || currentSet()) ? ' checked' : '') + '>'
+    + brokerIcon(channel.broker, 22) + '<span class="name">' + esc(channel.name) + '</span>'
+    + '<span class="where">' + esc([brokerOf(channel.broker).label, channel.address].filter(Boolean).join(' · ')) + '</span></label>').join('');
+  countChosen();
+  editor.showModal();
+  $('se-name').focus();
+}
+$('se-list').addEventListener('change', countChosen);
+const checkAll = (on) => () => { editor.querySelectorAll('#se-list input').forEach((box) => { box.checked = on; }); countChosen(); };
+$('se-all').onclick = checkAll(true);
+$('se-none').onclick = checkAll(false);
+$('se-cancel').onclick = () => editor.close();
+$('se-delete').onclick = () => {
+  sets = sets.filter((set) => set !== editing);
+  saveSets(); editor.close(); showSet(null);
+};
+$('se-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('se-name').value.trim();
+  const chosen = [...editor.querySelectorAll('#se-list input:checked')].map((box) => box.value);
+  if (!name) { $('se-note').textContent = 'Give the set a name.'; return; }
+  if (!chosen.length) { $('se-note').textContent = 'Choose at least one channel.'; return; }
+  if (sets.some((set) => set !== editing && set.name.toLowerCase() === name.toLowerCase())) { $('se-note').textContent = 'Another set already has that name.'; return; }
+  // Channels the set had that have not appeared in this session are kept.
+  const unseen = editing ? editing.channels.filter((type) => !channels.some((channel) => channel.type === type)) : [];
+  const saved = { id: editing ? editing.id : 'set-' + Date.now().toString(36), name, channels: chosen.concat(unseen) };
+  sets = editing ? sets.map((set) => (set === editing ? saved : set)) : sets.concat(saved);
+  saveSets(); editor.close(); showSet(saved.id);
+});
+
+// ---- notes --------------------------------------------------------------------------
+// A note marks a point in time, and the channel it was placed on, with something for a
+// teammate to read: { id, time, channel, text, author, created }. On a live stream notes
+// are saved on the server, so everyone watching sees them; the mock day keeps them here.
+let notes = [], placingNote = false, openNoteId = null, editingNote = null;
+const notePop = $('note-pop');
+async function loadNotes() {
+  let saved = null;
+  try { saved = shared() ? await fetch('/api/notes').then((response) => response.json()) : JSON.parse(localStorage.getItem(localKey('notes'))); } catch (error) { return; }
+  const next = (Array.isArray(saved) ? saved : []).filter((note) => note && typeof note.id === 'string' && typeof note.text === 'string' && Number.isFinite(note.time));
+  if (JSON.stringify(next) !== JSON.stringify(notes)) { notes = next; invalidate(); }
+  renderNotes();
+}
+function saveNotes() {
+  renderNotes();
+  if (shared()) {
+    fetch('/api/notes', { method: 'PUT', body: JSON.stringify(notes) }).then((response) => { if (!response.ok) throw new Error(); })
+      .catch(() => { $('pill').textContent = 'Could not save the note'; });
+  } else {
+    try { localStorage.setItem(localKey('notes'), JSON.stringify(notes)); } catch (error) { /* storage unavailable */ }
+  }
+}
+// The note under the pointer: its flag in the time axis, or its ring on the lane it was
+// placed on.
+function noteAt(x, y) {
+  if (y <= AXIS_H) return notes.find((note) => Math.abs(xAt(note.time) - x) <= 9) || null;
+  return notes.find((note) => {
+    const position = channelLane[channels.findIndex((channel) => channel.type === note.channel)];
+    if (!(position >= 0)) return false;
+    const middle = laneTop(position) + laneHeight / 2;
+    if (position >= pinnedCount && middle < pinnedBottom()) return false;   // scrolled under the pinned lanes
+    return Math.hypot(xAt(note.time) - x, middle - y) <= 8;
+  }) || null;
+}
+function drawNotes(lh) {
+  for (const note of notes) {
+    const x = Math.round(xAt(note.time));
+    if (x < -10 || x > size.w + 10) continue;
+    const open = note.id === openNoteId;
+    ctx.strokeStyle = open ? COLOR.ok : 'rgba(237, 237, 237, 0.4)'; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x + 0.5, AXIS_H); ctx.lineTo(x + 0.5, size.h); ctx.stroke(); ctx.setLineDash([]);
+    // The flag: a small tile with lines of writing on it.
+    ctx.fillStyle = open ? COLOR.ok : '#ededed'; ctx.beginPath(); ctx.roundRect(x - 8, 6, 16, 16, 4); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.fillRect(x - 4, 10.5, 8, 1.5); ctx.fillRect(x - 4, 13.5, 8, 1.5); ctx.fillRect(x - 4, 16.5, 5, 1.5);
+    // A ring on the lane it was placed on, if that lane is on screen.
+    const position = channelLane[channels.findIndex((channel) => channel.type === note.channel)];
+    if (position >= 0) {
+      const y = laneTop(position) + lh / 2;
+      if (!(position >= pinnedCount && y < pinnedBottom()) && y < size.h) {
+        ctx.beginPath(); ctx.arc(x + 0.5, y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#000'; ctx.fill(); ctx.strokeStyle = open ? COLOR.ok : '#ededed'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
+      }
+    }
+  }
+}
+function setPlacing(on) {
+  placingNote = on;
+  $('note-add').setAttribute('aria-pressed', String(on));
+  canvas.classList.toggle('placing', on);
+}
+function openNote(note, x) {
+  setPlacing(false);
+  if (live) setLive(false);     // a note belongs to a moment, so stop the view moving away from it
+  editingNote = note; openNoteId = note.id;
+  const channel = channels.find((candidate) => candidate.type === note.channel);
+  $('note-when').textContent = clock(note.time, 'milli') + (channel ? ' · ' + channel.name : '');
+  $('note-text').value = note.text || '';
+  let author = note.author || '';
+  if (!note.id) { try { author = localStorage.getItem('streamview.author') || ''; } catch (error) { /* storage unavailable */ } }
+  $('note-author').value = author;
+  $('note-meta').textContent = note.id && note.created ? 'Added ' + new Date(note.created).toLocaleString() : '';
+  $('note-delete').hidden = !note.id;
+  notePop.hidden = false;
+  notePop.style.left = Math.max(8, Math.min(size.w - 308, x - 150)) + 'px';
+  notePop.style.top = (AXIS_H + 8) + 'px';
+  $('note-text').focus();
+  renderNotes();
+  invalidate();
+}
+function closeNote() { notePop.hidden = true; editingNote = null; openNoteId = null; renderNotes(); invalidate(); }
+notePop.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('note-text').value.trim(), author = $('note-author').value.trim();
+  if (!text || !editingNote) return;
+  try { localStorage.setItem('streamview.author', author); } catch (error) { /* storage unavailable */ }
+  if (editingNote.id) notes = notes.map((note) => (note.id === editingNote.id ? { ...note, text, author } : note));
+  else notes = notes.concat({ id: 'note-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), time: editingNote.time, channel: editingNote.channel, text, author, created: Date.now() });
+  saveNotes(); closeNote();
+});
+$('note-cancel').onclick = closeNote;
+$('note-delete').onclick = () => { notes = notes.filter((note) => note.id !== editingNote.id); saveNotes(); closeNote(); };
+$('note-add').onclick = () => { closeNote(); setPlacing(!placingNote); };
+// ---- right-click menu ---------------------------------------------------------------
+const contextMenu = $('context-menu');
+let contextTarget = null;       // what was right-clicked: { x, time, channel, note }
+function closeContextMenu() { contextMenu.hidden = true; contextTarget = null; }
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const point = at(e), position = laneAt(point.y), note = noteAt(point.x, point.y);
+  contextTarget = { x: point.x, time: timeAt(point.x), channel: position >= 0 ? channels[laneChannels[position]].type : null, note };
+  const noteIcon = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>';
+  contextMenu.innerHTML = note
+    ? '<button type="button" role="menuitem" data-action="edit">' + noteIcon + 'Edit note</button><button type="button" role="menuitem" data-action="delete" class="danger">Delete note</button>'
+    : '<button type="button" role="menuitem" data-action="add">' + noteIcon + 'Add note here<span class="dim">' + clock(contextTarget.time, msPerPx() >= 1000 ? 'second' : 'milli') + '</span></button>';
+  contextMenu.hidden = false;
+  contextMenu.style.left = Math.max(4, Math.min(size.w - contextMenu.offsetWidth - 4, point.x)) + 'px';
+  contextMenu.style.top = Math.max(4, Math.min(size.h - contextMenu.offsetHeight - 4, point.y)) + 'px';
+  contextMenu.querySelector('button').focus();
+});
+contextMenu.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-action]'), target = contextTarget;
+  if (!button || !target) return;
+  closeContextMenu();
+  if (button.dataset.action === 'add') openNote({ id: null, time: target.time, channel: target.channel }, target.x);
+  else if (button.dataset.action === 'edit') openNote(target.note, xAt(target.note.time));
+  else if (button.dataset.action === 'delete') { notes = notes.filter((note) => note.id !== target.note.id); if (openNoteId === target.note.id) closeNote(); saveNotes(); invalidate(); }
+});
+contextMenu.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('pointerdown', (e) => { if (!contextMenu.hidden && !contextMenu.contains(e.target)) closeContextMenu(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !contextMenu.hidden) { closeContextMenu(); e.stopPropagation(); } }, true);
+canvas.addEventListener('wheel', closeContextMenu, { passive: true });
+
+// ---- the list of notes, in the left panel -------------------------------------------
+function renderNotes() {
+  $('notes-count').textContent = notes.length;
+  const today = new Date().toDateString();
+  const when = (note) => {
+    // Times are shown as on the timeline; a date is added when the note is from another day.
+    const day = new Date(note.time);
+    return (mode === 'live' && day.toDateString() !== today ? day.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' · ' : '') + clock(note.time, 'second');
+  };
+  const sorted = notes.slice().sort((a, b) => a.time - b.time);
+  $('notes-list').innerHTML = sorted.length
+    ? sorted.map((note) => {
+        const channel = channels.find((candidate) => candidate.type === note.channel);
+        return '<li><button type="button" data-note="' + esc(note.id) + '"' + (note.id === openNoteId ? ' class="current" aria-current="true"' : '') + '>'
+          + '<span class="when">' + when(note) + (channel ? ' · ' + esc(channel.name) : '') + '</span>'
+          + '<span class="text">' + esc(note.text) + '</span>'
+          + (note.author ? '<span class="by">' + esc(note.author) + '</span>' : '') + '</button></li>';
+      }).join('')
+    : '<li class="empty">No notes yet. Click Add note, then click a point on the timeline.</li>';
+}
+// Moves the timeline to a note, keeping the zoom, and opens it.
+function goToNote(note) {
+  if (live) setLive(false);
+  const span = view.t1 - view.t0, margin = span * 0.08;
+  if (note.time > view.t0 + margin && note.time < view.t1 - margin) { openNote(note, xAt(note.time)); return; }
+  closeNote();
+  glideTo(note.time);
+  setTimeout(() => openNote(note, xAt(note.time)), 330);   // once the glide has finished
+}
+function showLeftPanel(which) {
+  const showNotes = which === 'notes';
+  $('tab-notes').setAttribute('aria-pressed', String(showNotes));
+  $('tab-channels').setAttribute('aria-pressed', String(!showNotes));
+  $('notes-panel').classList.toggle('open', showNotes);
+  $('notes-panel').inert = !showNotes;
+  if (showNotes) renderNotes();
+}
+$('tab-notes').onclick = () => showLeftPanel('notes');
+$('tab-channels').onclick = () => showLeftPanel('channels');
+$('notes-list').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-note]'), note = button && notes.find((candidate) => candidate.id === button.dataset.note);
+  if (note) goToNote(note);
+});
+
+// Notes other people add show up without a reload.
+setInterval(() => { if (shared() && notePop.hidden) loadNotes(); }, 10000);
+
+// ---- shareable links ----------------------------------------------------------------
+// The address always describes the current view: which set, which time window (or live),
+// which filters, and which event is selected. Opening it shows someone else the same
+// thing, including the selected event's trace across channels.
+const sharedOnLoad = new URLSearchParams(location.search);
+let urlTimer = 0, restored = false;
+function shareQuery() {
+  const query = new URLSearchParams();
+  if (activeSet) query.set('set', activeSet);
+  if (live) query.set('live', Math.round(liveSpan));
+  else { query.set('from', Math.round(view.t0)); query.set('to', Math.round(view.t1)); }
+  for (const { key, value } of criteria) query.append('filter', key + ':' + value);
+  if (selected) query.set('event', selected.seq);
+  if (openNoteId) query.set('note', openNoteId);
+  return query.toString();
+}
+function syncUrl() {
+  urlTimer = 0;
+  if (!restored) return;        // do not overwrite a shared link before it has been applied
+  const next = location.pathname + '?' + shareQuery();
+  if (next !== location.pathname + location.search) window.history.replaceState(null, '', next);
+}
+function scheduleUrl() { if (!urlTimer) urlTimer = setTimeout(syncUrl, 400); }
+
+// Applies the link the page was opened with. Called once the data it refers to is loaded.
+async function restoreShared() {
+  if (restored) return;
+  const shared = sharedOnLoad;
+  if (shared.has('set') && sets.some((set) => set.id === shared.get('set'))) showSet(shared.get('set'));
+  const wanted = shared.getAll('filter').map((text) => { const at = text.indexOf(':'); return at > 0 ? { key: text.slice(0, at), value: text.slice(at + 1) } : null; }).filter(Boolean);
+  if (wanted.length) {
+    // On a live stream a correlation id is text the server has to translate first.
+    for (const c of wanted) if (c.key === 'correlationid' && mode === 'live') await resolveCorrelation(c.value);
+    criteria = wanted;
+    applyCriteria();
+  }
+  const from = Number(shared.get('from')), to = Number(shared.get('to'));
+  if (shared.has('live')) { liveSpan = Math.max(1000, Number(shared.get('live')) || liveSpan); setLive(true); }
+  else if (to > from) { setLive(false); view = { t0: from, t1: to }; invalidate(); }
+  if (shared.has('event') && wasm.sv_find_seq(Number(shared.get('event')))) select(readEvent());
+  // A link to a note opens it, moving to it first if the link gave no window.
+  const note = notes.find((candidate) => candidate.id === shared.get('note'));
+  if (note) {
+    if (!(to > from) && !shared.has('live')) { setLive(false); const span = Math.min(view.t1 - view.t0, 5 * MINUTE); view = { t0: note.time - span / 2, t1: note.time + span / 2 }; }
+    else if (live && (note.time < view.t0 || note.time > view.t1)) setLive(false);
+    openNote(note, xAt(note.time));
+  }
+  restored = true;
+  scheduleUrl();
+}
+$('share').onclick = async () => {
+  restored = true; clearTimeout(urlTimer); syncUrl();
+  let label = 'Copied';
+  try { await navigator.clipboard.writeText(location.href); } catch (error) { label = 'Copy the address bar'; }
+  $('share').textContent = label;
+  setTimeout(() => { $('share').textContent = 'Copy link'; }, 1600);
+};
+
+// ---- live stream ------------------------------------------------------------------
+// Hands bytes from the server to the engine. They are frames, split wherever the
+// network split them; the engine keeps any incomplete one until the rest arrives.
+let catchingUpSince = null;     // set while the first replay is loading
+let keepView = false;           // set when the events load again, after the first time
+function ingestBytes(bytes) {
+  const pointer = wasm.sv_input(bytes.length);
+  new Uint8Array(wasm.memory.buffer, pointer, bytes.length).set(bytes);
+  const added = wasm.sv_ingest(bytes.length);
+  if (wasm.sv_meta_version() !== metaVersion) loadMeta();
+  if (!added) return;
+  if (total === 0) { $('loading').hidden = true; catchingUpSince = keepView ? null : performance.now(); }
+  total = wasm.sv_total();
+  put($('s-of'), ' of ' + int(total));
+  if (catchingUpSince !== null) {
+    // The server first replays what it already holds. Show all of it as it loads; if it
+    // reaches the present, the stream is current, so follow it live. A file of older
+    // events never gets there, and stays on the full view.
+    const all = range();
+    view = { t0: all.t0, t1: all.t1 };
+    if (Date.now() - wasm.sv_last() < 5000) { catchingUpSince = null; setLive(true); }
+    else if (performance.now() - catchingUpSince > 3000) catchingUpSince = null;
+    if (catchingUpSince === null) restoreShared();
+  }
+  invalidate();
+}
+async function followStream() {
+  const liveLabel = () => (demo ? 'Live demo · made-up data' : 'Live stream');
+  let loaded = false;           // has an earlier response put events in the engine?
+  for (;;) {
+    let ended = false;          // did the server end the response itself?
+    try {
+      const response = await fetch('/api/stream');
+      if (!response.ok) throw new Error('status ' + response.status);
+      $('pill').textContent = liveLabel();
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) { ended = true; break; }
+        if (loaded) {
+          // Each response starts from the server's first event, so start empty. Waiting
+          // for its first bytes keeps the old picture on screen until the new one is here.
+          loaded = false;
+          wasm.sv_reset(); total = 0; payloads.clear(); corrIds.clear();
+          select(null); loadMeta();
+          catchingUpSince = null; keepView = true;   // the person stays where they were
+        }
+        ingestBytes(value);
+      }
+    } catch (error) { /* the server went away: retry below */ }
+    loaded = true;
+    // The server ends the response when it drops old events: ask again at once. Anything
+    // else is a lost connection.
+    if (!ended) {
+      $('pill').textContent = 'Disconnected · retrying';
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+}
+
+// ---- start ----------------------------------------------------------------------
+function frame() {
+  frameQueued = false; inFrame = true;       // changes made in here must not queue a second frame
+  if (live) { const now = liveNow(); view = { t0: now - liveSpan, t1: now }; baseDirty = true; }
+  if (glide) {
+    const progress = Math.min(1, (performance.now() - glide.start) / 280), eased = 1 - Math.pow(1 - progress, 3);
+    const t0 = glide.from + (glide.to - glide.from) * eased;
+    setView(t0, t0 + glide.span);
+    if (progress === 1) glide = null;
+  }
+  inFrame = false;
+  if (baseDirty) { baseDirty = overlayDirty = false; draw(); drawOverlay(); }
+  else if (overlayDirty) { overlayDirty = false; drawOverlay(); }
+  if (live || glide) queue();                // only animations keep the loop running
+}
+
+(async function start() {
+  const [{ instance }, info] = await Promise.all([
+    WebAssembly.instantiateStreaming(fetch('engine.wasm'), {}),
+    fetch('/api/mode').then((response) => response.json()).catch(() => ({ mode: 'mock' })),
+  ]);
+  wasm = instance.exports;
+  mode = info.mode === 'live' ? 'live' : 'mock';
+  readOnly = !!info.readOnly; demo = !!info.demo;
+  setUpMode();
+  await loadSets();
+  await loadNotes();
+
+  if (mode === 'mock') {
+    const generateStart = performance.now();
+    total = wasm.sv_init_mock(20261130);
+    const generateMs = performance.now() - generateStart;
+    loadMeta();
+    $('s-of').textContent = ' of ' + int(total);
+    $('s-of').title = 'generated in ' + generateMs.toFixed(0) + ' ms';
+    $('loading').hidden = true;
+    window.streamview = { generateMs, total };
+    restoreShared();
+  } else {
+    wasm.sv_reset();
+    loadMeta();
+    const now = Date.now();
+    view = { t0: now - 5 * MINUTE, t1: now };
+    followStream();
+    setTimeout(restoreShared, 8000);   // in case no events arrive to trigger it
+  }
+  new ResizeObserver(resize).observe($('stage'));
+  resize();
+  Promise.all([document.fonts.load('11px "Geist Mono"'), document.fonts.load('14px "Geist"')]).then(invalidate, () => {});
+})().catch((error) => { $('loading').hidden = false; $('loading').textContent = 'Failed to start: ' + error.message; });
+</script>
+</body>
+</html>

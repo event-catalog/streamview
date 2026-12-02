@@ -1,0 +1,57 @@
+# A small food-delivery system on a real NATS server with JetStream, and streamview
+# watching it.
+#
+#   docker compose up -d --build        start NATS, four services, and streamview
+#   open http://localhost:4748          watch them
+#   docker compose down -v              stop and delete everything
+#
+# See services/service.mjs for who sends what. Three streams keep history, one is a work
+# queue, and three subjects are plain NATS with no storage at all.
+
+x-service: &service
+  build: ./services
+  restart: unless-stopped
+  depends_on:
+    nats:
+      condition: service_healthy
+
+services:
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "14222:4222"   # for a streamview that runs on this machine, not in a container
+    volumes: ["nats-data:/data"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8222/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  storefront:
+    <<: *service
+    environment: { ROLE: storefront, ORDERS_PER_SECOND: "3" }
+  kitchen:
+    <<: *service
+    environment: { ROLE: kitchen }
+  courier:
+    <<: *service
+    environment: { ROLE: courier }
+  notifier:
+    <<: *service
+    environment: { ROLE: notifier }
+
+  # streamview itself, listening to every subject. The page is at http://localhost:4748.
+  streamview:
+    build: ..
+    init: true
+    restart: unless-stopped
+    command: nats --servers nats:4222 --correlation-field orderId --depth 2 --db /data/streamview.db
+    ports: ["127.0.0.1:4748:4747"]   # this machine only: streamview has no login
+    volumes: ["streamview-data:/data"]
+    depends_on:
+      nats: { condition: service_healthy }
+
+volumes:
+  nats-data:
+  streamview-data:

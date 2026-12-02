@@ -1,0 +1,36 @@
+# AGENTS.md
+
+This directory is the streamview website: the landing page and the documentation.
+It uses Astro and Starlight.
+
+**Before you write or change documentation, read [`../AGENTS.md`](../AGENTS.md).**
+It gives the two rules for all documentation text: ASD-STE100 and Diátaxis.
+
+## Where things are
+
+| Path | What it is |
+| --- | --- |
+| `src/pages/index.astro` | The landing page. |
+| `scripts/hero-demo.template.html` | The scripted demo at the top of the landing page. `npm run hero` makes `public/hero-demo.html` from it. |
+| `src/content/docs/docs/tutorials/` | Tutorials. |
+| `src/content/docs/docs/how-to/` | How-to guides. |
+| `src/content/docs/docs/reference/` | Reference. |
+| `src/content/docs/docs/explanation/` | Explanation. |
+| `src/assets/screens/` | Screenshots of the real page. `npm run screenshots` makes them. |
+| `scripts/check-ste.mjs` | The check for the documentation text. |
+| `src/site.ts` | The project name and the links that all pages use. |
+
+## Commands
+
+- `npm run dev`: start the development server.
+- `npm run build`: build the site into `dist/`.
+- `npm run check:ste`: check the documentation text.
+- `npm run hero`: make the hero demo again, with the styles of the real page.
+- `npm run screenshots`: make the screenshots again. Start `streamview demo --port 4750 --no-open` first.
+
+When you start the development server from an agent, use background mode: `astro dev --background`.
+Manage it with `astro dev stop`, `astro dev status`, and `astro dev logs`.
+
+## Astro
+
+Full documentation: https://docs.astro.build and https://starlight.astro.build

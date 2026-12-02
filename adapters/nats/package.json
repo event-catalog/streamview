@@ -1,0 +1,14 @@
+{
+  "name": "streamview-source-nats",
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads NATS subjects and JetStream streams and prints each message as a CloudEvent, one JSON object per line",
+  "bin": {
+    "streamview-source-nats": "index.mjs"
+  },
+  "dependencies": {
+    "nats": "^2.29.3"
+  }
+}

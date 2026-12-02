@@ -1,0 +1,684 @@
+//! streamview: one binary with the page and the WASM engine compiled in.
+//!
+//!   streamview                      the built-in mock day, no data needed
+//!   streamview demo                 a made-up order system, live, no setup
+//!   streamview kafka                read Kafka topics and show them live
+//!   streamview nats                 listen to NATS subjects and streams, and show them live
+//!   streamview serve [FILE|-]       ingest CloudEvents, store them in SQLite, show them live
+//!   streamview mock                 print a made-up order system as CloudEvents
+//!
+//! `cargo build --release -p streamview` builds everything: build.rs builds the engine.
+
+mod ingest;
+mod producer;
+mod time;
+
+use ingest::{Ingest, Released, Stored};
+use rusqlite::{params, Connection, OpenFlags};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::process::{Command, ExitCode, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::Duration;
+
+const PAGE: &str = include_str!("../ui/index.html");
+const ENGINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/streamview_engine.wasm"));
+
+/// A source adapter: a Node.js program that reads a broker and prints CloudEvents. It
+/// travels inside the binary, and `streamview kafka` or `streamview nats` unpacks it on
+/// first use.
+struct Adapter {
+    name: &'static str,
+    /// The npm package it needs; its directory shows that the install is done.
+    package: &'static str,
+    files: [(&'static str, &'static str); 3],
+}
+
+const ADAPTERS: [Adapter; 2] = [
+    Adapter {
+        name: "kafka",
+        package: "kafkajs",
+        files: [
+            ("index.mjs", include_str!("../../adapters/kafka/index.mjs")),
+            ("package.json", include_str!("../../adapters/kafka/package.json")),
+            ("package-lock.json", include_str!("../../adapters/kafka/package-lock.json")),
+        ],
+    },
+    Adapter {
+        name: "nats",
+        package: "nats",
+        files: [
+            ("index.mjs", include_str!("../../adapters/nats/index.mjs")),
+            ("package.json", include_str!("../../adapters/nats/package.json")),
+            ("package-lock.json", include_str!("../../adapters/nats/package-lock.json")),
+        ],
+    },
+];
+
+// Geist and Geist Mono, under the SIL Open Font License (see ui/fonts/OFL-LICENSE.txt).
+const FONT_SANS: &[u8] = include_bytes!("../ui/fonts/Geist.woff2");
+const FONT_MONO: &[u8] = include_bytes!("../ui/fonts/GeistMono.woff2");
+
+const USAGE: &str = "streamview: see what is happening on your event streams
+
+START HERE
+  streamview demo
+      A made-up order system, live. No data and no setup. Opens the browser.
+      Add --public to host it for other people: read-only, the last hour only,
+      and reachable from other computers.
+
+  streamview kafka --brokers HOST:PORT
+      Read your Kafka topics and show them live. Needs Node.js. Opens the browser.
+      Options: --topics REGEX  --latest  --group NAME
+               --correlation-field NAME  --type-prefix TEXT  --db PATH
+
+  streamview nats --servers HOST:PORT
+      Listen to your NATS subjects and JetStream streams. Needs Node.js. Opens the browser.
+      Options: --subjects SUBJECT[,...]  --depth N  --latest  --no-jetstream
+               --correlation-field NAME  --type-prefix TEXT  --db PATH
+               --user NAME --password TEXT, or --token TEXT, or --creds FILE
+
+OTHER COMMANDS
+  streamview
+      One full mock day (about 5 million events), not live.
+
+  streamview serve [FILE|-] [--db PATH]
+      Ingest CloudEvents (one JSON object per line) from FILE or standard input (-),
+      and from HTTP:  POST /events  with one event, a JSON array, or one per line.
+      Events are stored in SQLite (default ./streamview.db) and reloaded on restart.
+
+  streamview mock [--rate ORDERS_PER_SECOND] [--backfill SECONDS] [--once]
+      Print a made-up order system as CloudEvents.
+
+  streamview --version
+      Print the version.
+
+FOR ALL COMMANDS THAT SHOW A PAGE
+  --port N      default 4747
+  --host ADDR   default 127.0.0.1 (this computer only)
+  --open        open the browser      --no-open   do not open the browser
+
+FOR demo, kafka, nats AND serve
+  --keep SECONDS   delete events older than this (by event time). Default: keep all.
+  --read-only      visitors cannot send events, or save sets, colours, pins or notes;
+                   the page keeps those in each visitor's own browser instead.
+";
+
+// ---- HTTP -----------------------------------------------------------------------
+
+struct Request {
+    method: String,
+    path: String,
+    query: String,
+    body: Vec<u8>,
+}
+
+const MAX_BODY: usize = 64 << 20;
+
+/// With --read-only, visitors can look but not change anything: no events in, no settings saved.
+static READ_ONLY: AtomicBool = AtomicBool::new(false);
+/// Set by `demo`, so the page can say that the data is made up.
+static DEMO: AtomicBool = AtomicBool::new(false);
+
+fn read_request(stream: &TcpStream) -> Option<Request> {
+    let mut reader = BufReader::new(stream.try_clone().ok()?);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    let mut parts = line.split_whitespace();
+    let (method, target) = (parts.next()?.to_string(), parts.next()?.to_string());
+
+    let mut length = 0;
+    loop {
+        let mut header = String::new();
+        if reader.read_line(&mut header).ok()? <= 2 {
+            break;
+        }
+        if let Some((name, value)) = header.split_once(':') {
+            if name.eq_ignore_ascii_case("content-length") {
+                length = value.trim().parse().ok()?;
+            }
+        }
+    }
+    if length > MAX_BODY {
+        return None;
+    }
+    // A read-only server refuses every request that has a body, so it does not read one.
+    let mut body = vec![0; if READ_ONLY.load(Ordering::Relaxed) { 0 } else { length }];
+    reader.read_exact(&mut body).ok()?;
+
+    let (path, query) = target.split_once('?').unwrap_or((&target, ""));
+    Some(Request { method, path: path.to_string(), query: query.to_string(), body })
+}
+
+fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(body));
+}
+
+fn json(stream: &mut TcpStream, status: &str, body: String) {
+    respond(stream, status, "application/json", body.as_bytes());
+}
+
+/// The value of one query parameter, with %XX and + decoded.
+fn query_value(query: &str, name: &str) -> Option<String> {
+    let raw = query.split('&').find_map(|pair| pair.split_once('=').filter(|(key, _)| *key == name).map(|(_, value)| value))?;
+    let bytes = raw.as_bytes();
+    let (mut out, mut at) = (Vec::with_capacity(bytes.len()), 0);
+    while at < bytes.len() {
+        match bytes[at] {
+            b'%' if at + 2 < bytes.len() + 0 && raw.is_char_boundary(at + 1) => {
+                let hex = raw.get(at + 1..at + 3).and_then(|pair| u8::from_str_radix(pair, 16).ok())?;
+                out.push(hex);
+                at += 3;
+            }
+            b'+' => {
+                out.push(b' ');
+                at += 1;
+            }
+            byte => {
+                out.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+// ---- live mode ------------------------------------------------------------------
+
+/// Everything `serve` shares between its threads.
+struct Live {
+    ingest: Mutex<Ingest>,
+    /// Every frame sent so far. A browser gets all of it, then follows it as it grows.
+    log: Mutex<Log>,
+    grew: Condvar,
+    rows: Mutex<Sender<Stored>>,
+    db_path: String,
+}
+
+/// The frames, and how many times old events were dropped from them. After a drop the
+/// frames start again from the first kept event, so every browser must load them afresh.
+#[derive(Default)]
+struct Log {
+    bytes: Vec<u8>,
+    epoch: u64,
+}
+
+impl Live {
+    fn publish(&self, released: Released) {
+        if !released.frames.is_empty() {
+            self.log.lock().unwrap().bytes.extend(released.frames);
+            self.grew.notify_all();
+        }
+        let rows = self.rows.lock().unwrap();
+        for row in released.rows {
+            let _ = rows.send(row);
+        }
+    }
+
+    /// Takes one event, a JSON array of events, or one event per line.
+    /// Returns (accepted, rejected).
+    fn take(&self, text: &str) -> (u32, u32) {
+        let text = text.trim();
+        let mut ingest = self.ingest.lock().unwrap();
+        let (mut accepted, mut rejected) = (0, 0);
+        let mut accept = |ingest: &mut Ingest, event: &str| match ingest.accept(event) {
+            Ok(()) => accepted += 1,
+            Err(_) => rejected += 1,
+        };
+        match serde_json::from_str::<Vec<serde_json::Value>>(text) {
+            Ok(events) if text.starts_with('[') => events.iter().for_each(|event| accept(&mut ingest, &event.to_string())),
+            _ => text.lines().map(str::trim).filter(|line| !line.is_empty()).for_each(|line| accept(&mut ingest, line)),
+        }
+        let released = ingest.release(false);
+        self.publish(released);
+        (accepted, rejected)
+    }
+
+    fn flush(&self) {
+        // Publish while holding the ingest lock, as `take` does: the store writer relies on
+        // that to know that no rows are on their way when it drops old events.
+        let mut ingest = self.ingest.lock().unwrap();
+        let released = ingest.release(true);
+        self.publish(released);
+    }
+}
+
+fn open_store(path: &str) -> rusqlite::Result<Connection> {
+    let connection = Connection::open(path)?;
+    connection.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         PRAGMA synchronous = NORMAL;
+         CREATE TABLE IF NOT EXISTS events (
+             seq       INTEGER PRIMARY KEY,
+             time      REAL NOT NULL,
+             type      TEXT NOT NULL,
+             violation TEXT,
+             body      TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+    )?;
+    Ok(connection)
+}
+
+/// Writes rows in batches: a transaction per hundred milliseconds, or per two thousand rows.
+fn store_writer(mut connection: Connection, rows: mpsc::Receiver<Stored>, live: Arc<Live>, keep: Option<f64>) {
+    let mut batch: Vec<Stored> = Vec::new();
+    // Dropping old events makes every browser load again, so do it only now and then.
+    let every = Duration::from_secs_f64(keep.map_or(0.0, |keep| (keep / 4000.0).clamp(10.0, 900.0)));
+    let mut dropped_at = std::time::Instant::now();
+    loop {
+        if let Some(keep) = keep.filter(|_| dropped_at.elapsed() >= every) {
+            dropped_at = std::time::Instant::now();
+            drop_old(&mut connection, &rows, &live, keep);
+        }
+        let closed = match rows.recv_timeout(Duration::from_millis(100)) {
+            Ok(row) => {
+                batch.push(row);
+                if batch.len() < 2000 {
+                    continue;
+                }
+                false
+            }
+            Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => true,
+        };
+        if !batch.is_empty() {
+            if let Err(error) = write_rows(&mut connection, &batch) {
+                eprintln!("error: could not store {} events: {error}", batch.len());
+            }
+            batch.clear();
+        }
+        if closed {
+            return;
+        }
+    }
+}
+
+fn write_rows(connection: &mut Connection, batch: &[Stored]) -> rusqlite::Result<()> {
+    let transaction = connection.transaction()?;
+    {
+        let mut insert = transaction.prepare_cached("INSERT OR REPLACE INTO events (seq, time, type, violation, body) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+        for row in batch {
+            insert.execute(params![row.seq, row.time, row.kind, row.violation, row.body])?;
+        }
+    }
+    transaction.commit()
+}
+
+/// Replays every stored event into `ingest`, and returns the frames.
+fn replay_store(connection: &Connection, ingest: &mut Ingest) -> rusqlite::Result<Vec<u8>> {
+    let mut frames = Vec::new();
+    let mut select = connection.prepare("SELECT seq, time, body FROM events ORDER BY seq")?;
+    let rows = select.query_map([], |row| Ok((row.get::<_, u32>(0)?, row.get::<_, f64>(1)?, row.get::<_, String>(2)?)))?;
+    for (seq, time, body) in rows.flatten() {
+        frames.extend(ingest.replay(seq, time, body));
+    }
+    Ok(frames)
+}
+
+/// Deletes events older than `keep` milliseconds, from the store and from memory. Memory
+/// is rebuilt from the store, and the browsers are told to load again.
+fn drop_old(connection: &mut Connection, rows: &mpsc::Receiver<Stored>, live: &Live, keep: f64) {
+    // Nothing is released or published while this lock is held, so after the channel is
+    // empty the store holds every event that the browsers have seen.
+    let mut ingest = live.ingest.lock().unwrap();
+    let waiting: Vec<Stored> = rows.try_iter().collect();
+    let result = write_rows(connection, &waiting).and_then(|_| connection.execute("DELETE FROM events WHERE time < ?1", params![time::now_ms() - keep])).and_then(|deleted| {
+        if deleted == 0 {
+            return Ok(0);
+        }
+        ingest.forget();
+        let frames = replay_store(connection, &mut ingest)?;
+        let mut log = live.log.lock().unwrap();
+        log.bytes = frames;
+        log.epoch += 1;
+        live.grew.notify_all();
+        Ok(deleted)
+    });
+    match result {
+        Ok(0) => {}
+        Ok(deleted) => println!("dropped {deleted} events older than {} seconds", keep / 1000.0),
+        Err(error) => eprintln!("error: could not drop old events: {error}"),
+    }
+}
+
+/// Sends the whole frame log, then keeps sending as it grows, as a chunked response.
+fn stream_frames(live: &Live, stream: &mut TcpStream) {
+    let head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+    if stream.write_all(head.as_bytes()).is_err() {
+        return;
+    }
+    let mut sent = 0;
+    let epoch = live.log.lock().unwrap().epoch;
+    loop {
+        let chunk = {
+            let mut log = live.log.lock().unwrap();
+            while log.bytes.len() == sent && log.epoch == epoch {
+                log = live.grew.wait_timeout(log, Duration::from_secs(20)).unwrap().0;
+            }
+            if log.epoch != epoch {
+                // Old events were dropped. End the response cleanly; the page asks again
+                // and gets the shorter log from its start.
+                let _ = stream.write_all(b"0\r\n\r\n");
+                return;
+            }
+            log.bytes[sent..log.bytes.len().min(sent + (1 << 20))].to_vec()
+        };
+        let sending = stream
+            .write_all(format!("{:x}\r\n", chunk.len()).as_bytes())
+            .and_then(|_| stream.write_all(&chunk))
+            .and_then(|_| stream.write_all(b"\r\n"))
+            .and_then(|_| stream.flush());
+        if sending.is_err() {
+            return; // the browser went away
+        }
+        sent += chunk.len();
+    }
+}
+
+fn stored_event(live: &Live, seq: &str) -> Option<String> {
+    let seq: u32 = seq.parse().ok()?;
+    let connection = Connection::open_with_flags(&live.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let (violation, body): (Option<String>, String) = connection
+        .query_row("SELECT violation, body FROM events WHERE seq = ?1", params![seq], |row| Ok((row.get(0)?, row.get(1)?)))
+        .ok()?;
+    Some(format!("{{\"seq\":{seq},\"violation\":{},\"event\":{body}}}", serde_json::json!(violation)))
+}
+
+/// What people have configured, stored as one JSON value per key: `sets` is an array,
+/// `colors` an object from event type to colour, `pins` an array of event types, and
+/// `notes` an array of the notes people have left on the timeline.
+fn read_setting(live: &Live, key: &str, empty: &str) -> String {
+    Connection::open_with_flags(&live.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .and_then(|connection| connection.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |row| row.get(0)))
+        .unwrap_or_else(|_| empty.to_string())
+}
+
+fn write_setting(live: &Live, key: &str, body: &[u8]) -> Result<(), String> {
+    let value: serde_json::Value = serde_json::from_slice(body).map_err(|error| format!("not JSON: {error}"))?;
+    let wants_array = key != "colors";   // sets, pins and notes are lists; colours map a type to a colour
+    let right_shape = if wants_array { value.is_array() } else { value.is_object() };
+    if !right_shape || body.len() > 256 * 1024 {
+        return Err(format!("{key} must be a JSON {} of at most 256 KB", if wants_array { "array" } else { "object" }));
+    }
+    let connection = Connection::open(&live.db_path).map_err(|error| error.to_string())?;
+    // The event writer may hold the database for a moment.
+    connection.busy_timeout(Duration::from_secs(3)).map_err(|error| error.to_string())?;
+    connection
+        .execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params![key, value.to_string()])
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
+    if request.method != "GET" && READ_ONLY.load(Ordering::Relaxed) {
+        return json(stream, "403 Forbidden", "{\"error\":\"this streamview is read-only\"}".into());
+    }
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/api/stream") => stream_frames(live, stream),
+        ("GET", "/api/correlation") => {
+            let found = query_value(&request.query, "value").and_then(|value| live.ingest.lock().unwrap().correlation_id(&value));
+            match found {
+                Some(id) => json(stream, "200 OK", format!("{{\"id\":{id}}}")),
+                None => json(stream, "404 Not Found", "{\"error\":\"no events with that correlation id\"}".into()),
+            }
+        }
+        ("GET", "/api/sets") => json(stream, "200 OK", read_setting(live, "sets", "[]")),
+        ("GET", "/api/colors") => json(stream, "200 OK", read_setting(live, "colors", "{}")),
+        ("GET", "/api/pins") => json(stream, "200 OK", read_setting(live, "pins", "[]")),
+        ("GET", "/api/notes") => json(stream, "200 OK", read_setting(live, "notes", "[]")),
+        ("PUT", "/api/sets" | "/api/colors" | "/api/pins" | "/api/notes") => match write_setting(live, &request.path["/api/".len()..], &request.body) {
+            Ok(()) => json(stream, "200 OK", "{\"saved\":true}".into()),
+            Err(error) => json(stream, "400 Bad Request", serde_json::json!({ "error": error }).to_string()),
+        },
+        ("GET", "/api/stats") => {
+            let ingest = live.ingest.lock().unwrap();
+            let stats = ingest.stats;
+            json(stream, "200 OK", format!("{{\"received\":{},\"stored\":{},\"rejected\":{},\"late\":{},\"duplicates\":{}}}", stats.received, ingest.stored(), stats.rejected, stats.late, stats.duplicates));
+        }
+        ("GET", path) if path.starts_with("/api/event/") => match stored_event(live, &path["/api/event/".len()..]) {
+            Some(body) => json(stream, "200 OK", body),
+            None => json(stream, "404 Not Found", "{\"error\":\"no such event\"}".into()),
+        },
+        ("POST", "/events") => match std::str::from_utf8(&request.body) {
+            Ok(text) => {
+                let (accepted, rejected) = live.take(text);
+                json(stream, "202 Accepted", format!("{{\"accepted\":{accepted},\"rejected\":{rejected}}}"));
+            }
+            Err(_) => json(stream, "400 Bad Request", "{\"error\":\"body is not UTF-8\"}".into()),
+        },
+        _ => respond(stream, "404 Not Found", "text/plain", b"not found"),
+    }
+}
+
+fn handle(live: Option<&Live>, mut stream: TcpStream) {
+    let Some(request) = read_request(&stream) else { return };
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/" | "/index.html") => respond(&mut stream, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
+        ("GET", "/engine.wasm") => respond(&mut stream, "200 OK", "application/wasm", ENGINE),
+        ("GET", "/fonts/Geist.woff2") => respond(&mut stream, "200 OK", "font/woff2", FONT_SANS),
+        ("GET", "/fonts/GeistMono.woff2") => respond(&mut stream, "200 OK", "font/woff2", FONT_MONO),
+        ("GET", "/api/mode") => json(
+            &mut stream,
+            "200 OK",
+            format!(
+                "{{\"mode\":\"{}\",\"readOnly\":{},\"demo\":{}}}",
+                if live.is_some() { "live" } else { "mock" },
+                READ_ONLY.load(Ordering::Relaxed),
+                DEMO.load(Ordering::Relaxed)
+            ),
+        ),
+        _ => match live {
+            Some(live) => handle_live(live, &request, &mut stream),
+            None => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
+        },
+    }
+}
+
+/// Opens the store, replays what it holds, and starts the background threads.
+fn start_live(db_path: &str, input: Option<Input>, keep: Option<f64>) -> Result<Arc<Live>, String> {
+    let connection = open_store(db_path).map_err(|error| format!("{db_path}: {error}"))?;
+    if let Some(keep) = keep {
+        connection.execute("DELETE FROM events WHERE time < ?1", params![time::now_ms() - keep]).map_err(|error| error.to_string())?;
+    }
+    let mut ingest = Ingest::default();
+    let log = replay_store(&connection, &mut ingest).map_err(|error| error.to_string())?;
+    if ingest.stored() > 0 {
+        println!("reloaded {} events from {db_path}", ingest.stored());
+    }
+
+    let (sender, receiver) = mpsc::channel();
+    let live = Arc::new(Live { ingest: Mutex::new(ingest), log: Mutex::new(Log { bytes: log, epoch: 0 }), grew: Condvar::new(), rows: Mutex::new(sender), db_path: db_path.to_string() });
+    let writer = live.clone();
+    thread::spawn(move || store_writer(connection, receiver, writer, keep));
+
+    // When traffic stops, the last events would otherwise wait in the reorder buffer forever.
+    let ticker = live.clone();
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_millis(250));
+        if ticker.ingest.lock().unwrap().is_idle_with_backlog() {
+            ticker.flush();
+        }
+    });
+
+    if let Some((path, reader)) = input {
+        let source = live.clone();
+        thread::spawn(move || {
+            let (mut accepted, mut rejected) = (0u64, 0u64);
+            for line in reader.lines().map_while(Result::ok) {
+                let (ok, bad) = source.take(&line);
+                accepted += ok as u64;
+                rejected += bad as u64;
+            }
+            source.flush();
+            println!("{path}: end of input, {accepted} events accepted, {rejected} rejected");
+        });
+    }
+    Ok(live)
+}
+
+/// Where events come from: a name for messages, and the lines to read.
+type Input = (String, Box<dyn BufRead + Send>);
+
+fn file_input(path: &str) -> Result<Input, String> {
+    let reader: Box<dyn BufRead + Send> = if path == "-" {
+        Box::new(BufReader::new(io::stdin()))
+    } else {
+        Box::new(BufReader::new(std::fs::File::open(path).map_err(|error| format!("{path}: {error}"))?))
+    };
+    Ok((path.to_string(), reader))
+}
+
+/// Runs a program and reads events from its standard output. Its messages go to our stderr.
+fn child_input(name: &str, command: &mut Command) -> Result<Input, String> {
+    // The child gets a pipe as its standard input that we never write to and never close.
+    // The system closes it when this process ends, in whatever way, and that tells the
+    // child to stop too.
+    let mut child = command.env("STREAMVIEW_CHILD", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(|error| format!("cannot start {name}: {error}"))?;
+    std::mem::forget(child.stdin.take());
+    let output = child.stdout.take().expect("the child has a piped stdout");
+    Ok((name.to_string(), Box::new(BufReader::new(output))))
+}
+
+/// The made-up order system, from this same binary.
+fn demo_input(args: &[String]) -> Result<Input, String> {
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let rate: f64 = number(args, "--rate", 5.0)?;
+    child_input("demo", Command::new(exe).args(["mock", "--backfill", "900", "--rate", &rate.to_string()]))
+}
+
+/// Unpacks an adapter to a cache directory, and installs its one dependency there the
+/// first time. Returns the directory.
+fn prepare_adapter(adapter: &Adapter) -> Result<PathBuf, String> {
+    let name = adapter.name;
+    let base = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")).unwrap_or_else(std::env::temp_dir);
+    let dir = base.join("streamview").join(format!("{name}-adapter-{}", env!("CARGO_PKG_VERSION")));
+    std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    for (file, text) in adapter.files {
+        let path = dir.join(file);
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(text) {
+            std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))?;
+        }
+    }
+    if !dir.join("node_modules").join(adapter.package).exists() {
+        eprintln!("first run: installing the {name} adapter in {}", dir.display());
+        let installed = Command::new("npm").args(["ci", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"]).current_dir(&dir).stdout(Stdio::null()).status();
+        match installed {
+            Ok(status) if status.success() => {}
+            Ok(_) => return Err(format!("npm could not install the {name} adapter (see the messages above)")),
+            Err(_) => return Err(format!("`streamview {name}` needs Node.js and npm. Install Node.js from https://nodejs.org, then run the command again")),
+        }
+    }
+    Ok(dir)
+}
+
+fn adapter_input(adapter: &Adapter, args: &[String]) -> Result<Input, String> {
+    let dir = prepare_adapter(adapter)?;
+    // The adapter looks up the flags it knows and ignores the rest, so it can have them all.
+    child_input(adapter.name, Command::new("node").arg(dir.join("index.mjs")).args(&args[1..]).env("NODE_NO_WARNINGS", "1"))
+        .map_err(|error| format!("{error}. `streamview {}` needs Node.js: https://nodejs.org", adapter.name))
+}
+
+fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    let index = args.iter().position(|arg| arg == name)?;
+    args.get(index + 1).map(String::as_str)
+}
+
+fn number<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> Result<T, String> {
+    match flag(args, name) {
+        Some(text) => text.parse().map_err(|_| format!("{name}: not a number: {text}")),
+        None => Ok(default),
+    }
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    if args.iter().any(|arg| arg == "--version" || arg == "-V") {
+        println!("streamview {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    let command = args.first().map(String::as_str).filter(|arg| !arg.starts_with("--"));
+    if command == Some("mock") {
+        producer::run(number(args, "--rate", 5.0)?, number(args, "--backfill", 600.0)?, args.iter().any(|arg| arg == "--once"));
+        return Ok(());
+    }
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") || !matches!(command, None | Some("serve" | "demo" | "kafka" | "nats")) {
+        print!("{USAGE}");
+        return Ok(());
+    }
+    let has = |name: &str| args.iter().any(|arg| arg == name);
+    let adapter = ADAPTERS.iter().find(|adapter| Some(adapter.name) == command);
+    if let Some(adapter) = adapter.filter(|_| has("--prepare")) {
+        // For container images: install the adapter at build time, not at first start.
+        return prepare_adapter(adapter).map(|_| ());
+    }
+
+    // `demo --public` is the demo as you would host it for other people.
+    let public = command == Some("demo") && has("--public");
+    READ_ONLY.store(public || has("--read-only"), Ordering::Relaxed);
+    DEMO.store(command == Some("demo"), Ordering::Relaxed);
+    let keep_seconds: f64 = number(args, "--keep", if public { 3600.0 } else { 0.0 })?;
+    let keep = (keep_seconds > 0.0).then_some(keep_seconds * 1000.0);
+
+    // Listen first: a port that is in use must stop us before we start anything else.
+    let port: u16 = number(args, "--port", 4747)?;
+    let host = flag(args, "--host").map(String::from).or_else(|| std::env::var("STREAMVIEW_HOST").ok()).unwrap_or_else(|| if public { "0.0.0.0".into() } else { "127.0.0.1".into() });
+    let listener = TcpListener::bind((host.as_str(), port))
+        .map_err(|error| format!("cannot listen on {host}:{port}: {error}. If streamview already runs there, stop it or add --port with a different number"))?;
+
+    let live = match command {
+        Some("serve") => {
+            // The input is the argument after `serve`, unless that is a flag or a flag's value.
+            let input = args.get(1).filter(|arg| !arg.starts_with("--")).map(|path| file_input(path)).transpose()?;
+            Some(start_live(flag(args, "--db").unwrap_or("streamview.db"), input, keep)?)
+        }
+        Some("demo") => {
+            // The demo starts clean each time: its events are made up, so there is nothing to keep.
+            let db = std::env::temp_dir().join(format!("streamview-demo-{}.db", std::process::id()));
+            Some(start_live(&db.to_string_lossy(), Some(demo_input(args)?), keep)?)
+        }
+        _ => match adapter {
+            Some(adapter) => Some(start_live(flag(args, "--db").unwrap_or("streamview.db"), Some(adapter_input(adapter, args)?), keep)?),
+            None => None,
+        },
+    };
+
+    let url = format!("http://localhost:{port}");
+    match command {
+        Some("demo") => println!("streamview is live at {url} with a made-up order system  (Ctrl-C to stop)"),
+        Some("kafka") => println!("streamview is live at {url}, reading Kafka  (Ctrl-C to stop)"),
+        Some("nats") => println!("streamview is live at {url}, listening to NATS  (Ctrl-C to stop)"),
+        Some(_) => println!("streamview is live at {url}  ·  send CloudEvents to POST {url}/events  (Ctrl-C to stop)"),
+        None => println!("streamview is running at {url} with mock data  ·  for live data, try: streamview demo  (Ctrl-C to stop)"),
+    }
+    // The two start-here commands open the browser unless told not to.
+    let opens = has("--open") || (matches!(command, Some("demo" | "kafka" | "nats")) && !has("--no-open") && host == "127.0.0.1");
+    if opens {
+        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        let _ = Command::new(opener).arg(&url).spawn();
+    }
+
+    for stream in listener.incoming().flatten() {
+        let live = live.clone();
+        thread::spawn(move || handle(live.as_deref(), stream));
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::from(2)
+        }
+    }
+}

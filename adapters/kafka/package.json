@@ -1,0 +1,14 @@
+{
+  "name": "streamview-source-kafka",
+  "version": "0.0.1",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads Kafka topics and prints each message as a CloudEvent, one JSON object per line",
+  "bin": {
+    "streamview-source-kafka": "index.mjs"
+  },
+  "dependencies": {
+    "kafkajs": "^2.2.4"
+  }
+}

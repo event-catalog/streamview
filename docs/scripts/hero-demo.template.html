@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>streamview: scripted demo</title>
+<!--
+  A scripted copy of the streamview page, for the top of the landing page.
+  It is not the real program: a small script makes the events, and a second script moves the pointer.
+  The styles and the broker icons come from server/ui/index.html. Do not edit public/hero-demo.html:
+  edit scripts/hero-demo.template.html, then run `npm run hero`.
+-->
+<style>
+/*__CSS__*/
+  /* ---- only for the scripted demo ---- */
+  html, body { width: 1440px; height: 900px; overflow: hidden; }
+  body, body * { cursor: default !important; user-select: none; }
+  .loading { display: none; }
+  #cursor { position: absolute; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); }
+  #cursor.hidden { opacity: 0; }
+  #ring { position: absolute; left: 0; top: 0; z-index: 59; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.9); pointer-events: none; opacity: 0; }
+  #ring.go { animation: ring 0.45s ease-out; }
+  @keyframes ring { from { opacity: 0.9; transform: var(--at) scale(0.3); } to { opacity: 0; transform: var(--at) scale(1.25); } }
+  .pressed { background: var(--hover) !important; }
+  .panel.open { animation: panel-in 0.28s cubic-bezier(0.33, 1, 0.68, 1); }
+  @keyframes panel-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+  .chip { animation: chip-in 0.25s cubic-bezier(0.33, 1, 0.68, 1); }
+  @keyframes chip-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+  pre.code .val.hot { background: rgba(50, 145, 255, 0.22); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="nav">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2" y="3" width="10" height="3" rx="1.5" fill="#ededed"/><rect x="6" y="8.5" width="12" height="3" rx="1.5" fill="#ededed"/><rect x="2" y="14" width="7" height="3" rx="1.5" fill="#ededed"/></svg>
+    streamview
+  </div>
+  <span class="slash" aria-hidden="true">/</span>
+  <span class="crumb">localhost:4747</span>
+  <span class="pill">Live demo · made-up data</span>
+  <div id="search" class="search">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+    <div id="chips" class="chips"></div>
+    <input id="q" type="text" tabindex="-1" readonly placeholder="Filter by broker, channel, type…  or find a correlation ID">
+    <kbd>/</kbd>
+  </div>
+  <div class="stats">
+    <span>Window<b id="s-span">–</b></span>
+    <span>Events<b id="s-visible">–</b><span id="s-of"></span></span>
+  </div>
+</div>
+<div class="subnav">
+  <div class="sets" id="sets">
+    <button type="button" class="set" aria-pressed="true" tabindex="-1">All channels<span class="count">12</span></button>
+    <span class="divider"></span>
+    <button type="button" class="action" tabindex="-1"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New set</button>
+  </div>
+  <div class="controls">
+    <button id="compact" class="icon-toggle" type="button" aria-pressed="false" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h11"/></svg></button>
+    <div class="segmented">
+      <button id="p0" type="button" tabindex="-1">All</button>
+      <button id="p1" type="button" tabindex="-1">Last hour</button>
+      <button id="p2" type="button" tabindex="-1">Last 5 min</button>
+      <button id="p3" type="button" tabindex="-1">Last 30 s</button>
+    </div>
+    <button id="back" class="back" type="button" disabled tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
+    <button id="live" class="live" type="button" aria-pressed="true" tabindex="-1"><span class="dot"></span>Live</button>
+    <button id="note-add" type="button" aria-pressed="false" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
+    <button id="share" type="button" tabindex="-1">Copy link</button>
+  </div>
+</div>
+<main>
+  <div class="gutter" id="gutter">
+    <div class="axis-gap gutter-tabs">
+      <button type="button" aria-pressed="true" tabindex="-1"><span>Channels</span></button>
+      <button type="button" aria-pressed="false" tabindex="-1">Notes <span class="count">0</span></button>
+    </div>
+    <div id="pinned" class="lanes-pinned"></div>
+    <div id="scroller" class="lanes-scroll"></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="canvas"></canvas>
+    <canvas id="overlay"></canvas>
+    <div class="tip" id="tip"></div>
+  </div>
+  <aside id="modal" class="panel" style="width: 440px"></aside>
+</main>
+<footer>
+  <span class="legend">
+    <span><span class="swatch" style="background: #c4c4c4"></span>Events</span>
+    <span><span class="swatch" style="background: #ff6166"></span>Failures</span>
+    <span><span class="swatch" style="background: var(--bad)"></span>Shape drift</span>
+    <span class="scale">bar height: sqrt of rate, per channel</span>
+  </span>
+  <span class="hints"><kbd>drag</kbd> zoom to a range <kbd>shift</kbd> <kbd>drag</kbd> pan <kbd>scroll</kbd> zoom <kbd>click</kbd> inspect <kbd>/</kbd> filter</span>
+  <span class="perf">query <b id="s-query">0.10 ms</b> frame <b id="s-frame">0.4 ms</b></span>
+</footer>
+<svg id="cursor" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 2.5l13.2 7.9-6 1.4-2.9 5.6z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg>
+<div id="ring"></div>
+
+<script>
+'use strict';
+const MINUTE = 60000, HOUR = 3600000, DAY = 86400000, AXIS_H = 28, BIN = 4, EVENT_MODE_MAX = 3000;
+const $ = (id) => document.getElementById(id);
+const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COLOR = { neutral: '#c4c4c4', failure: '#ff6166', ok: css('--ok'), bad: css('--bad'), grid: css('--grid'), line: css('--border'), text: css('--text'), muted: css('--faint'), select: css('--ok') };
+const FONT = { axis: '11px ' + css('--mono'), brush: '11.5px ' + css('--mono'), peak: '10px ' + css('--mono') };
+/*__BROKERS__*/
+
+// ---- formatting, as the real page ------------------------------------------------
+const NUMBER = new Intl.NumberFormat('en-US');
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const int = (n) => NUMBER.format(Math.round(n));
+const short = (n) => (n < 1000 ? int(n) : COMPACT.format(n));
+const pad = (n, width = 2) => String(n).padStart(width, '0');
+const tz = -new Date().getTimezoneOffset() * MINUTE;
+function clock(t, precision) {
+  const ms = Math.floor((((t + tz) % DAY) + DAY) % DAY);
+  const base = pad(Math.floor(ms / HOUR)) + ':' + pad(Math.floor(ms / MINUTE) % 60);
+  if (precision === 'minute') return base;
+  const seconds = base + ':' + pad(Math.floor(ms / 1000) % 60);
+  return precision === 'second' ? seconds : seconds + '.' + pad(ms % 1000, 3);
+}
+function duration(ms) {
+  if (ms >= HOUR) return (ms / HOUR).toFixed(ms >= 10 * HOUR ? 0 : 1) + ' h';
+  if (ms >= MINUTE) return (ms / MINUTE).toFixed(ms >= 10 * MINUTE ? 0 : 1) + ' min';
+  if (ms >= 1000) return (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + ' s';
+  return ms.toFixed(ms >= 10 ? 0 : 1) + ' ms';
+}
+function rate(count, spanMs) {
+  const perSecond = count / (spanMs / 1000);
+  if (perSecond >= 100) return int(perSecond) + '/s';
+  if (perSecond >= 1) return perSecond.toFixed(1) + '/s';
+  return (perSecond * 60).toFixed(1) + '/min';
+}
+function niceCeil(n) {
+  const power = Math.pow(10, Math.floor(Math.log10(n))), lead = n / power;
+  return (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 5 ? 5 : 10) * power;
+}
+
+// ---- the made-up system -------------------------------------------------------------
+// Twelve channels. The first seven are the order flow, in the sequence of cause and effect.
+const CHANNELS = [
+  { name: 'orders.placed', broker: 'kafka', short: 'Kafka', address: 'orders.placed', source: '/services/orders' },
+  { name: 'inventory.reserved', broker: 'kafka', short: 'Kafka', address: 'inventory.reserved', source: '/services/inventory' },
+  { name: 'payments.authorized', broker: 'eventbridge', short: 'EventBridge', address: 'payments-bus', source: '/services/payments' },
+  { name: 'payments.failed', broker: 'eventbridge', short: 'EventBridge', address: 'payments-bus', source: '/services/payments', failure: true },
+  { name: 'payments.captured', broker: 'eventbridge', short: 'EventBridge', address: 'payments-bus', source: '/services/payments' },
+  { name: 'shipments.created', broker: 'sns', short: 'SNS', address: 'shipping-topic', source: '/services/shipping' },
+  { name: 'notifications.sent', broker: 'sqs', short: 'SQS', address: 'notifications-queue', source: '/services/notifications' },
+  { name: 'cart.updated', broker: 'kafka', short: 'Kafka', address: 'cart.updated', source: '/services/storefront', every: 1000 / 19 },
+  { name: 'audit.logged', broker: 'kafka', short: 'Kafka', address: 'audit.log', source: '/services/audit', every: 1000 / 5.5 },
+  { name: 'search.performed', broker: 'kafka', short: 'Kafka', address: 'search.performed', source: '/services/storefront', every: 1000 / 12 },
+  { name: 'inventory.adjusted', broker: 'sqs', short: 'SQS', address: 'inventory-batch-queue', source: '/services/inventory' },
+  { name: 'users.registered', broker: 'sns', short: 'SNS', address: 'user-lifecycle-topic', source: '/services/identity', every: 1000 / 0.23 },
+];
+const LANES = CHANNELS.length;
+const COUNTRIES = ['GB', 'GB', 'GB', 'IE', 'IE', 'DE', 'DE', 'FR', 'US', 'NL'];
+const CURRENCY = { GB: 'GBP', IE: 'EUR', DE: 'EUR', FR: 'EUR', NL: 'EUR', US: 'USD' };
+
+// A small random generator with a seed, so that each visitor sees the same kind of traffic.
+let seed = 20261202;
+function random() {
+  seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const between = (low, high) => low + random() * (high - low);
+const exponential = (mean) => -Math.log(1 - random()) * mean;
+
+// Two faults repeat, as in `streamview demo`: a payment outage and a bad release.
+const FAULT_PERIOD = 200000;
+const phase = (t) => ((t % FAULT_PERIOD) + FAULT_PERIOD) % FAULT_PERIOD;
+const inOutage = (t) => { const p = phase(t); return p >= 20000 && p < 58000; };
+const outageEnd = (t) => t - phase(t) + 58000;
+const inBadRelease = (t) => { const p = phase(t); return p >= 120000 && p < 150000; };
+
+// Each lane keeps its events in time order: the time, a flag, and the order they belong to.
+const T = CHANNELS.map(() => []), BAD = CHANNELS.map(() => []), ORDER = CHANNELS.map(() => []);
+const orders = new Map();
+let orderNumber = 4050000, eventsMade = 0;
+function put(lane, time, bad, order) {
+  const times = T[lane];
+  let at = times.length;
+  while (at > 0 && times[at - 1] > time) at--;
+  times.splice(at, 0, time); BAD[lane].splice(at, 0, bad); ORDER[lane].splice(at, 0, order);
+  eventsMade++;
+}
+function makeOrder(t0) {
+  const id = ++orderNumber, country = COUNTRIES[Math.floor(random() * COUNTRIES.length)];
+  const bad = inBadRelease(t0) && random() < 0.5 ? 1 : 0;
+  const order = { id, country, bad, items: 1 + Math.floor(random() * 4), total: Math.round(between(6, 140) * 100) / 100, customer: 10000 + Math.floor(random() * 40000), steps: [] };
+  const step = (lane, time, flagged = 0) => { order.steps.push({ lane, time }); put(lane, time, flagged, id); };
+  orders.set(id, order);
+  step(0, t0, bad);
+  step(1, t0 + between(350, 620));
+  const paidAt = t0 + between(820, 1050);
+  if (random() < (inOutage(paidAt) ? 0.8 : 0.025)) { step(3, paidAt); return; }
+  step(2, paidAt);
+  // During the outage, captures wait. They all come when the outage ends.
+  let capturedAt = paidAt + between(1900, 3100);
+  if (inOutage(capturedAt)) capturedAt = outageEnd(capturedAt) + between(200, 7000);
+  step(4, capturedAt);
+  step(5, capturedAt + between(1400, 2400));
+  step(6, capturedAt + between(2600, 4200));
+}
+const next = CHANNELS.map(() => 0);
+let nextOrder = 0, madeUntil = 0;
+function makeUntil(until) {
+  if (!madeUntil || until - madeUntil > 400000) {            // the first call, or the tab was asleep for a long time
+    for (let lane = 0; lane < LANES; lane++) { T[lane].length = BAD[lane].length = ORDER[lane].length = 0; }
+    orders.clear();
+    madeUntil = until - 330000; nextOrder = madeUntil; next.fill(madeUntil);
+  }
+  for (; nextOrder <= until; nextOrder += exponential(1000 / 5.1)) makeOrder(nextOrder);
+  for (let lane = 7; lane < LANES; lane++) {
+    if (lane === 10) {
+      // A batch job: mostly quiet, with a short burst.
+      for (; next[lane] <= until; ) { put(lane, next[lane], 0, 0); const p = next[lane] % 97000; next[lane] += p < 4500 ? exponential(30) : exponential(2600); }
+    } else {
+      for (; next[lane] <= until; next[lane] += exponential(CHANNELS[lane].every)) put(lane, next[lane], 0, 0);
+    }
+  }
+  madeUntil = until;
+}
+function forgetBefore(time) {
+  for (let lane = 0; lane < LANES; lane++) {
+    const cut = lowerBound(T[lane], time);
+    if (cut) { T[lane].splice(0, cut); BAD[lane].splice(0, cut); ORDER[lane].splice(0, cut); }
+  }
+  for (const [id, order] of orders) { if (order.steps[0].time >= time) break; orders.delete(id); }
+}
+function lowerBound(times, value) {
+  let low = 0, high = times.length;
+  while (low < high) { const middle = (low + high) >> 1; if (times[middle] < value) low = middle + 1; else high = middle; }
+  return low;
+}
+
+// ---- the view ---------------------------------------------------------------------------
+const canvas = $('canvas'), overlay = $('overlay'), tip = $('tip'), modal = $('modal'), stage = $('stage');
+const ctx = canvas.getContext('2d', { alpha: false }), octx = overlay.getContext('2d');
+let size = { w: 0, h: 0 }, laneHeight = 60;
+let now = Date.now();
+let view = { t0: now - MINUTE, t1: now }, live = true, liveSpan = MINUTE;
+let filter = null;            // { key, value }: only orders.placed events of one country
+let selected = null;          // { order, step }
+let hover = null, brush = null, lastFrame = null, counts = new Uint32Array(0), heights = new Float32Array(0);
+const laneRows = [], laneBoxes = [];
+const softShades = new Map();
+function softOf(colour) {
+  if (!softShades.has(colour)) {
+    const n = parseInt(colour.slice(1), 16);
+    softShades.set(colour, 'rgba(' + (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', 0.42)');
+  }
+  return softShades.get(colour);
+}
+const laneColor = (lane) => (CHANNELS[lane].failure ? COLOR.failure : COLOR.neutral);
+const laneTop = (lane) => AXIS_H + lane * laneHeight;
+const xAt = (time) => (time - view.t0) * (size.w / (view.t1 - view.t0));
+const timeAt = (x) => view.t0 + x * ((view.t1 - view.t0) / size.w);
+const msPerPx = () => (view.t1 - view.t0) / size.w;
+const matches = (lane, index) => !filter || (lane === 0 && orders.get(ORDER[0][index])?.country === filter.value);
+
+function buildLanes() {
+  const scroller = $('scroller');
+  CHANNELS.forEach((channel, lane) => {
+    const row = document.createElement('div'); row.className = 'lane';
+    row.innerHTML = '<span class="lane-colour">' + brokerIcon(channel.broker) + '</span><div class="lane-text"><span class="name"></span><span class="rate"></span></div>';
+    row.querySelector('.name').textContent = channel.name;
+    if (channel.failure) row.querySelector('.broker').style.color = COLOR.failure;
+    scroller.append(row); laneRows.push(row.querySelector('.rate')); laneBoxes.push(row);
+  });
+}
+function resize() {
+  const box = stage.getBoundingClientRect(), ratio = Math.max(2, window.devicePixelRatio || 1);
+  size = { w: Math.round(box.width), h: Math.round(box.height) };
+  for (const c of [canvas, overlay]) {
+    c.width = size.w * ratio; c.height = size.h * ratio; c.style.width = size.w + 'px'; c.style.height = size.h + 'px';
+    c.getContext('2d').setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+  laneHeight = Math.max(44, Math.min(76, Math.floor((size.h - AXIS_H) / LANES)));
+  $('gutter').style.setProperty('--lane-h', laneHeight + 'px');
+}
+
+const AXIS_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, HOUR];
+function drawAxis() {
+  const step = AXIS_STEPS.find((s) => s / msPerPx() >= 110) || HOUR;
+  const precision = step < 1000 ? 'milli' : step < MINUTE ? 'second' : 'minute';
+  ctx.font = FONT.axis; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.strokeStyle = COLOR.grid; ctx.fillStyle = COLOR.muted; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let t = Math.ceil((view.t0 + tz) / step) * step - tz; t < view.t1; t += step) {
+    const x = Math.round(xAt(t)) + 0.5;
+    ctx.moveTo(x, AXIS_H - 6); ctx.lineTo(x, size.h);
+    ctx.fillText(clock(t, precision), x + 6, AXIS_H / 2);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = COLOR.line; ctx.beginPath();
+  ctx.moveTo(0, AXIS_H - 0.5); ctx.lineTo(size.w, AXIS_H - 0.5); ctx.stroke();
+}
+
+let textShownAt = 0;
+function draw() {
+  const lh = laneHeight, span = view.t1 - view.t0, end = Math.min(view.t1, now);
+  // The totals of the window decide how to draw: marks for few events, bars for many.
+  const from = [], to = [], totals = [], bads = [];
+  let visible = 0, busiest = 0;
+  for (let lane = 0; lane < LANES; lane++) {
+    const a = lowerBound(T[lane], view.t0), b = lowerBound(T[lane], end);
+    from.push(a); to.push(b);
+    let count = 0, bad = 0;
+    if (!filter) { count = b - a; if (lane === 0) for (let i = a; i < b; i++) bad += BAD[0][i]; }
+    else if (lane === 0) for (let i = a; i < b; i++) if (matches(0, i)) { count++; bad += BAD[0][i]; }
+    totals.push(count); bads.push(bad); visible += count; if (count > busiest) busiest = count;
+  }
+  const eventMode = visible <= EVENT_MODE_MAX && busiest <= size.w / 4;
+  const binMs = span / Math.max(1, Math.floor(size.w / BIN)), gridStart = Math.floor(view.t0 / binMs) * binMs;
+  const cols = Math.floor(size.w / BIN) + 2;
+  const slide = ((gridStart - view.t0) / binMs) * BIN, offset = live ? slide : Math.round(slide);
+
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size.w, size.h);
+  drawAxis();
+  const scale = size.w / span, markH = Math.min(24, Math.round(lh * 0.5));
+  ctx.font = FONT.peak; ctx.textBaseline = 'top'; ctx.textAlign = 'right';
+  if (!eventMode && counts.length !== LANES * cols * 2) { counts = new Uint32Array(LANES * cols * 2); heights = new Float32Array(cols); }
+  if (!eventMode) counts.fill(0);
+
+  for (let lane = 0; lane < LANES; lane++) {
+    const top = laneTop(lane), times = T[lane], colour = laneColor(lane);
+    ctx.fillStyle = COLOR.grid; ctx.fillRect(0, top + lh - 1, size.w, 1);
+    if (eventMode) {
+      let current = null;
+      for (let i = from[lane]; i < to[lane]; i++) {
+        if (!matches(lane, i)) continue;
+        const wanted = BAD[lane][i] ? COLOR.bad : colour;
+        if (wanted !== current) ctx.fillStyle = current = wanted;
+        ctx.fillRect(Math.round((times[i] - view.t0) * scale) - 1, top + (lh - markH) / 2, 2, markH);
+      }
+      continue;
+    }
+    const base = lane * cols * 2;
+    let peak = 0, anyBad = false;
+    for (let i = lowerBound(times, gridStart), last = lowerBound(times, Math.min(gridStart + cols * binMs, now)); i < last; i++) {
+      if (!matches(lane, i)) continue;
+      const col = Math.floor((times[i] - gridStart) / binMs);
+      const count = ++counts[base + col * 2];
+      if (count > peak) peak = count;
+      if (BAD[lane][i]) { counts[base + col * 2 + 1]++; anyBad = true; }
+    }
+    if (!peak) continue;
+    const full = niceCeil(peak), bottom = top + lh - 3, room = lh - 16;
+    ctx.beginPath();
+    for (let col = 0; col < cols; col++) {
+      const count = counts[base + col * 2];
+      const height = heights[col] = count ? Math.max(1.5, Math.sqrt(count / full) * room) : 0;
+      if (height) ctx.rect(offset + col * BIN, bottom - height, BIN - 1, height);
+    }
+    ctx.fillStyle = softOf(colour); ctx.fill();
+    ctx.beginPath();
+    for (let col = 0; col < cols; col++) if (heights[col]) ctx.rect(offset + col * BIN, bottom - heights[col], BIN - 1, 1.5);
+    ctx.fillStyle = colour; ctx.fill();
+    if (anyBad) {
+      ctx.beginPath();
+      for (let col = 0; col < cols; col++) {
+        const bad = counts[base + col * 2 + 1];
+        if (!bad) continue;
+        const share = bad / counts[base + col * 2], badHeight = share >= 0.03 ? Math.max(2, share * heights[col]) : share * heights[col];
+        if (badHeight >= 0.75) ctx.rect(offset + col * BIN, bottom - badHeight, BIN - 1, badHeight);
+      }
+      ctx.fillStyle = COLOR.bad; ctx.fill();
+    }
+    ctx.fillStyle = COLOR.muted; ctx.fillText('max ' + rate(full, binMs), size.w - 8, top + 4);
+  }
+  ctx.textAlign = 'left';
+  if (selected) drawSelection(lh);
+
+  const stamp = performance.now();
+  if (stamp - textShownAt >= 120) {
+    textShownAt = stamp;
+    for (let lane = 0; lane < LANES; lane++) {
+      laneRows[lane].innerHTML = CHANNELS[lane].short + ' · ' + rate(totals[lane], span) + ' · ' + short(totals[lane]) + (bads[lane] ? ' · <span class="bad">' + short(bads[lane]) + ' bad</span>' : '');
+      laneBoxes[lane].classList.toggle('muted', !!filter && lane !== 0);
+    }
+    $('s-span').textContent = duration(span);
+    $('s-visible').textContent = int(visible);
+    $('s-of').textContent = ' of ' + int(41800 + eventsMade);
+  }
+  lastFrame = { mode: eventMode ? 'events' : 'density', cols, offset, binMs };
+}
+
+function drawSelection(lh) {
+  const steps = selected.order.steps.filter((step) => step.time <= now).map((step) => ({ x: xAt(step.time), y: laneTop(step.lane) + lh / 2 }));
+  if (steps.length > 1) {
+    ctx.strokeStyle = COLOR.select; ctx.lineWidth = 1.5; ctx.beginPath();
+    steps.forEach((step, i) => { if (i) ctx.lineTo(step.x, step.y); else ctx.moveTo(step.x, step.y); });
+    ctx.stroke(); ctx.lineWidth = 1;
+    for (const step of steps) {
+      ctx.beginPath(); ctx.arc(step.x, step.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#000'; ctx.fill(); ctx.strokeStyle = COLOR.select; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
+    }
+  }
+  const own = selected.order.steps[selected.step];
+  ctx.beginPath(); ctx.arc(xAt(own.time), laneTop(own.lane) + lh / 2, 5, 0, Math.PI * 2);
+  ctx.fillStyle = COLOR.select; ctx.fill();
+}
+
+function drawOverlay() {
+  octx.clearRect(0, 0, size.w, size.h);
+  if (brush) {
+    const left = Math.min(brush.x0, brush.x1), right = Math.max(brush.x0, brush.x1), span = (right - left) * msPerPx();
+    octx.fillStyle = 'rgba(50, 145, 255, 0.14)'; octx.fillRect(left, AXIS_H, right - left, size.h - AXIS_H);
+    octx.strokeStyle = COLOR.ok; octx.lineWidth = 1; octx.beginPath();
+    octx.moveTo(Math.round(left) + 0.5, AXIS_H); octx.lineTo(Math.round(left) + 0.5, size.h);
+    octx.moveTo(Math.round(right) + 0.5, AXIS_H); octx.lineTo(Math.round(right) + 0.5, size.h);
+    octx.stroke();
+    const precision = span >= 5000 ? 'second' : 'milli';
+    const label = clock(timeAt(left), precision) + ' → ' + clock(timeAt(right), precision) + '  ·  ' + duration(span);
+    octx.font = FONT.brush; octx.textBaseline = 'middle';
+    const width = octx.measureText(label).width + 16, x = Math.max(4, Math.min(size.w - width - 4, (left + right) / 2 - width / 2));
+    octx.fillStyle = '#0a0a0a'; octx.strokeStyle = COLOR.ok; octx.beginPath(); octx.roundRect(x + 0.5, AXIS_H + 6.5, width, 22, 5); octx.fill(); octx.stroke();
+    octx.fillStyle = COLOR.text; octx.fillText(label, x + 8, AXIS_H + 18);
+  }
+  if (hover && !brush) {
+    octx.strokeStyle = COLOR.muted; octx.globalAlpha = 0.6; octx.lineWidth = 1; octx.beginPath();
+    octx.moveTo(hover.x + 0.5, AXIS_H); octx.lineTo(hover.x + 0.5, size.h); octx.stroke(); octx.globalAlpha = 1;
+  }
+  updateTip();
+}
+function updateTip() {
+  if (!hover || brush || hover.y < AXIS_H || !lastFrame) { tip.style.display = 'none'; return; }
+  const lane = Math.floor((hover.y - AXIS_H) / laneHeight), dot = ' <span class="dim">·</span> ';
+  if (lane < 0 || lane >= LANES) { tip.style.display = 'none'; return; }
+  let html;
+  if (lastFrame.mode === 'events') {
+    const index = nearest(lane, hover.x);
+    if (index < 0) { tip.style.display = 'none'; return; }
+    html = CHANNELS[lane].name + dot + clock(T[lane][index], 'milli') + (BAD[lane][index] ? dot + '<span class="bad">shape drift</span>' : '');
+  } else {
+    const at = (lane * lastFrame.cols + Math.min(lastFrame.cols - 1, Math.max(0, Math.floor((hover.x - lastFrame.offset) / BIN)))) * 2;
+    const count = counts[at], bad = counts[at + 1];
+    html = CHANNELS[lane].name + dot + clock(timeAt(hover.x), msPerPx() >= 1000 ? 'second' : 'milli') + dot + int(count) + ' events <span class="dim">in ' + duration(lastFrame.binMs) + '</span>'
+      + (bad ? dot + '<span class="bad">' + int(bad) + ' drifted</span>' : '');
+  }
+  tip.style.display = 'block'; tip.innerHTML = html;
+  const y = Math.max(AXIS_H + 2, hover.y - 34);
+  tip.style.transform = hover.x > size.w * 0.6 ? 'translate(' + (hover.x - 12) + 'px,' + y + 'px) translateX(-100%)' : 'translate(' + (hover.x + 12) + 'px,' + y + 'px)';
+}
+function nearest(lane, x) {
+  const times = T[lane], time = timeAt(x);
+  let best = -1, distance = 5 * msPerPx();
+  for (let i = lowerBound(times, time - distance), last = lowerBound(times, Math.min(time + distance, now)); i < last; i++) {
+    if (!matches(lane, i)) continue;
+    const away = Math.abs(times[i] - time);
+    if (away <= distance) { distance = away; best = i; }
+  }
+  return best;
+}
+
+// ---- the event panel, with the same structure as the real one ---------------------------
+function payload(order, stepIndex) {
+  const step = order.steps[stepIndex], channel = CHANNELS[step.lane], id = 'ord_' + order.id, currency = CURRENCY[order.country];
+  const data = [
+    { country: order.country, currency, customerId: 'cus_' + order.customer, items: order.items, orderId: id, total: order.bad ? String(order.total) : order.total },
+    { items: order.items, orderId: id, warehouse: order.country === 'US' ? 'us-east' : 'eu-west' },
+    { amount: order.total, currency, method: 'card', orderId: id },
+    { amount: order.total, currency, orderId: id, reason: 'gateway_timeout' },
+    { amount: order.total, currency, orderId: id },
+    { carrier: 'DPD', orderId: id },
+    { channel: 'email', orderId: id, template: 'order-confirmed' },
+  ][step.lane];
+  let hash = (order.id * 2654435761 + step.lane * 40503) >>> 0;
+  const hex = (digits) => { let text = ''; while (text.length < digits) { hash = (Math.imul(hash, 1664525) + 1013904223) >>> 0; text += hash.toString(16).padStart(8, '0'); } return text.slice(0, digits); };
+  return {
+    broker: channel.broker, channel: channel.address, correlationid: id, data,
+    datacontenttype: 'application/json', dataschema: 'https://schemas.example.com/' + channel.name + '/1.0.0.json',
+    id: 'evt_' + hex(16), source: channel.source, specversion: '1.0', subject: id,
+    time: new Date(step.time).toISOString(), type: 'com.example.' + channel.name,
+  };
+}
+const FILTERABLE = new Set(['broker', 'channel', 'correlationid', 'country', 'currency', 'source', 'type', 'method', 'warehouse', 'carrier', 'reason', 'template']);
+function codeLines(value, indent, flagged) {
+  const lines = [], space = '  '.repeat(indent + 1), keys = Object.keys(value);
+  keys.forEach((key, i) => {
+    const item = value[key], comma = i < keys.length - 1 ? '<span class="p">,</span>' : '';
+    const start = space + '<span class="k">"' + esc(key) + '"</span><span class="p">: </span>';
+    if (item && typeof item === 'object') {
+      lines.push('<span class="ln">' + start + '<span class="p">{</span></span>');
+      lines.push(...codeLines(item, indent + 1, flagged));
+      lines.push('<span class="ln">' + space + '<span class="p">}</span>' + comma + '</span>');
+    } else {
+      const text = esc(JSON.stringify(item));
+      const shown = typeof item === 'string'
+        ? '<span class="s">' + (FILTERABLE.has(key) ? '<button type="button" class="val" tabindex="-1" data-key="' + key + '">' + text + '</button>' : text) + '</span>'
+        : '<span class="n">' + text + '</span>';
+      lines.push('<span class="ln' + (flagged && key === 'total' ? ' flag' : '') + '">' + start + shown + comma + '</span>');
+    }
+  });
+  return lines;
+}
+function openPanel(order, stepIndex) {
+  selected = { order, step: stepIndex };
+  const step = order.steps[stepIndex], channel = CHANNELS[step.lane], event = payload(order, stepIndex);
+  const flagged = step.lane === 0 && order.bad, shown = order.steps.filter((s) => s.time <= now), first = shown[0].time;
+  const json = JSON.stringify(event);
+  modal.innerHTML = '<div class="m-head">' + brokerIcon(channel.broker, 40)
+    + '<div class="m-title"><h2 id="m-name">' + channel.name + '</h2><div class="m-sub"><span class="badge ' + (flagged ? 'bad">Shape drift' : 'good">Usual shape') + '</span><span>' + brokerOf(channel.broker).label + ' · ' + channel.address + '</span></div></div>'
+    + '<button class="icon-button" type="button" id="m-close" tabindex="-1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>'
+    + '<div class="m-body"><dl class="meta">'
+    + '<div><dt>Type</dt><dd>' + event.type + '</dd></div><div><dt>Source</dt><dd>' + event.source + '</dd></div>'
+    + '<div><dt>Time</dt><dd>' + clock(step.time, 'milli') + '</dd></div><div><dt>ID</dt><dd>' + event.id + '</dd></div>'
+    + '<div><dt>Correlation</dt><dd>' + event.correlationid + '</dd></div><div><dt>Size</dt><dd>' + json.length + ' B</dd></div></dl>'
+    + '<h3>Trace · ' + shown.length + ' events · ' + duration(shown[shown.length - 1].time - first) + '</h3><ol class="trace">'
+    + shown.map((s, i) => '<li><button type="button" tabindex="-1" data-step="' + i + '"' + (i === stepIndex ? ' class="current"' : '') + '><span class="node"></span><span class="label">' + CHANNELS[s.lane].name + '</span><span class="step">' + clock(s.time, 'milli') + '</span><span class="offset">+' + duration(s.time - first) + '</span></button></li>').join('')
+    + '</ol><h3>CloudEvent · specversion 1.0 <button type="button" id="m-copy" tabindex="-1">Copy JSON</button></h3>'
+    + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
+    + '<pre class="code"><span class="ln"><span class="p">{</span></span>' + codeLines(event, 0, flagged).join('') + '<span class="ln"><span class="p">}</span></span></pre></div>';
+  if (!modal.classList.contains('open')) { modal.classList.add('open'); resize(); }
+}
+function closePanel() { selected = null; modal.classList.remove('open'); modal.innerHTML = ''; resize(); }
+function setFilter(next) {
+  filter = next;
+  $('chips').innerHTML = filter ? '<span class="chip"><span class="k">' + filter.key + ':</span>' + filter.value
+    + '<button type="button" tabindex="-1" id="chip-x"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>' : '';
+  $('q').placeholder = filter ? 'Add a filter…' : 'Filter by broker, channel, type…  or find a correlation ID';
+  textShownAt = 0;
+}
+function setControls(preset) {
+  $('live').setAttribute('aria-pressed', String(live));
+  for (const id of ['p0', 'p1', 'p2', 'p3']) $(id).setAttribute('aria-pressed', String(id === preset));
+  $('back').disabled = live;
+}
+
+// ---- the script: a pointer that uses the page ---------------------------------------------
+const cursor = $('cursor'), ring = $('ring');
+let pointer = { x: 1180, y: 700 }, playing = true, running = true;
+const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const out = (p) => 1 - Math.pow(1 - p, 3);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function tween(ms, each, curve = ease) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const frame = (stamp) => { const p = Math.min(1, (stamp - start) / ms); each(curve(p)); if (p < 1) requestAnimationFrame(frame); else resolve(); };
+    requestAnimationFrame(frame);
+  });
+}
+function placePointer() {
+  cursor.style.transform = 'translate(' + (pointer.x - 4) + 'px,' + (pointer.y - 2.5) + 'px)';
+  const box = stage.getBoundingClientRect();
+  const inside = pointer.x >= box.left && pointer.x < box.left + size.w && pointer.y >= box.top && pointer.y < box.bottom;
+  hover = inside ? { x: pointer.x - box.left, y: pointer.y - box.top } : null;
+}
+function moveTo(x, y, ms = 700) {
+  const from = { ...pointer }, bend = (random() - 0.5) * 40;
+  return tween(ms, (p) => {
+    // A small curve, so that the pointer does not move like a machine.
+    pointer.x = from.x + (x - from.x) * p; pointer.y = from.y + (y - from.y) * p + Math.sin(p * Math.PI) * bend;
+    placePointer();
+  });
+}
+const centre = (element) => { const box = element.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; };
+async function click(element) {
+  ring.style.setProperty('--at', 'translate(' + pointer.x + 'px,' + pointer.y + 'px)');
+  ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
+  if (element) { element.classList.add('pressed'); setTimeout(() => element.classList.remove('pressed'), 180); }
+  await wait(130);
+}
+async function moveAndClick(element, ms) { const at = centre(element); await moveTo(at.x, at.y, ms); await wait(160); await click(element); }
+// Zoom changes the span by a ratio, so that it looks the same at each scale.
+function zoomTo(target, ms) {
+  const from = { ...view }, c0 = (from.t0 + from.t1) / 2, s0 = from.t1 - from.t0, c1 = (target.t0 + target.t1) / 2, s1 = target.t1 - target.t0;
+  return tween(ms, (p) => {
+    const span = s0 * Math.pow(s1 / s0, p), k = s1 === s0 ? p : (span - s0) / (s1 - s0), middle = c0 + (c1 - c0) * k;
+    view = { t0: middle - span / 2, t1: middle + span / 2 };
+  }, (p) => 1 - Math.pow(1 - p, 4));
+}
+const tell = (step, ms) => { try { parent.postMessage({ type: 'streamview-demo', step, duration: ms }, '*'); } catch {} };
+const stageX = (x) => stage.getBoundingClientRect().left + x, stageY = (y) => stage.getBoundingClientRect().top + y;
+const laneY = (lane) => stageY(laneTop(lane) + laneHeight / 2);
+
+// An order that started near the left of the view and finished inside it.
+function pickOrder() {
+  let fallback = null;
+  for (const order of orders.values()) {
+    const start = order.steps[0].time;
+    if (start < view.t0 + 500) continue;
+    if (start > view.t0 + (view.t1 - view.t0) * 0.3) break;
+    if (order.steps.length === 6 && !order.bad) {
+      const end = order.steps[5].time;
+      if (!fallback) fallback = order;
+      if (end < view.t1 - 300 && T[0][lowerBound(T[0], start + 1)] - start > 120) return order;
+    }
+  }
+  return fallback;
+}
+
+async function play() {
+  for (;;) {
+    // 1. Live: the last minute, as it happens.
+    tell(0, 4900);
+    live = true; liveSpan = MINUTE; setControls(null);
+    await moveTo(stageX(size.w * 0.55), laneY(4) + 10, 1500);
+    await wait(1400);
+    await moveTo(stageX(size.w * 0.62), laneY(0), 1100);
+    await wait(900);
+
+    // 2. Drag across a range to zoom in.
+    tell(1, 4400);
+    const x0 = size.w * 0.62, x1 = size.w * 0.74;
+    live = false; setControls(null);
+    const target = { t0: timeAt(x0), t1: timeAt(x1) };
+    brush = { x0, x1: x0 };
+    await tween(1100, (p) => { pointer.x = stageX(x0 + (x1 - x0) * p); pointer.y = laneY(0) + 14 * p; brush.x1 = x0 + (x1 - x0) * p; placePointer(); });
+    await wait(450);
+    brush = null;
+    await zoomTo(target, 1100);
+    await wait(1700);
+
+    // 3. Click one event: the panel opens, and a line joins the events of the same order.
+    tell(2, 9800);
+    const order = pickOrder();
+    if (!order) { await zoomTo({ t0: now - MINUTE, t1: now }, 900); continue; }
+    await moveTo(stageX(xAt(order.steps[0].time)), laneY(0), 1000);
+    await wait(700);
+    await click();
+    const range = { ...view };
+    openPanel(order, 0);
+    view = range;
+    // Keep the trace on screen: the stage is narrower now.
+    await zoomTo({ t0: order.steps[0].time - 900, t1: order.steps[5].time + 900 }, 800);
+    await wait(2300);
+    const third = modal.querySelector('[data-step="2"]');
+    await moveAndClick(third, 1000);
+    openPanel(order, 2);
+    await wait(1600);
+    const firstStep = modal.querySelector('[data-step="0"]');
+    await moveAndClick(firstStep, 600);
+    openPanel(order, 0);
+    await wait(1100);
+
+    // 4. Click a value in the JSON: it becomes a filter.
+    tell(3, 8000);
+    const value = modal.querySelector('.val[data-key="country"]');
+    // The JSON is below the trace: scroll the panel, as a person does with the wheel.
+    const body = modal.querySelector('.m-body');
+    await tween(600, (p) => { body.scrollTop = 190 * p; });
+    const at = centre(value);
+    await moveTo(at.x, at.y, 900);
+    value.classList.add('hot');
+    await wait(450);
+    await click();
+    setFilter({ key: 'country', value: order.country });
+    await wait(2600);
+    await moveAndClick($('chip-x'), 1000);
+    setFilter(null);
+    await wait(500);
+    await moveAndClick($('m-close'), 900);
+    const kept = { ...view };
+    closePanel();
+    view = kept;
+    await wait(300);
+
+    // 5. Zoom out: the faults show.
+    tell(4, 11200);
+    await moveAndClick($('p2'), 800);
+    setControls('p2');
+    await zoomTo({ t0: now - 5 * MINUTE, t1: now + 1200 }, 1300);
+    await wait(700);
+    // Go to the outage: the red part of payments.failed.
+    let outage = now - phase(now) + 24000;
+    while (outage > now - 12000) outage -= FAULT_PERIOD;
+    await moveTo(stageX(xAt(outage + 9000)), laneY(3) + 8, 1100);
+    await wait(1700);
+    let release = now - phase(now) + 126000;
+    while (release > now - 12000) release -= FAULT_PERIOD;
+    if (release > view.t0 + 8000) { await moveTo(stageX(xAt(release + 8000)), laneY(0) + 12, 1000); await wait(1500); }
+    await moveAndClick($('live'), 900);
+    live = true; liveSpan = view.t1 - view.t0; setControls(null);
+    await tween(1200, (p) => { liveSpan = 5 * MINUTE * Math.pow(1 / 5, p); }, (p) => 1 - Math.pow(1 - p, 4));
+    liveSpan = MINUTE;
+    await wait(400);
+  }
+}
+
+let lastForget = 0;
+function frame() {
+  if (running) {
+    now = Date.now();
+    makeUntil(now);
+    if (now - lastForget > 5000) { lastForget = now; forgetBefore(now - 420000); }
+    if (live) view = { t0: now - liveSpan, t1: now };
+    draw();
+    drawOverlay();
+  }
+  if (playing) requestAnimationFrame(frame);
+}
+
+buildLanes();
+resize();
+makeUntil(now);
+setControls(null);
+placePointer();
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The landing page tells us when the demo is not on the screen, so that we can stop drawing.
+addEventListener('message', (event) => { if (event.data && event.data.type === 'streamview-demo-visible') running = !!event.data.visible; });
+document.fonts.ready.then(() => {
+  if (still) { cursor.classList.add('hidden'); hover = null; playing = false; now = Date.now(); makeUntil(now); view = { t0: now - 5 * MINUTE, t1: now }; live = false; setControls('p2'); draw(); return; }
+  requestAnimationFrame(frame);
+  play();
+});
+</script>
+</body>
+</html>

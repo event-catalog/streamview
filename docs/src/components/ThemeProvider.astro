@@ -1,0 +1,5 @@
+{/* Dark is the default theme. A visitor who selected light keeps light. The landing page uses the same key.
+    This is inline so that the page does not show the incorrect theme first. */}
+<script is:inline>
+  document.documentElement.dataset.theme = localStorage.getItem('starlight-theme') === 'light' ? 'light' : 'dark';
+</script>
