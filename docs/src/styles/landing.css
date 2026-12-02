@@ -127,7 +127,6 @@ body { margin: 0; background: var(--bg); }
 .hero h1 { max-width: 900px; margin-top: 24px; font-size: 64px; font-weight: 560; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; }
 .lede { max-width: 680px; margin-top: 22px; color: var(--muted); font-size: 18px; line-height: 1.55; text-wrap: pretty; }
 .heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 30px; }
-.heroCommand { display: inline-flex; align-items: center; gap: 8px; height: 36px; margin-left: 6px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13px !important; white-space: nowrap; }
 /* The button that copies a prompt for an AI coding agent, as on the EventCatalog website. */
 .agentButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px dashed var(--line-strong); border-radius: 8px; background: transparent; color: var(--subtle); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: color 150ms ease, border-color 150ms ease; }
 .agentButton:hover { color: var(--ink); border-color: var(--soft); }
@@ -142,7 +141,6 @@ body { margin: 0; background: var(--bg); }
 .agentButton[data-copied="true"] .agentCopyIcon { opacity: 0; transform: scale(0.8); }
 .agentButton[data-copied="true"] .agentCheckIcon { opacity: 1; transform: scale(1); }
 .visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.heroCommand span { color: var(--soft); user-select: none; }
 
 /* The scenes of the demo: equal tabs with lines between them. A bar fills along the bottom of the open tab. */
 .sceneTabs { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); }
@@ -290,7 +288,6 @@ a:hover .textLink span, .textLink:hover span { transform: translateX(2px); }
   .pain:nth-child(3), .readGrid > div:nth-child(3), .nextGrid a:nth-child(3) { border-left: 0; }
   .pain:nth-child(n + 3), .readGrid > div:nth-child(n + 3), .nextGrid a:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .callouts { top: 24px; right: 24px; width: 260px; }
-  .heroCommand { display: none; }
 }
 @media (max-width: 860px) {
   .rail { width: calc(100% - 32px); }
