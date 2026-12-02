@@ -29,7 +29,7 @@ If the body is not UTF-8 text, the answer has the status `400`.
 ### GET /api/mode
 
 ```
-{"mode":"live","readOnly":false,"demo":false}
+{"mode":"live","readOnly":false,"demo":false,"latest":1796230000000}
 ```
 
 | Field | Meaning |
@@ -37,6 +37,7 @@ If the body is not UTF-8 text, the answer has the status `400`.
 | `mode` | `live` with `demo`, `kafka`, `nats`, and `serve`. `mock` with no command. |
 | `readOnly` | `true` if the server started with `--read-only` or `--public`. |
 | `demo` | `true` if the server started with `demo`. |
+| `latest` | The time of the latest event on the server, in milliseconds. `0` if there are no events. |
 
 ### GET /api/stats
 

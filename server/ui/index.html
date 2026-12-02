@@ -1007,7 +1007,7 @@ function draw() {
 // stretch of time, or filters that hide everything. Without it the view is only black.
 function showEmpty(nothing) {
   const box = $('empty-view');
-  if (!nothing || !total) { if (!box.hidden) box.hidden = true; return; }
+  if (!nothing || !total || catchingUpSince !== null) { if (!box.hidden) box.hidden = true; return; }   // while the stored events load, the view is not empty for long
   // Are there events before or after the view? If not, to zoom out does not help.
   const first = mode === 'mock' ? MOCK_START : wasm.sv_first(), last = mode === 'mock' ? MOCK_START + DAY : wasm.sv_last();
   const whole = view.t0 <= first && view.t1 >= last;
@@ -2548,6 +2548,19 @@ $('share-copy').onclick = async () => {
 // network split them; the engine keeps any incomplete one until the rest arrives.
 let catchingUpSince = null;     // set while the first replay is loading
 let keepView = false;           // set when the events load again, after the first time
+let latestAtStart = 0;          // the time of the latest event on the server when the page started
+let currentAtStart = false;     // was that event from the last seconds? Then the stream is current
+// The view to show while the stored events load: the view that the page shows when they
+// are all there. If it showed all events first, they would come in and then go away again.
+function viewWhileLoading() {
+  const shared = sharedOnLoad, from = Number(shared.get('from')), to = Number(shared.get('to')), now = Date.now();
+  if (shared.has('live')) { const span = Math.max(1000, Number(shared.get('live')) || liveSpan); return { t0: now - span, t1: now }; }
+  if (to > from) return { t0: from, t1: to };
+  // No link: a stream that is current goes live at the end, and a file of old events shows all.
+  if (currentAtStart) return { t0: now - liveSpan, t1: now };
+  const all = range();
+  return { t0: all.t0, t1: all.t1 };
+}
 function ingestBytes(bytes) {
   const pointer = wasm.sv_input(bytes.length);
   new Uint8Array(wasm.memory.buffer, pointer, bytes.length).set(bytes);
@@ -2558,13 +2571,17 @@ function ingestBytes(bytes) {
   total = wasm.sv_total();
   put($('s-of'), ' of ' + int(total));
   if (catchingUpSince !== null) {
-    // The server first replays what it already holds. Show all of it as it loads; if it
-    // reaches the present, the stream is current, so follow it live. A file of older
-    // events never gets there, and stays on the full view.
-    const all = range();
-    view = { t0: all.t0, t1: all.t1 };
+    // The server first replays what it already holds. If it reaches the present, the
+    // stream is current, so follow it live. A file of older events never gets there, and
+    // stays on the full view.
+    view = viewWhileLoading();
     if (Date.now() - wasm.sv_last() < 5000) { catchingUpSince = null; setLive(true); }
-    else if (performance.now() - catchingUpSince > 3000) catchingUpSince = null;
+    else if (performance.now() - catchingUpSince > 3000) {
+      // A large store takes longer than this to load. If the stream was current when the
+      // page started, go live now, and do not wait for the last stored event.
+      catchingUpSince = null;
+      if (currentAtStart && !sharedOnLoad.has('from')) setLive(true);
+    }
     if (catchingUpSince === null) restoreShared();
   }
   invalidate();
@@ -2627,6 +2644,7 @@ function frame() {
   wasm = instance.exports;
   mode = info.mode === 'live' ? 'live' : 'mock';
   readOnly = !!info.readOnly; demo = !!info.demo;
+  latestAtStart = Number(info.latest) || 0; currentAtStart = Date.now() - latestAtStart < 5000;
   setUpMode();
   await loadSets();
   await loadNotes();

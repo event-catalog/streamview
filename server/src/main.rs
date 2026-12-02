@@ -568,10 +568,11 @@ fn handle(live: Option<&Live>, mut stream: TcpStream) {
             &mut stream,
             "200 OK",
             format!(
-                "{{\"mode\":\"{}\",\"readOnly\":{},\"demo\":{}}}",
+                "{{\"mode\":\"{}\",\"readOnly\":{},\"demo\":{},\"latest\":{}}}",
                 if live.is_some() { "live" } else { "mock" },
                 READ_ONLY.load(Ordering::Relaxed),
-                DEMO.load(Ordering::Relaxed)
+                DEMO.load(Ordering::Relaxed),
+                live.map_or(0.0, |live| live.ingest.lock().unwrap().latest())
             ),
         ),
         _ => match live {

@@ -147,6 +147,9 @@ pub struct Ingest {
     buffer: BinaryHeap<Pending>,
     /// The latest event time seen so far.
     newest: f64,
+    /// The time of the latest event that the page has, stored or new. The page asks for it
+    /// before it loads, to know if the events reach the present.
+    latest: f64,
     /// The time of the last event released; later releases never go below it.
     released: f64,
     arrived: Option<Instant>,
@@ -241,7 +244,7 @@ impl Ingest {
     pub fn forget(&mut self) {
         let buffer = std::mem::take(&mut self.buffer);
         // `released` starts again at zero: the replay moves it back up to the last stored event.
-        *self = Ingest { buffer, newest: self.newest, arrived: self.arrived, order: self.order, next_seq: self.next_seq, stats: self.stats, ..Ingest::default() };
+        *self = Ingest { buffer, newest: self.newest, latest: self.latest, arrived: self.arrived, order: self.order, next_seq: self.next_seq, stats: self.stats, ..Ingest::default() };
     }
 
     /// Re-applies a stored event at startup. Returns its frames only.
@@ -258,12 +261,17 @@ impl Ingest {
         self.correlations.get(&hash_text(value)).copied()
     }
 
+    pub fn latest(&self) -> f64 {
+        self.latest
+    }
+
     pub fn stored(&self) -> u32 {
         self.next_seq
     }
 
     fn process(&mut self, seq: u32, time: f64, event: &Map<String, Value>, body: String, out: &mut Released) {
         let kind = text(event, "type").unwrap_or("unknown");
+        self.latest = self.latest.max(time);
         // An event later than the reorder window allows is placed at the last released time.
         if time < self.released {
             self.stats.late += 1;
