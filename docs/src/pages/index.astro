@@ -110,6 +110,7 @@ const cards = [
         <!-- Hero -->
         <section class="hero">
           <div class="rail gridRail heroRail">
+            <canvas class="heroFlow" id="heroFlow" aria-hidden="true"></canvas>
             <a class="eyebrow" href={SITE.eventcatalog} target="_blank" rel="noopener">
               <span>Open source</span>
               A new project by EventCatalog
@@ -412,6 +413,67 @@ const cards = [
     </div>
 
     <script>
+      // Behind the hero text: faint lanes with events that go past, as on the timeline of the real page.
+      // One "order" puts a mark in each lane, a little later each time. Some marks are flagged (amber).
+      {
+        const canvas = document.getElementById('heroFlow') as HTMLCanvasElement;
+        const ctx = canvas.getContext('2d')!;
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const LANE = 44, MARK = 18, SPEED = 34;   // pixels, pixels, pixels each second
+        let width = 0, height = 0, lanes = 0, marks: { t: number; lane: number; kind: number }[] = [];
+        let nextOrder = 0, visible = true, frame = 0, colors = { mark: '', line: '' };
+        const readColors = () => {
+          const style = getComputedStyle(canvas);
+          colors = { mark: style.getPropertyValue('--flow-mark').trim(), line: style.getPropertyValue('--flow-line').trim() };
+        };
+        // Add orders until the time `until` (seconds). Each order starts in a lane and goes down.
+        const fill = (until: number) => {
+          while (nextOrder < until) {
+            const steps = 2 + Math.floor(Math.random() * Math.max(1, lanes - 1));
+            const first = Math.floor(Math.random() * Math.max(1, lanes - steps + 1));
+            const flagged = Math.random() < 0.07, selected = !flagged && Math.random() < 0.05;
+            let t = nextOrder;
+            for (let i = 0; i < steps && first + i < lanes; i++) {
+              marks.push({ t, lane: first + i, kind: flagged && i === steps - 1 ? 1 : selected ? 2 : 0 });
+              t += 0.25 + Math.random() * 0.9;
+            }
+            nextOrder += 0.2 + Math.random() * 1.1;
+          }
+        };
+        const draw = (ms: number) => {
+          const now = ms / 1000;
+          fill(now + 2);
+          const oldest = now - width / SPEED - 1;
+          if (marks.length && marks[0].t < oldest) marks = marks.filter((m) => m.t >= oldest);
+          ctx.clearRect(0, 0, width, height);
+          ctx.fillStyle = colors.line;
+          for (let lane = 1; lane < lanes; lane++) ctx.fillRect(0, lane * LANE, width, 1);
+          for (const m of marks) {
+            const x = Math.round(width - (now - m.t) * SPEED);
+            if (x < -2 || x > width) continue;
+            ctx.fillStyle = m.kind === 1 ? '#f5a623' : m.kind === 2 ? '#3291ff' : colors.mark;
+            ctx.fillRect(x, m.lane * LANE + (LANE - MARK) / 2, 2, MARK);
+          }
+        };
+        const loop = (ms: number) => { draw(ms); frame = visible && !still ? requestAnimationFrame(loop) : 0; };
+        const start = () => { if (!frame && visible && !still) frame = requestAnimationFrame(loop); };
+        const resize = () => {
+          const ratio = Math.min(2, devicePixelRatio || 1);
+          width = canvas.clientWidth; height = canvas.clientHeight; lanes = Math.max(1, Math.round(height / LANE));
+          canvas.width = width * ratio; canvas.height = height * ratio;
+          ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+          readColors();
+          // Start with a full view, not an empty one.
+          const now = performance.now() / 1000;
+          if (!marks.length) { nextOrder = now - width / SPEED; fill(now); }
+          if (still) draw(performance.now());
+        };
+        new ResizeObserver(resize).observe(canvas);
+        new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; start(); }).observe(canvas);
+        new MutationObserver(() => { readColors(); if (still) draw(performance.now()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        resize(); start();
+      }
+
       // Fit the demo (a page of 1440 by 900) to its box.
       const box = document.getElementById('demo') as HTMLElement;
       const frame = box.querySelector('iframe') as HTMLIFrameElement;
