@@ -41,6 +41,11 @@ export default defineConfig({
 				{ label: 'How-to guides', items: [{ autogenerate: { directory: 'docs/how-to' } }] },
 				{ label: 'Reference', items: [{ autogenerate: { directory: 'docs/reference' } }] },
 				{ label: 'Explanation', items: [{ autogenerate: { directory: 'docs/explanation' } }] },
+				// The documentation as plain text, for AI assistants. src/llms.ts makes the two files.
+				{ label: 'For AI agents', items: [
+					{ label: 'llms.txt', link: '/llms.txt', attrs: { target: '_blank' } },
+					{ label: 'llms-full.txt', link: '/llms-full.txt', attrs: { target: '_blank' } },
+				] },
 			],
 		}),
 	],
