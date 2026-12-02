@@ -1,6 +1,6 @@
 [package]
 name = "streamview"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 license = "Apache-2.0"
 description = "Single binary that serves the streamview page, ingests CloudEvents and stores them in SQLite"

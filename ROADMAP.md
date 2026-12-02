@@ -30,6 +30,7 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Done
 
+- 0.1.5: TLS and a login for Kafka, the export of events to a file, a light theme, lanes that you can move, and a simpler toolbar.
 - 0.1.4: RabbitMQ (`streamview rabbitmq`).
 - 0.1.3: CloudEvents in binary mode for Kafka and NATS, and `--correlation-key` for Kafka.
 - 0.1.2: `streamview update`, and the notice of a new version.
