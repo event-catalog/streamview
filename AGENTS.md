@@ -61,7 +61,7 @@ The rules apply to page text, headings, list items, tables, asides, image alt te
 Use these words each time, so that one idea always has one name:
 
 - **event**: one message, in the CloudEvents JSON format. Use "message" only for the data in a broker before streamview reads it.
-- **channel**: all events that have the same `type`. Not "stream" and not "feed".
+- **channel**: all events that have the same `type` and come from the same topic, subject, or queue. Not "stream" and not "feed".
 - **lane**: the row on the timeline that shows one channel.
 - **set**: a group of channels that the user gives a name.
 - **flagged event**: an event that is different from the usual events of its channel.

@@ -13,7 +13,7 @@ streamview reads events in the CloudEvents JSON format. Each event is one JSON o
 |---|---|---|
 | `id` | Text | Identifies the event, together with `source`. |
 | `source` | Text | Identifies the event, together with `id`. |
-| `type` | Text | Gives the channel. All events that have the same `type` are in one lane. |
+| `type` | Text | Gives the channel, together with `broker` and `channel`. Events that have the same values for these three fields are in one lane. |
 
 streamview rejects an event that does not have these three fields.
 streamview does not examine the `specversion` field.
@@ -22,9 +22,9 @@ streamview does not examine the `specversion` field.
 
 | Field | What streamview does with it |
 |---|---|
-| `time` | Puts the event at this time. The format is RFC 3339. If there is no `time`, or streamview cannot read it, streamview uses the arrival time. |
+| `time` | Puts the event at this time. The format is RFC 3339. If there is no `time`, or streamview cannot read it, streamview uses the arrival time. If the time is more than 5 minutes after the current time, streamview also uses the arrival time. |
 | `broker` | Shows the icon for `kafka`, `nats`, `sns`, `sqs`, or `eventbridge`. Other values get a general icon. |
-| `channel` | Shows the name of the topic, queue, or bus. |
+| `channel` | Shows the name of the topic, queue, or bus. The same `type` on two topics gives two lanes. |
 | `correlationid` | Connects the event to the other events of the same order. |
 | `traceparent` | Connects events by trace ID, if there is no `correlationid`. |
 | `data` | Gives the fields that you can filter by, and the shape that streamview compares. |
@@ -49,9 +49,14 @@ See [Flagged events](/docs/explanation/flagged-events/).
 
 ## Events from Kafka messages
 
-If the value of a message is a CloudEvent, the adapter keeps it.
+A Kafka message can contain a CloudEvent in two ways. The adapter reads the two ways.
+
+- **Structured mode.** The value of the message is the full CloudEvent as JSON. The adapter keeps it.
+- **Binary mode.** The headers of the message contain the fields, with the names `ce_specversion`, `ce_id`, `ce_source`, and `ce_type`. The adapter makes the event from all headers that start with `ce_`. The value of the message becomes `data`. The `content-type` header becomes `datacontenttype`.
+
 The adapter adds `broker` and `channel`, if the event does not have them.
 If the message has a key, the adapter adds it as `partitionkey`.
+For a binary-mode event that has no `ce_time` header, the adapter uses the timestamp of the message.
 
 If the value is not a CloudEvent, the adapter makes this event:
 
@@ -65,13 +70,17 @@ If the value is not a CloudEvent, the adapter makes this event:
 | `broker` | `kafka` |
 | `channel` | The topic. |
 | `partitionkey` | The key of the message, if there is one. |
-| `correlationid` | The value of the `--correlation-field` field, if the message has it. |
+| `correlationid` | The first of these that the message has: the value of the `--correlation-field` field, the `correlationid` or `Correlation-Id` header, or the key (only with `--correlation-key`). |
+| `traceparent` | The `traceparent` header, if the message has it. |
 | `datacontenttype` | `application/json` if the value is JSON. If not, `text/plain`. |
 | `data` | The value of the message. |
 
 ## Events from NATS messages
 
-If the data of a message is a CloudEvent, the adapter keeps it.
+If the data of a message is a CloudEvent, the adapter keeps it. This is structured mode.
+The adapter also reads binary mode: the headers `ce-specversion`, `ce-id`, `ce-source`, and `ce-type` contain the fields.
+The adapter then makes the event from all headers that start with `ce-`, and the data of the message becomes `data`.
+
 The adapter adds `broker` and `channel`, if the event does not have them.
 For a message from a stream, it also adds `stream`.
 

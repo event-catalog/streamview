@@ -41,7 +41,7 @@ If the body is not UTF-8 text, the answer has the status `400`.
 ### GET /api/stats
 
 ```
-{"received":1200,"stored":1180,"rejected":2,"late":0,"duplicates":18}
+{"received":1200,"stored":1180,"rejected":2,"late":0,"future":0,"duplicates":18}
 ```
 
 | Field | Meaning |
@@ -50,6 +50,7 @@ If the body is not UTF-8 text, the answer has the status `400`.
 | `stored` | The number of events that the server has now. |
 | `rejected` | The number of events that were not JSON objects, or that did not have `id`, `source`, and `type`. |
 | `late` | The number of events that came too late for their correct position. See [Time and sequence of events](/docs/explanation/time-and-sequence/). |
+| `future` | The number of events that had a time more than 5 minutes after the current time. These events got their arrival time. |
 | `duplicates` | The number of events that the server ignored, because it had the same `source` and `id`. |
 
 ### GET /api/event/SEQ
@@ -61,7 +62,7 @@ If there is no such event, the answer has the status `404`.
 ### GET /api/correlation?value=TEXT
 
 Finds a correlation ID. The answer is `{"id":N}`, where `N` is the number that the page uses for this ID.
-If no event has this correlation ID, the answer has the status `404`.
+If no event has this correlation ID, the answer is `{"id":null}`.
 
 ## Read and change settings
 

@@ -437,7 +437,8 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
             let found = query_value(&request.query, "value").and_then(|value| live.ingest.lock().unwrap().correlation_id(&value));
             match found {
                 Some(id) => json(stream, "200 OK", format!("{{\"id\":{id}}}")),
-                None => json(stream, "404 Not Found", "{\"error\":\"no events with that correlation id\"}".into()),
+                // Not an error: the page asks this while a person types, to see if the text is an ID.
+                None => json(stream, "200 OK", "{\"id\":null}".into()),
             }
         }
         ("GET", "/api/sets") => json(stream, "200 OK", read_setting(live, "sets", "[]")),
@@ -451,7 +452,7 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
         ("GET", "/api/stats") => {
             let ingest = live.ingest.lock().unwrap();
             let stats = ingest.stats;
-            json(stream, "200 OK", format!("{{\"received\":{},\"stored\":{},\"rejected\":{},\"late\":{},\"duplicates\":{}}}", stats.received, ingest.stored(), stats.rejected, stats.late, stats.duplicates));
+            json(stream, "200 OK", format!("{{\"received\":{},\"stored\":{},\"rejected\":{},\"late\":{},\"future\":{},\"duplicates\":{}}}", stats.received, ingest.stored(), stats.rejected, stats.late, stats.future, stats.duplicates));
         }
         ("GET", path) if path.starts_with("/api/event/") => match stored_event(live, &path["/api/event/".len()..]) {
             Some(body) => json(stream, "200 OK", body),

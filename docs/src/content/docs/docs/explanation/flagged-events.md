@@ -33,7 +33,7 @@ It flags an event if one of these conditions is true:
 
 A field with the value `null` does not cause a flag.
 
-The event panel shows the first difference that streamview finds.
+The event panel shows each difference that streamview finds.
 
 ## What a flag does not tell you
 

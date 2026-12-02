@@ -79,14 +79,18 @@ The first time, it installs the Kafka adapter in the cache directory of the user
 |---|---|---|
 | `--brokers HOST:PORT[,...]` | `localhost:9092` | Gives the broker addresses, with a comma between them. |
 | `--topics REGEX` | `^[^_]` | Gives a regular expression. streamview reads only the topics that match. The default matches all topics that do not start with `_`. |
+| `--include-internal` | | Also reads internal topics: `_schemas`, and topics with a name that starts with `__`. Without this option, streamview does not read them, also when `--topics` matches them. |
 | `--latest` | | Reads only new messages. Without this option, streamview reads all stored messages first. |
-| `--group NAME` | A new name for each start | Gives the name of the consumer group. The default name is `streamview-` and eight random characters. |
+| `--group NAME` | A new name for each start | Gives the name of the consumer group. The default name is `streamview-` and eight random characters. If a group with this name read before, streamview continues from the position where that group stopped. |
 | `--correlation-field NAME` | | Gives the field that connects messages that are not CloudEvents, for example `orderId`. |
+| `--correlation-key` | | Uses the key of a message as its correlation ID. This applies to a message that is not a CloudEvent and has no other correlation ID. |
 | `--type-prefix TEXT` | | Gives the text to put before the topic name, to make the event type. |
 | `--db PATH` | `streamview.db` | Gives the SQLite file. |
 | `--prepare` | | Installs the Kafka adapter and stops. Use it when you build a container image. |
 
 The adapter looks for new topics continuously.
+
+If the first 200 messages have no correlation ID, the command prints one line in the terminal. The line gives the two options that connect messages.
 
 ## streamview nats
 

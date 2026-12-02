@@ -340,6 +340,35 @@
   .context-menu button:hover, .context-menu button:focus-visible { background: #1a1a1a; }
   .context-menu button.danger { color: #ff6369; }
   .context-menu .dim { color: var(--faint); font: 12px var(--mono); margin-left: auto; padding-left: 16px; }
+
+  /* a lane that shares its name with a different lane: the name, then where the lane is */
+  .lane .name.split { display: flex; }
+  .lane .name.split .type { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+  .lane .name.split .where { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: pre; color: var(--muted); }
+
+  /* link to the source code: small and quiet, at the right end of the top bar */
+  .repo { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--faint); transition: background 0.15s, color 0.15s; }
+  .repo:hover { background: var(--hover); color: var(--text); }
+  .repo:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+  /* In a narrow window the top bar has two or more rows. The link goes to the end of the first row, so that it does not make a row of its own. */
+  @media (max-width: 860px) { .search { order: 1; margin-left: 0; } .stats { order: 2; } .repo { margin-left: auto; } }
+
+  /* Live holds still while the pointer is over the timeline: the dot stops pulsing */
+  .live.held[aria-pressed="true"] .dot { animation: none; background: var(--faint); }
+
+  /* a quiet message in the middle of the timeline when the view contains no events.
+     Only the button takes the pointer, so a drag or the wheel still reaches the timeline. */
+  .empty-view { position: absolute; left: 0; right: 0; top: 28px; bottom: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+  .empty-view[hidden] { display: none; }
+  .empty-view .hint { margin: 0; }
+  .empty-view .hint:empty, .empty-view button[hidden] { display: none; }
+  .empty-view button { pointer-events: auto; }
+  /* says what the next click does while a note is being placed */
+  .stage-hint { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 16px); padding: 6px 10px; background: #0a0a0a; border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7); font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .stage-hint[hidden] { display: none; }
+  /* the differences of a flagged event, one on each line */
+  .callout ul { margin: 6px 0 0; padding: 0; list-style: none; }
+  .callout li + li { margin-top: 3px; }
   /* ---- only for the scripted demo ---- */
   html, body { width: 1440px; height: 900px; overflow: hidden; }
   body, body * { cursor: default !important; user-select: none; }
@@ -376,6 +405,7 @@
     <span>Window<b id="s-span">–</b></span>
     <span>Events<b id="s-visible">–</b><span id="s-of"></span></span>
   </div>
+  <a class="repo" tabindex="-1" aria-label="streamview on GitHub" title="streamview on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
 </div>
 <div class="subnav">
   <div class="sets" id="sets">
@@ -921,20 +951,19 @@ const tell = (step, ms) => { try { parent.postMessage({ type: 'streamview-demo',
 const stageX = (x) => stage.getBoundingClientRect().left + x, stageY = (y) => stage.getBoundingClientRect().top + y;
 const laneY = (lane) => stageY(laneTop(lane) + laneHeight / 2);
 
-// An order that started near the left of the view and finished inside it.
+// An order that started near the left of the view and finished inside it. During the
+// payment outage no order near the view finishes, so then take the newest one that did.
 function pickOrder() {
-  let fallback = null;
+  const whole = (order) => order.steps.length === 6 && !order.bad && order.steps[5].time <= now - 300 && order.steps[5].time - order.steps[0].time < 9000;
   for (const order of orders.values()) {
     const start = order.steps[0].time;
     if (start < view.t0 + 500) continue;
     if (start > view.t0 + (view.t1 - view.t0) * 0.3) break;
-    if (order.steps.length === 6 && !order.bad) {
-      const end = order.steps[5].time;
-      if (!fallback) fallback = order;
-      if (end < view.t1 - 300 && T[0][lowerBound(T[0], start + 1)] - start > 120) return order;
-    }
+    if (whole(order) && order.steps[5].time < view.t1 - 300 && T[0][lowerBound(T[0], start + 1)] - start > 120) return order;
   }
-  return fallback;
+  let newest = null;
+  for (const order of orders.values()) if (whole(order)) newest = order;
+  return newest;
 }
 
 async function play() {
@@ -963,6 +992,7 @@ async function play() {
     tell(2, 9800);
     const order = pickOrder();
     if (!order) { await zoomTo({ t0: now - MINUTE, t1: now }, 900); continue; }
+    if (order.steps[0].time < view.t0 || order.steps[0].time > view.t1) await zoomTo({ t0: order.steps[0].time - 1200, t1: order.steps[0].time + 6000 }, 700);
     await moveTo(stageX(xAt(order.steps[0].time)), laneY(0), 1000);
     await wait(700);
     await click();

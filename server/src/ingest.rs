@@ -18,6 +18,9 @@ use streamview_engine::{frame, ABSENT, NO_CORRELATION};
 const REORDER_MS: f64 = 1500.0;
 /// A type's first events define its normal shape.
 const LEARNING_EVENTS: u32 = 20;
+/// A clock that is some minutes fast is usual. A time further ahead than this is an error
+/// in the event, and the event gets its arrival time instead.
+const FUTURE_MS: f64 = 5.0 * 60.0 * 1000.0;
 const MAX_FIELDS: usize = 16;
 /// A field with more distinct values than this is an identifier, not a category.
 const MAX_VALUES: usize = 24;
@@ -37,6 +40,8 @@ pub struct Stats {
     pub received: u64,
     pub rejected: u64,
     pub late: u64,
+    /// Events with a time too far in the future, which got their arrival time instead.
+    pub future: u64,
     /// Events seen before, by source and id, and so ignored.
     pub duplicates: u64,
 }
@@ -99,8 +104,8 @@ fn kind_of(value: &Value) -> &'static str {
 }
 
 impl ChannelState {
-    /// Learns the shape from the first events, then reports the first way a later event
-    /// differs from it.
+    /// Learns the shape from the first events, then reports every way a later event differs
+    /// from it: "field: what is different", with "; " between them.
     fn check_shape(&mut self, data: &Map<String, Value>) -> Option<String> {
         self.events += 1;
         if self.events <= LEARNING_EVENTS {
@@ -110,19 +115,22 @@ impl ChannelState {
             }
             return None;
         }
+        let mut differences = Vec::new();
         for (key, value) in data {
             match self.shape.get(key) {
-                None => return Some(format!("{key}: field is not in this type's usual shape")),
+                None => differences.push(format!("{key}: field is not in this type's usual shape")),
                 Some(shape) if !value.is_null() && kind_of(value) != shape.kind => {
-                    return Some(format!("{key}: usually {}, sent as {}", shape.kind, kind_of(value)));
+                    differences.push(format!("{key}: usually {}, sent as {}", shape.kind, kind_of(value)));
                 }
                 _ => {}
             }
         }
-        self.shape
-            .iter()
-            .find(|(key, shape)| shape.seen == LEARNING_EVENTS && !data.contains_key(*key))
-            .map(|(key, _)| format!("{key}: usually present, missing"))
+        for (key, shape) in &self.shape {
+            if shape.seen == LEARNING_EVENTS && !data.contains_key(key) {
+                differences.push(format!("{key}: usually present, missing"));
+            }
+        }
+        (!differences.is_empty()).then(|| differences.join("; "))
     }
 }
 
@@ -187,7 +195,18 @@ impl Ingest {
             return Ok(());
         }
         // An event without a time, or with one that cannot be read, gets its arrival time.
-        let time = text(&event, "time").and_then(time::parse_rfc3339).unwrap_or_else(time::now_ms);
+        // So does an event with a time far in the future. Events come out in time order, and
+        // none can be put before the last one: one event dated years ahead would hold every
+        // later event at its own time.
+        let now = time::now_ms();
+        let time = match text(&event, "time").and_then(time::parse_rfc3339) {
+            Some(time) if time > now + FUTURE_MS => {
+                self.stats.future += 1;
+                now
+            }
+            Some(time) => time,
+            None => now,
+        };
         self.newest = self.newest.max(time);
         self.arrived = Some(Instant::now());
         self.order += 1;
@@ -253,19 +272,18 @@ impl Ingest {
         self.released = time;
         self.next_seq = self.next_seq.max(seq + 1);
 
-        let channel = match self.by_type.get(kind) {
+        // A lane is one type on one topic, subject or queue. The same type on two topics
+        // (an orders topic and its dead-letter topic, for example) is two lanes, and each
+        // learns its own usual shape.
+        let (broker, address) = (text(event, "broker").unwrap_or(""), text(event, "channel").unwrap_or(""));
+        let key = format!("{kind}\u{0}{broker}\u{0}{address}");
+        let channel = match self.by_type.get(&key) {
             Some(&index) => index,
             None => {
                 let index = self.channels.len() as u16;
                 self.channels.push(ChannelState::default());
-                self.by_type.insert(kind.to_string(), index);
-                out.frames.extend(frame::channel(
-                    index,
-                    kind,
-                    text(event, "broker").unwrap_or(""),
-                    text(event, "channel").unwrap_or(""),
-                    text(event, "source").unwrap_or(""),
-                ));
+                self.by_type.insert(key, index);
+                out.frames.extend(frame::channel(index, kind, broker, address, text(event, "source").unwrap_or("")));
                 index
             }
         };
@@ -381,6 +399,51 @@ mod tests {
         assert!(engine.meta_json().contains(r#""name":"country","values":["GB","IE"]"#), "{}", engine.meta_json());
         assert_eq!(ingest.correlation_id("ord_7"), Some(7));
         assert_eq!(engine.follow(7), 2);
+    }
+
+    #[test]
+    fn an_event_dated_far_in_the_future_gets_its_arrival_time() {
+        let mut ingest = Ingest::default();
+        let at = |id: u32, time: &str| format!(r#"{{"specversion":"1.0","id":"f{id}","source":"/s","type":"t","time":"{time}"}}"#);
+        ingest.accept(&at(0, "2099-01-01T00:00:00Z")).unwrap();
+        for id in 1..10 {
+            ingest.accept(&at(id, "2026-11-30T13:00:00Z")).unwrap();
+        }
+        let rows = ingest.release(true).rows;
+        assert_eq!((rows.len(), ingest.stats.future, ingest.stats.late), (10, 1, 0));
+        // The nine usual events keep their own time. The one from 2099 is at "now", after them.
+        let usual = time::parse_rfc3339("2026-11-30T13:00:00Z").unwrap();
+        assert_eq!(rows.iter().filter(|row| row.time == usual).count(), 9);
+        assert!(rows.iter().all(|row| row.time <= time::now_ms()));
+    }
+
+    #[test]
+    fn every_difference_in_shape_is_reported() {
+        let mut ingest = Ingest::default();
+        for id in 0..25 {
+            let data = if id == 22 { r#"{"total":"12.50","debug":true}"# } else { r#"{"total":12.5,"currency":"GBP"}"# };
+            ingest.accept(&event(id, "orders.placed", id, data)).unwrap();
+        }
+        let rows = ingest.release(true).rows;
+        let violations: Vec<&str> = rows.iter().filter_map(|row| row.violation.as_deref()).collect();
+        assert_eq!(violations.len(), 1);
+        let mut found: Vec<&str> = violations[0].split("; ").collect();
+        found.sort();
+        assert_eq!(found, ["currency: usually present, missing", "debug: field is not in this type's usual shape", "total: usually number, sent as string"]);
+    }
+
+    #[test]
+    fn the_same_type_on_two_topics_is_two_lanes() {
+        let mut ingest = Ingest::default();
+        let mut engine = Engine::default();
+        let on = |id: u32, topic: &str| format!(r#"{{"specversion":"1.0","id":"t{id}","source":"/s","type":"order.created","broker":"kafka","channel":"{topic}","time":"2026-11-30T13:00:00Z"}}"#);
+        for id in 0..6 {
+            ingest.accept(&on(id, ["orders", "orders.dlq"][id as usize % 2])).unwrap();
+        }
+        engine.ingest(&ingest.release(true).frames);
+        let meta = engine.meta_json();
+        assert_eq!(meta.matches(r#""type":"order.created""#).count() + meta.matches(r#""name":"order.created""#).count() > 0, true, "{meta}");
+        assert!(meta.contains("orders.dlq") && ingest.channels.len() == 2, "{meta}");
     }
 
     #[test]

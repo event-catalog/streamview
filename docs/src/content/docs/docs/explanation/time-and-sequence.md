@@ -54,6 +54,18 @@ The server puts a late event at the time of the last released event.
 The event panel shows the JSON with the original `time` field.
 `GET /api/stats` gives the number of late events.
 
+## Events from the future
+
+An event can have a time that is after the current time. A small difference is usual, because clocks are not equal.
+A large difference is an error in the event.
+
+If the time of an event is more than 5 minutes after the current time, the server uses the arrival time.
+Without this rule, one event with a time in a later year would make all subsequent events late.
+The server would then put each of them at that incorrect time.
+
+The event panel shows the JSON with the original `time` field.
+`GET /api/stats` gives the number of these events, in the `future` field.
+
 ## Clocks
 
 streamview compares times from different computers. If the clocks of your producers are different, the sequence on the timeline can be incorrect.

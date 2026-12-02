@@ -11,8 +11,10 @@
 // ordered consumer: that gives their history and their real times. Such a consumer is
 // temporary; it is deleted when this program stops, or by the server a few minutes later. Everything else comes from the plain subscription, from now on.
 //
-// A message that already is a CloudEvent is passed through. Anything else is wrapped: the
-// subject becomes its type.
+// A message that already is a CloudEvent is passed through. That is so in both modes of
+// the CloudEvents NATS binding: structured (the payload is the whole event as JSON) and
+// binary (the attributes are in ce- headers, and the payload is the data). Anything else
+// is wrapped: the subject becomes its type.
 import { connect, DeliverPolicy } from 'nats';
 import { randomBytes } from 'node:crypto';
 
@@ -69,21 +71,52 @@ const internal = (subject) => subject.startsWith('$') || subject.startsWith('_IN
 const decoder = new TextDecoder();
 let serial = 0;
 
+const isJson = (contentType) => /^(application|text)\/([^;]+\+)?json\b/i.test(contentType.trim());
+
 function toCloudEvent(message, stored) {
   const subject = message.subject;
   const text = decoder.decode(message.data);
   let value;
   try { value = JSON.parse(text); } catch { value = undefined; }
   const group = depth > 0 ? subject.split('.').slice(0, depth).join('.') : subject;
-  const header = (name) => (message.headers && message.headers.get(name)) || undefined;
 
+  // Structured mode: the payload is the whole CloudEvent.
   const isCloudEvent = value && typeof value === 'object' && value.specversion && value.id && value.source && value.type;
   if (isCloudEvent) {
     return { broker: 'nats', channel: group, ...(stored ? { stream: stored.stream } : {}), ...value };
   }
+
+  const headers = {};           // header names in lower case -> text
+  if (message.headers) {
+    for (const [name, values] of message.headers) {
+      const lower = name.toLowerCase();
+      if (!(lower in headers) && values.length) headers[lower] = values[0];
+    }
+  }
+
+  // Binary mode: each attribute is a header ce-<name>, the content type is its own header,
+  // and the payload is the data. Other headers belong to the sender's own plumbing.
+  if (headers['ce-specversion'] && headers['ce-id'] && headers['ce-source'] && headers['ce-type']) {
+    const event = { broker: 'nats', channel: group, ...(stored ? { stream: stored.stream } : {}) };
+    for (const [name, content] of Object.entries(headers)) {
+      if (name.startsWith('ce-') && name.length > 3) event[name.slice(3)] = content;
+    }
+    // The time is optional in a CloudEvent. Without one the page would put the event at
+    // the moment it arrives, so the history of a stream would all be at "now".
+    if (!event.time && stored) event.time = new Date(stored.time).toISOString();
+    const contentType = headers['content-type'];
+    if (contentType) event.datacontenttype = contentType;
+    if (message.data.length) {
+      // With no content type, CloudEvents says nothing about the data, so JSON is used when it is JSON.
+      const asJson = contentType ? isJson(contentType) : true;
+      event.data = asJson && value !== undefined ? value : text;
+    }
+    return event;
+  }
+
   const fromField = correlationField && value && typeof value === 'object' ? value[correlationField] : undefined;
-  const correlation = fromField !== undefined ? fromField : header('correlationid') || header('Correlation-Id');
-  const traceparent = header('traceparent');
+  const correlation = fromField !== undefined ? fromField : headers.correlationid || headers['correlation-id'];
+  const traceparent = headers.traceparent;
   return {
     specversion: '1.0',
     // A stored message has a place in its stream, which is the same on every run. A plain

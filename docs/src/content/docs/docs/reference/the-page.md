@@ -17,6 +17,11 @@ Time goes from left to right. Each lane shows one channel.
 
 The text below a channel name gives the broker, the event rate, and the number of events in the view.
 
+If two channels have the same name, each lane also shows the topic, the subject, or the queue. For example: `order.created · orders.dlq`.
+
+If the view contains no events, the timeline shows **No events in this range**, or **No events match these filters**.
+The button **Zoom out to all events** does the same as **All**.
+
 ## Colors
 
 | Color | Meaning |
@@ -35,6 +40,7 @@ You can give a channel a different color. Flagged events stay amber.
 | Search box | The filters. |
 | **Window** | The time range of the view. |
 | **Events** | The number of events in the view, and the number of all events. |
+| GitHub icon | A link to the streamview repository. |
 | Tabs | **All channels**, and one tab for each set. |
 
 ## Mouse actions
@@ -63,6 +69,12 @@ You can give a channel a different color. Flagged events stay amber.
 When **Live** is on, the right edge of the timeline is the current time.
 **Live** stops when you drag, select an event, or open a note.
 
+While the pointer is on the timeline, the view does not move, and the button shows **Live · paused**.
+You can then click an event. New events continue to come in, and the numbers continue to change.
+When you move the pointer off the timeline, the view follows the current time again.
+
+After you click **Add note**, the timeline shows the text **Click the timeline to place the note**. Press Escape to stop.
+
 ## Keyboard actions
 
 | Key | What it does |
@@ -82,6 +94,9 @@ The panel shows these parts:
 - The trace: all events of the same order, with the time after the first event.
 - The full event as JSON.
 
+For a flagged event, the panel lists each difference from the usual shape, one on each line.
+The JSON shows a mark at each field that is different. A missing field is only in the list.
+
 With the mock day (`streamview` with no command), the labels are **Conforms to schema** and **Schema violation**.
 
 ## Filter names
@@ -97,6 +112,7 @@ With the mock day (`streamview` with no command), the labels are **Conforms to s
 | A field in `data` | A value of that field. See [Event format](/docs/reference/event-format/#fields-in-data). |
 
 streamview shows only the events that agree with all the filters.
+If you add a filter that hides the selected event, the event panel closes.
 
 ## What the link contains
 

@@ -335,6 +335,35 @@
   .context-menu button:hover, .context-menu button:focus-visible { background: #1a1a1a; }
   .context-menu button.danger { color: #ff6369; }
   .context-menu .dim { color: var(--faint); font: 12px var(--mono); margin-left: auto; padding-left: 16px; }
+
+  /* a lane that shares its name with a different lane: the name, then where the lane is */
+  .lane .name.split { display: flex; }
+  .lane .name.split .type { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+  .lane .name.split .where { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: pre; color: var(--muted); }
+
+  /* link to the source code: small and quiet, at the right end of the top bar */
+  .repo { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--faint); transition: background 0.15s, color 0.15s; }
+  .repo:hover { background: var(--hover); color: var(--text); }
+  .repo:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+  /* In a narrow window the top bar has two or more rows. The link goes to the end of the first row, so that it does not make a row of its own. */
+  @media (max-width: 860px) { .search { order: 1; margin-left: 0; } .stats { order: 2; } .repo { margin-left: auto; } }
+
+  /* Live holds still while the pointer is over the timeline: the dot stops pulsing */
+  .live.held[aria-pressed="true"] .dot { animation: none; background: var(--faint); }
+
+  /* a quiet message in the middle of the timeline when the view contains no events.
+     Only the button takes the pointer, so a drag or the wheel still reaches the timeline. */
+  .empty-view { position: absolute; left: 0; right: 0; top: 28px; bottom: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+  .empty-view[hidden] { display: none; }
+  .empty-view .hint { margin: 0; }
+  .empty-view .hint:empty, .empty-view button[hidden] { display: none; }
+  .empty-view button { pointer-events: auto; }
+  /* says what the next click does while a note is being placed */
+  .stage-hint { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 16px); padding: 6px 10px; background: #0a0a0a; border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7); font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .stage-hint[hidden] { display: none; }
+  /* the differences of a flagged event, one on each line */
+  .callout ul { margin: 6px 0 0; padding: 0; list-style: none; }
+  .callout li + li { margin-top: 3px; }
 </style>
 </head>
 <body>
@@ -357,6 +386,7 @@
     <span>Window<b id="s-span">–</b></span>
     <span>Events<b id="s-visible">–</b><span id="s-of"></span></span>
   </div>
+  <a class="repo" href="https://github.com/event-catalog/streamview" target="_blank" rel="noopener" aria-label="streamview on GitHub" title="streamview on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
 </div>
 <div class="subnav">
   <div class="sets" id="sets" role="group" aria-label="Sets"></div>
@@ -369,7 +399,7 @@
       <button id="p3" type="button"></button>
     </div>
     <button id="back" class="back" type="button" disabled aria-label="Back to the previous view"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
-    <button id="live" class="live" type="button" aria-pressed="false"><span class="dot"></span>Live</button>
+    <button id="live" class="live" type="button" aria-pressed="false"><span class="dot"></span><span id="live-label">Live</span></button>
     <button id="note-add" type="button" aria-pressed="false" title="Leave a note at a point in time: click here, then click the timeline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
     <button id="share" type="button" title="Copy a link to exactly this view: the set, time window, filters and selected event">Copy link</button>
   </div>
@@ -388,6 +418,12 @@
     <div class="loading" id="loading">Starting…</div>
     <canvas id="canvas" role="img" aria-label="Timeline of events per channel"></canvas>
     <canvas id="overlay" aria-hidden="true"></canvas>
+    <div id="empty-view" class="empty-view" role="status" hidden>
+      <div id="empty-title"></div>
+      <p id="empty-hint" class="hint"></p>
+      <button type="button" id="empty-out">Zoom out to all events</button>
+    </div>
+    <div id="place-hint" class="stage-hint" role="status" hidden>Click the timeline to place the note · <kbd>Esc</kbd> to cancel</div>
     <div class="tip" id="tip"></div>
     <div id="context-menu" class="context-menu" role="menu" aria-label="Timeline actions" hidden></div>
     <form id="note-pop" class="note-pop" aria-label="Note" hidden>
@@ -455,6 +491,7 @@ const COLOR = { neutral: '#c4c4c4', failure: '#ff6166', ok: css('--ok'), bad: cs
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 let wasm, names = [], channels = [], total = 0;
+let labels = [];                // channel index -> the text that names its lane; see loadMeta
 let readOnly = false, demo = false;   // a read-only server saves nothing: settings stay in this browser
 const shared = () => mode === 'live' && !readOnly;   // are sets, colours, pins and notes kept on the server?
 const localKey = (name) => 'streamview.' + name + (mode === 'mock' ? '.mock' : '.local.' + location.host);
@@ -587,12 +624,33 @@ function layoutLanes() {
 function zoom(factor, anchorX) {
   const anchor = timeAt(anchorX), span = (view.t1 - view.t0) * factor;
   const all = range(), clamped = Math.min(all.t1 - all.t0, Math.max(MIN_SPAN, span));
-  if (live) { liveSpan = Math.min(mode === 'mock' ? 10 * MINUTE : 6 * HOUR, clamped); invalidate(); return; }   // zooming while live changes how much history shows
+  if (live) {   // zooming while live changes how much history shows
+    liveSpan = Math.min(mode === 'mock' ? 10 * MINUTE : 6 * HOUR, clamped);
+    if (overStage) view = { t0: view.t1 - liveSpan, t1: view.t1 };   // the held view keeps its right edge
+    invalidate(); return;
+  }
   setView(anchor - (anchorX / size.w) * clamped, anchor - (anchorX / size.w) * clamped + clamped);
 }
+// While the pointer is over the timeline, a live view holds still, so that an event does
+// not move away before the click reaches it. New events still arrive and are drawn.
+let overStage = false;
+const liveHeld = () => live && overStage;
+function showLive() {
+  $('live').setAttribute('aria-pressed', String(live));
+  $('live').classList.toggle('held', liveHeld());
+  $('live').title = liveHeld() ? 'The view holds still while the pointer is over the timeline. Move the pointer away to follow new events again.' : '';
+  put($('live-label'), liveHeld() ? 'Live · paused' : 'Live');
+}
 function setLive(on) {
-  live = on; glide = null; invalidate();
-  $('live').setAttribute('aria-pressed', String(on));
+  live = on; glide = null;
+  // Start from the present, also when the view is held and the frame loop does not move it.
+  if (on) { const now = liveNow(); view = { t0: now - liveSpan, t1: now }; }
+  invalidate(); showLive();
+}
+function setOverStage(over) {
+  if (over === overStage) return;
+  overStage = over;
+  showLive(); invalidate();     // leaving starts the frame loop again
 }
 function remember() {
   history.push({ ...view }); if (history.length > 50) history.shift();
@@ -665,13 +723,14 @@ function niceCeil(n) {
 }
 
 function draw() {
-  if (!laneChannels.length) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size.w, size.h); return; }   // nothing has arrived yet
+  if (!laneChannels.length) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size.w, size.h); showEmpty(false); return; }   // nothing has arrived yet
   const frameStart = performance.now();
   const lanes = names.length, lh = laneHeight, span = view.t1 - view.t0;
 
   // Exact totals for the window: what the counters show, and what decides how to draw.
   const visible = wasm.sv_bin(view.t0, view.t1, 1);
   const totals = new Uint32Array(wasm.memory.buffer, wasm.sv_lanes_ptr(), lanes * 3).slice();
+  showEmpty(visible === 0);
 
   // Individual marks are drawn only while they would not overlap: few events in view, and
   // no lane with more than about one every four pixels. Otherwise events are binned into
@@ -685,7 +744,7 @@ function draw() {
   // (Bins tied to the window edge would re-divide the events on every frame.)
   const binMs = span / Math.max(1, Math.floor(size.w / BIN)), gridStart = Math.floor(view.t0 / binMs) * binMs;
   const cols = Math.floor(size.w / BIN) + 2;
-  const slide = ((gridStart - view.t0) / binMs) * BIN, offset = live ? slide : Math.round(slide);   // whole pixels keep a still view crisp
+  const slide = ((gridStart - view.t0) / binMs) * BIN, offset = live && !overStage ? slide : Math.round(slide);   // whole pixels keep a still view crisp
   let peaks = null, events = null;
   if (eventMode) {
     const n = wasm.sv_visible(view.t0, view.t1, EVENT_MODE_MAX);
@@ -792,6 +851,20 @@ function draw() {
   lastFrame = { mode: eventMode ? 'events' : 'density', cols, offset, binMs };
 }
 
+// The message in the middle of the timeline when the view contains no events: an empty
+// stretch of time, or filters that hide everything. Without it the view is only black.
+function showEmpty(nothing) {
+  const box = $('empty-view');
+  if (!nothing || !total) { if (!box.hidden) box.hidden = true; return; }
+  // Are there events before or after the view? If not, to zoom out does not help.
+  const first = mode === 'mock' ? MOCK_START : wasm.sv_first(), last = mode === 'mock' ? MOCK_START + DAY : wasm.sv_last();
+  const whole = view.t0 <= first && view.t1 >= last;
+  put($('empty-title'), criteria.length ? 'No events match these filters' : 'No events in this range');
+  put($('empty-hint'), whole && criteria.length ? 'Remove a filter to see events.' : '');
+  if ($('empty-out').hidden !== whole) $('empty-out').hidden = whole;
+  if (box.hidden) box.hidden = false;
+}
+
 function drawOverlay() {
   octx.clearRect(0, 0, size.w, size.h);
   if (brush) drawBrush();
@@ -886,12 +959,12 @@ function updateTip() {
     const event = pickAt(hover.x, hover.y);
     if (!event) return hideTip();
     setPointing(true);
-    html = names[lane] + dot + clock(event.time, 'milli') + (event.violation ? dot + '<span class="bad">' + words().tip + '</span>' : '');
+    html = esc(labels[lane]) + dot + clock(event.time, 'milli') + (event.violation ? dot + '<span class="bad">' + words().tip + '</span>' : '');
   } else {
     setPointing(false);
     const at = (lane * lastFrame.cols + Math.min(lastFrame.cols - 1, Math.max(0, Math.floor((hover.x - lastFrame.offset) / BIN)))) * 2;
     const count = counts[at], bad = counts[at + 1];
-    html = names[lane] + dot + clock(timeAt(hover.x), msPerPx() >= 1000 ? 'second' : 'milli') + dot + int(count) + ' events <span class="dim">in ' + duration(lastFrame.binMs) + '</span>'
+    html = esc(labels[lane]) + dot + clock(timeAt(hover.x),msPerPx() >= 1000 ? 'second' : 'milli') + dot + int(count) + ' events <span class="dim">in ' + duration(lastFrame.binMs) + '</span>'
       + (bad ? dot + '<span class="bad">' + int(bad) + ' ' + (bad === 1 ? words().one : words().many) + '</span>' : '');
   }
   if (tip.shown !== html) { if (tip.shown == null) tip.style.display = 'block'; tip.shown = html; tip.innerHTML = html; }
@@ -973,7 +1046,25 @@ function applyCriteria() {
   if (selected && panelOpen()) showModal(selected);   // refresh which payload values are marked
   invalidate();
 }
-function setCriterion(next) { criteria = criteria.filter((c) => c.key !== next.key).concat(next); applyCriteria(); }
+// Does an event agree with all the criteria? The set is not a criterion here: an event of
+// a channel outside the set stays selected, as before.
+function matchesCriteria(event) {
+  const requires = channelFilter(channels[event.channel]);
+  if (!requires) return false;
+  for (const [field, value] of requires) if (wasm.sv_value(event.channel, event.index, field) !== value) return false;
+  for (const { key, value } of criteria) {
+    if (key === 'is' && value === 'violation' && !event.violation) return false;
+    if (key === 'correlationid' && event.correlation !== (mode === 'mock' ? Number(value.replace(/^ord_/, '')) : corrIds.get(value))) return false;
+  }
+  return true;
+}
+function setCriterion(next) {
+  criteria = criteria.filter((c) => c.key !== next.key).concat(next);
+  // A new filter that hides the selected event closes it. If the event stayed open, the
+  // panel and the trace line would show an order that the timeline no longer shows.
+  if (selected && !matchesCriteria(selected)) select(null);
+  applyCriteria();
+}
 function removeCriterion(key) { criteria = criteria.filter((c) => c.key !== key); applyCriteria(); }
 function toggleCriterion(next) { if (!next) return; if (hasCriterion(next)) removeCriterion(next.key); else setCriterion(next); }
 
@@ -1010,6 +1101,7 @@ function mockPayload(event) {
     if (numeric) { data[numeric] = String(data[numeric]); finding = { key: numeric, text: 'documented as number, sent as string' }; }
     else { data.debugTrace = true; finding = { key: 'debugTrace', text: 'field is not in the documented schema' }; }
   }
+  const findings = finding ? [finding] : [];
   const id = 'evt_' + (seed >>> 0).toString(16).padStart(8, '0');
   const channel = channels[event.channel];
   const body = {
@@ -1027,11 +1119,28 @@ function mockPayload(event) {
     ...(orderId ? { correlationid: orderId, traceparent: '00-' + hex(event.correlation + 7, 32) + '-' + hex(seed, 16) + '-01' } : {}),
     data,
   };
-  return { finding, orderId, body };
+  return { findings, orderId, body };
 }
 
-function highlight(json, flagKey, clickable, active) {
+// The differences of a flagged event, from the server's text. The text has one part for
+// each difference, with "; " between the parts. Each part is "<field>: <what is different>".
+function parseFindings(violation) {
+  const findings = [];
+  for (const part of String(violation || '').split('; ')) {
+    const split = part.indexOf(': ');
+    if (split > 0) findings.push({ key: part.slice(0, split), text: part.slice(split + 2) });
+    else if (findings.length) findings[findings.length - 1].text += '; ' + part;   // a "; " that was inside one difference
+  }
+  return findings;
+}
+
+// `flagKeys`: the fields in `data` that are different. A field that is missing has no line.
+function highlight(json, flagKeys, clickable, active) {
+  let inData = false;
   return json.split('\n').map((line) => {
+    // The differences are about the fields of `data`, which are indented by four spaces.
+    // An attribute of the event with the same name, such as `id`, must not be marked.
+    if (/^ {2}\S/.test(line)) inData = line.startsWith('  "data": {');
     const match = line.match(/^(\s*)"([^"]+)": (.*?)(,?)$/);
     if (!match) return '<span class="ln"><span class="p">' + esc(line) + '</span></span>';
     const [, indent, key, value, comma] = match;
@@ -1040,7 +1149,7 @@ function highlight(json, flagKey, clickable, active) {
     const shown = clickable.has(key)
       ? '<button type="button" class="val' + (active.has(key) ? ' on' : '') + '" data-key="' + esc(key) + '" title="Filter the timeline by this value">' + esc(value) + '</button>'
       : esc(value);
-    return '<span class="ln' + (key === flagKey ? ' flag' : '') + '">' + indent + '<span class="k">"' + esc(key) + '"</span><span class="p">: </span><span class="' + kind + '">' + shown + '</span><span class="p">' + comma + '</span></span>';
+    return '<span class="ln' + (inData && indent.length === 4 && flagKeys.has(key) ? ' flag' : '') + '">' + indent + '<span class="k">"' + esc(key) + '"</span><span class="p">: </span><span class="' + kind + '">' + shown + '</span><span class="p">' + comma + '</span></span>';
   }).join('');
 }
 
@@ -1113,9 +1222,7 @@ function loadPayload(event, attempt = 0) {
   fetch('/api/event/' + event.seq)
     .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
     .then((stored) => {
-      const split = stored.violation ? stored.violation.indexOf(': ') : -1;
-      const finding = split > 0 ? { key: stored.violation.slice(0, split), text: stored.violation.slice(split + 2) } : null;
-      payloads.set(event.seq, { body: stored.event, finding });
+      payloads.set(event.seq, { body: stored.event, findings: parseFindings(stored.violation) });
       if (selected === event) showModal(event);
     })
     .catch(() => {
@@ -1138,13 +1245,17 @@ function eventDetails(event) {
 
 function showModal(event) {
   const scrolled = panelOpen() && modal.querySelector('.m-body') ? modal.querySelector('.m-body').scrollTop : 0;
-  const { finding, body, pending, failed } = eventDetails(event), channel = channels[event.channel], label = words();
+  const { findings = [], body, pending, failed } = eventDetails(event), channel = channels[event.channel], label = words();
+  // One difference stays on one line. Two or more make a short list, one on each line.
+  const difference = (finding) => '<code>' + esc(finding.key) + '</code>: ' + esc(finding.text);
+  const callout = !findings.length ? ''
+    : '<div class="callout"><b>' + label.callout + '</b>' + (findings.length === 1 ? ' ' + difference(findings[0]) + '.' : '<ul>' + findings.map((finding) => '<li>' + difference(finding) + '</li>').join('') + '</ul>') + '</div>';
   const json = body ? JSON.stringify(body, null, 2) : '';
   const first = event.chain.length ? event.chain[0].time : event.time;
   const trace = event.chain.map((step, index) => {
     const current = step.index === event.index && step.channel === event.channel;
     return '<li><button type="button" data-step="' + index + '"' + (current ? ' class="current" aria-current="true"' : '') + '>'
-      + '<span class="node"></span><span class="label">' + esc(names[step.channel]) + '</span>'
+      + '<span class="node"></span><span class="label" title="' + esc(labels[step.channel]) + '">' + esc(labels[step.channel]) + '</span>'
       + '<span class="step">' + clock(step.time, 'milli') + '</span><span class="offset">+' + duration(step.time - first) + '</span></button></li>';
   }).join('');
   const where = [brokerOf(channel.broker).label, channel.address].filter(Boolean).join(' · ');
@@ -1155,14 +1266,14 @@ function showModal(event) {
     + '<div class="m-sub"><span class="badge ' + (event.violation ? 'warn">' + label.bad : 'good">' + label.good) + '</span><span>' + esc(where) + '</span></div></div>'
     + '<button class="icon-button" type="button" id="m-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>'
     + '<div class="m-body">'
-    + (finding ? '<div class="callout"><b>' + label.callout + '</b> <code>' + esc(finding.key) + '</code>: ' + esc(finding.text) + '.</div>' : '')
+    + callout
     + (body ? '<dl class="meta">' + cell('Type', body.type) + cell('Source', body.source) + cell('Time', clock(event.time, 'milli')) + cell('ID', body.id)
         + cell('Correlation', event.correlationText) + cell('Size', new Blob([JSON.stringify(body)]).size + ' B') + '</dl>' : '')
     + (event.chain.length > 1 ? '<h3>Trace · ' + event.chain.length + ' events · ' + duration(event.chain[event.chain.length - 1].time - first) + '</h3><ol class="trace">' + trace + '</ol>' : '')
     + (body
       ? '<h3>CloudEvent · specversion ' + esc(body.specversion || '?') + ' <button type="button" id="m-copy">Copy JSON</button></h3>'
         + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
-        + '<pre class="code">' + highlight(json, finding && finding.key, filterableKeys(event), activeKeys(event)) + '</pre>'
+        + '<pre class="code">' + highlight(json, new Set(findings.map((finding) => finding.key)), filterableKeys(event), activeKeys(event)) + '</pre>'
       : '<p class="hint" style="margin-top: 20px">' + (pending ? 'Loading the event…' : failed ? 'This event could not be loaded from the store.' : '') + '</p>')
     + '</div>';
 
@@ -1228,7 +1339,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (press && !dragging) {
     // A click on a note's flag opens it; a click while adding a note places one.
     const point = at(e), note = noteAt(point.x, point.y);
-    if (note || placingNote) { openNote(note || { id: null, time: timeAt(point.x), channel: laneAt(point.y) >= 0 ? channels[laneChannels[laneAt(point.y)]].type : null }, point.x); cancelDrag(); return; }
+    if (note || placingNote) { openNote(note || { id: null, time: timeAt(point.x), ...noteLane(laneAt(point.y)) }, point.x); cancelDrag(); return; }
   }
   if (press && !dragging && lastFrame.mode === 'events') {
     const point = at(e), event = pickAt(point.x, point.y);
@@ -1243,6 +1354,12 @@ canvas.addEventListener('pointerup', (e) => {
 function cancelDrag() { press = null; dragging = false; brush = null; canvas.classList.remove('dragging'); invalidateOverlay(); }
 canvas.addEventListener('pointercancel', cancelDrag);
 canvas.addEventListener('pointerleave', () => { hover = null; invalidateOverlay(); });
+// The stage, not the canvas: the view also holds while the pointer is on the note form or
+// the right-click menu, which are on top of the canvas.
+$('stage').addEventListener('pointerenter', () => setOverStage(true));
+$('stage').addEventListener('pointermove', () => setOverStage(true));   // the pointer was there before the page listened
+$('stage').addEventListener('pointerleave', () => setOverStage(false));
+$('empty-out').onclick = () => $('p0').click();   // the same as All, so the arrow button goes back
 canvas.addEventListener('dblclick', (e) => { if (lastFrame.mode !== 'events') zoom(0.2, at(e).x); });
 window.addEventListener('keydown', (e) => {
   const typing = e.target instanceof HTMLInputElement;
@@ -1288,7 +1405,7 @@ function keyList() {
     { key: 'source', hint: 'Producing service' },
     { key: 'is', hint: 'violation: ' + words().tip },
     { key: 'correlationid', hint: mode === 'mock' ? 'One order, such as ord_0156135' : 'One correlation or trace ID' },
-    ...fields.map((name) => ({ key: name, hint: 'data.' + name + ' on ' + channels.filter((c) => c.fields.some((field) => field.name === name)).map((c) => c.name).join(', ') })),
+    ...fields.map((name) => ({ key: name, hint: 'data.' + name + ' on ' + channels.filter((c) => c.fields.some((field) => field.name === name)).map((c) => c.label).join(', ') })),
   ];
 }
 function valuesFor(key) {
@@ -1297,10 +1414,10 @@ function valuesFor(key) {
   if (key === 'broker') return unique((c) => c.broker, (c) => brokerOf(c.broker).label.replace(/ \w+$/, '') + ' · ' + count((o) => o.broker === c.broker));
   if (key === 'channel') return unique((c) => c.address, (c) => brokerOf(c.broker).label + ' · ' + count((o) => o.address === c.address));
   if (key === 'source') return unique((c) => c.source, (c) => count((o) => o.source === c.source));
-  if (key === 'type') return channels.map((c) => ({ value: c.name, hint: c.source }));
+  if (key === 'type') return unique((c) => c.name, (c) => c.source);   // one type can have two or more lanes
   if (key === 'is') return [{ value: 'violation', hint: words().callout }];
   const values = new Map();
-  for (const c of channels) for (const field of c.fields) if (field.name === key) for (const value of field.values) values.set(value, { value, hint: (values.has(value) ? values.get(value).hint + ', ' : '') + c.name });
+  for (const c of channels) for (const field of c.fields) if (field.name === key) for (const value of field.values) values.set(value, { value, hint: (values.has(value) ? values.get(value).hint + ', ' : '') + c.label });
   return [...values.values()];
 }
 // Ways to use a correlation id: go to it, or filter to it. Mock ids are checked at once.
@@ -1333,9 +1450,26 @@ function buildSuggestions(text) {
   for (const entry of keyList()) if (entry.key.startsWith(lower)) items.push({ kind: 'key', key: entry.key, hint: entry.hint });
   // A value typed on its own, such as "kafka" or "paypal", also finds its filter.
   if (lower.length >= 2) for (const entry of keyList()) for (const v of valuesFor(entry.key)) if (v.value.toLowerCase().includes(lower)) items.push({ kind: 'add', key: entry.key, value: v.value, hint: v.hint });
-  // A mock order id is recognisable, so it goes first. Live ids are free text, so they go last.
+  // A mock order id is recognisable, so it goes first. A live id is free text. It goes
+  // first when the server knows it as a correlation ID (see checkCorrelation): then Enter
+  // goes to the order, and a field in `data` that has the same value comes after. Text
+  // that the server does not know goes last.
   const correlations = correlationSuggestions(typed, true);
-  return { head: typed ? 'Matches' : 'Filter by', items: mode === 'mock' ? correlations.concat(items) : items.concat(correlations) };
+  return { head: typed ? 'Matches' : 'Filter by', items: mode === 'mock' || corrIds.has(typed) ? correlations.concat(items) : items.concat(correlations) };
+}
+// Live mode: asks the server if the typed text is a correlation ID, a moment after the
+// last key. If it is, the list is built again with the correlation items first.
+let corrTimer = 0, navigated = false;   // navigated: the person moved in the list with the arrow keys
+function checkCorrelation() {
+  clearTimeout(corrTimer);
+  const typed = q.value.trim();
+  if (mode !== 'live' || !typed || typed.includes(':') || corrIds.has(typed)) return;
+  corrTimer = setTimeout(async () => {
+    const id = await resolveCorrelation(typed);
+    // Not when the text changed, the list closed, or the person already moved in the list.
+    if (id === null || q.value.trim() !== typed || suggestBox.hidden || navigated) return;
+    activeIndex = 0; refreshSuggestions();
+  }, 120);
 }
 
 function renderSuggestions(head, items) {
@@ -1364,6 +1498,7 @@ async function resolveCorrelation(text) {
   const response = await fetch('/api/correlation?value=' + encodeURIComponent(text)).catch(() => null);
   if (!response || !response.ok) return null;
   const { id } = await response.json();
+  if (id == null) return null;   // the server has no event with this ID (yet): do not remember that
   corrIds.set(text, id);
   return id;
 }
@@ -1376,11 +1511,29 @@ async function choose(item) {
     if (correlation === null || !wasm.sv_find(correlation)) { activeIndex = 0; renderSuggestions('', [{ kind: 'none', label: 'No events with the correlation ID ' + item.lookup }]); return; }
   }
   if (item.kind === 'add') { setCriterion({ key: item.key, value: item.value }); q.value = ''; activeIndex = 0; refreshSuggestions(); }
-  else if (item.kind === 'jump') { goToOrder(correlation); q.value = ''; q.blur(); }
+  else if (item.kind === 'jump') {
+    // A filter on a different order would hide the order that opens now. Move it to this order.
+    const text = item.lookup !== undefined ? item.lookup : orderId(correlation), filtered = criteria.find((c) => c.key === 'correlationid');
+    if (filtered && filtered.value !== text) setCriterion({ key: 'correlationid', value: text });
+    goToOrder(correlation); q.value = ''; q.blur();
+  }
+}
+// Enter and Tab. In live mode the answer to "is this text a correlation ID?" can still be
+// on its way. Wait for it, so that Enter does not select the item of a list that is about
+// to change. If the person moved in the list, they get the item they see.
+async function chooseActive() {
+  const typed = q.value.trim();
+  if (mode === 'live' && !navigated && typed && !typed.includes(':') && !corrIds.has(typed)) {
+    clearTimeout(corrTimer);
+    const id = await resolveCorrelation(typed);
+    if (q.value.trim() !== typed) return;
+    if (id !== null) { activeIndex = 0; refreshSuggestions(); }
+  }
+  choose(suggested[activeIndex]);
 }
 
-q.addEventListener('focus', () => { activeIndex = 0; refreshSuggestions(); });
-q.addEventListener('input', () => { activeIndex = 0; refreshSuggestions(); });
+q.addEventListener('focus', () => { activeIndex = 0; navigated = false; refreshSuggestions(); checkCorrelation(); });
+q.addEventListener('input', () => { activeIndex = 0; navigated = false; refreshSuggestions(); checkCorrelation(); });
 q.addEventListener('blur', closeSuggestions);
 q.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1388,10 +1541,11 @@ q.addEventListener('keydown', (e) => {
     if (suggestBox.hidden) { refreshSuggestions(); return; }
     const step = e.key === 'ArrowDown' ? 1 : -1, n = suggested.length;
     for (let tries = 0; tries < n; tries++) { activeIndex = (activeIndex + step + n) % n; if (suggested[activeIndex].kind !== 'none') break; }
+    navigated = true;
     refreshSuggestions();
   } else if (e.key === 'Enter' || (e.key === 'Tab' && q.value.trim() && !suggestBox.hidden && suggested.length)) {
     e.preventDefault();
-    choose(suggested[activeIndex]);
+    chooseActive();
   } else if (e.key === 'Backspace' && q.value === '' && criteria.length) {
     removeCriterion(criteria[criteria.length - 1].key);
     refreshSuggestions();
@@ -1439,6 +1593,15 @@ function loadMeta() {
   while (parts.length > 1 && parts.every((part) => part.length > shared + 1 && part[shared] === parts[0][shared])) shared++;
   channels.forEach((channel, index) => { channel.type = channel.name; channel.name = parts[index].slice(shared).join('.'); });
   names = channels.map((channel) => channel.name);
+  // One type can arrive on two or more topics, and each is a lane of its own. Lanes that
+  // have the same name also show where they are, so that a person can tell them apart.
+  const sameName = new Map();
+  for (const name of names) sameName.set(name, (sameName.get(name) || 0) + 1);
+  labels = channels.map((channel) => {
+    const where = channel.address || brokerShort(channel.broker);
+    channel.where = sameName.get(channel.name) > 1 ? where : '';   // empty when the name is enough
+    return channel.label = channel.where ? channel.name + ' · ' + channel.where : channel.name;
+  });
 
   keyListCache = null;
   buildLanes();
@@ -1519,7 +1682,7 @@ let colouring = null;           // the channel the menu is open for
 function openColourMenu(channel, anchor) {
   colouring = channel;
   const current = colors[channel.type] || '';
-  colourMenu.innerHTML = '<div class="title">Colour for <b>' + esc(channel.name) + '</b></div><div class="swatches">'
+  colourMenu.innerHTML = '<div class="title">Colour for <b>' + esc(channel.name) + '</b></div><div class="swatches">'   // the type's name: all lanes of one type share the colour
     + PALETTE.map(([name, colour]) => '<button type="button" data-colour="' + colour + '" style="--c: ' + (colour || automaticColour(channel)) + '" aria-pressed="' + (colour === current) + '" aria-label="' + name + '" title="' + name + '"></button>').join('')
     + '</div>';
   colourMenu.hidden = false;
@@ -1579,9 +1742,8 @@ const laneOrder = (list) => list.slice().sort((a, b) =>
 function buildLanes() {
   const set = currentSet();
   computeFlow();
-  laneChannels = laneOrder(set
-    ? set.channels.map((type) => channels.findIndex((channel) => channel.type === type)).filter((index) => index >= 0)
-    : channels.map((_, index) => index));
+  // A set lists types. One type can have two or more lanes, and the set shows all of them.
+  laneChannels = laneOrder(channels.map((_, index) => index).filter((index) => !set || set.channels.includes(channels[index].type)));
   pinnedCount = laneChannels.filter((index) => pins.has(channels[index].type)).length;
   channelLane = channels.map(() => -1);
   laneChannels.forEach((channel, position) => { channelLane[channel] = position; });
@@ -1594,11 +1756,14 @@ function buildLanes() {
     const channel = channels[index], pinned = position < pinnedCount;
     const row = document.createElement('div'); row.className = 'lane';
     // The icon is the button for choosing the channel's colour, and takes that colour.
-    row.innerHTML = '<button type="button" class="lane-colour" data-channel="' + index + '" aria-label="Choose a colour for ' + esc(channel.name) + '">' + brokerIcon(channel.broker) + '</button>'
+    row.innerHTML = '<button type="button" class="lane-colour" data-channel="' + index + '" aria-label="Choose a colour for ' + esc(channel.label) + '">' + brokerIcon(channel.broker) + '</button>'
       + '<div class="lane-text"><span class="name"></span><span class="rate"></span></div>'
-      + '<button type="button" class="lane-pin" data-channel="' + index + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin ' : 'Pin ') + esc(channel.name) + (pinned ? '' : ' to the top') + '" title="' + (pinned ? 'Unpin' : 'Pin to the top') + '">'
+      + '<button type="button" class="lane-pin" data-channel="' + index + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin ' : 'Pin ') + esc(channel.label) + (pinned ? '' : ' to the top') + '" title="' + (pinned ? 'Unpin' : 'Pin to the top') + '">'
       + '<svg width="12" height="12" viewBox="0 0 16 16" fill="' + (pinned ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5.5 2h5l-.7 4.2 2.2 2.3v1H4v-1l2.2-2.3z"/><path d="M8 9.5V14"/></svg></button>';
-    row.querySelector('.name').textContent = channel.name;
+    // In a narrow lane label the name becomes shorter first. The address stays readable,
+    // because it is the part that is different between two lanes of one type.
+    if (channel.where) { row.querySelector('.name').classList.add('split'); row.querySelector('.name').innerHTML = '<span class="type">' + esc(channel.name) + '</span><span class="where"> · ' + esc(channel.where) + '</span>'; }
+    else row.querySelector('.name').textContent = channel.name;
     row.querySelector('.lane-text').title = [channel.type, brokerOf(channel.broker).label, channel.address].filter(Boolean).join(' · ');
     if (channelColor[index] !== COLOR.neutral) row.querySelector('.broker').style.color = channelColor[index];
     (pinned ? pinnedBox : scroller).append(row); laneRows.push(row.querySelector('.rate'));
@@ -1626,7 +1791,7 @@ setInterval(() => {
 }, 10000);
 
 function renderSets() {
-  const known = (set) => set.channels.filter((type) => channels.some((channel) => channel.type === type)).length;
+  const known = (set) => channels.filter((channel) => set.channels.includes(channel.type)).length;   // lanes, as for "All channels"
   const tab = (id, name, count) => '<button type="button" class="set" data-set="' + esc(id) + '" aria-pressed="' + ((activeSet || '') === id) + '">' + esc(name) + '<span class="count">' + count + '</span></button>';
   $('sets').innerHTML = tab('', 'All channels', channels.length) + sets.map((set) => tab(set.id, set.name, known(set))).join('')
     + '<span class="divider" aria-hidden="true"></span>'
@@ -1664,7 +1829,11 @@ function openSetEditor(set) {
   editor.showModal();
   $('se-name').focus();
 }
-$('se-list').addEventListener('change', countChosen);
+$('se-list').addEventListener('change', (e) => {
+  // A set lists types, so the rows of one type go in and out of the set together.
+  for (const box of editor.querySelectorAll('#se-list input')) if (box.value === e.target.value) box.checked = e.target.checked;
+  countChosen();
+});
 const checkAll = (on) => () => { editor.querySelectorAll('#se-list input').forEach((box) => { box.checked = on; }); countChosen(); };
 $('se-all').onclick = checkAll(true);
 $('se-none').onclick = checkAll(false);
@@ -1676,7 +1845,7 @@ $('se-delete').onclick = () => {
 $('se-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $('se-name').value.trim();
-  const chosen = [...editor.querySelectorAll('#se-list input:checked')].map((box) => box.value);
+  const chosen = [...new Set([...editor.querySelectorAll('#se-list input:checked')].map((box) => box.value))];
   if (!name) { $('se-note').textContent = 'Give the set a name.'; return; }
   if (!chosen.length) { $('se-note').textContent = 'Choose at least one channel.'; return; }
   if (sets.some((set) => set !== editing && set.name.toLowerCase() === name.toLowerCase())) { $('se-note').textContent = 'Another set already has that name.'; return; }
@@ -1711,10 +1880,21 @@ function saveNotes() {
 }
 // The note under the pointer: its flag in the time axis, or its ring on the lane it was
 // placed on.
+// The channel a note is on. A note keeps the type and the address of its lane, because
+// two lanes can have the same type. A note from before has only the type.
+function noteChannel(note) {
+  const exact = channels.findIndex((channel) => channel.type === note.channel && (channel.address || '') === (note.address || ''));
+  return exact >= 0 ? exact : channels.findIndex((channel) => channel.type === note.channel);
+}
+// What a new note at this lane position keeps about its lane.
+function noteLane(position) {
+  const channel = position >= 0 ? channels[laneChannels[position]] : null;
+  return channel ? { channel: channel.type, address: channel.address || '' } : { channel: null };
+}
 function noteAt(x, y) {
   if (y <= AXIS_H) return notes.find((note) => Math.abs(xAt(note.time) - x) <= 9) || null;
   return notes.find((note) => {
-    const position = channelLane[channels.findIndex((channel) => channel.type === note.channel)];
+    const position = channelLane[noteChannel(note)];
     if (!(position >= 0)) return false;
     const middle = laneTop(position) + laneHeight / 2;
     if (position >= pinnedCount && middle < pinnedBottom()) return false;   // scrolled under the pinned lanes
@@ -1732,7 +1912,7 @@ function drawNotes(lh) {
     ctx.fillStyle = open ? COLOR.ok : '#ededed'; ctx.beginPath(); ctx.roundRect(x - 8, 6, 16, 16, 4); ctx.fill();
     ctx.fillStyle = '#000'; ctx.fillRect(x - 4, 10.5, 8, 1.5); ctx.fillRect(x - 4, 13.5, 8, 1.5); ctx.fillRect(x - 4, 16.5, 5, 1.5);
     // A ring on the lane it was placed on, if that lane is on screen.
-    const position = channelLane[channels.findIndex((channel) => channel.type === note.channel)];
+    const position = channelLane[noteChannel(note)];
     if (position >= 0) {
       const y = laneTop(position) + lh / 2;
       if (!(position >= pinnedCount && y < pinnedBottom()) && y < size.h) {
@@ -1746,13 +1926,14 @@ function setPlacing(on) {
   placingNote = on;
   $('note-add').setAttribute('aria-pressed', String(on));
   canvas.classList.toggle('placing', on);
+  $('place-hint').hidden = !on;   // the button alone does not say that the next click places the note
 }
 function openNote(note, x) {
   setPlacing(false);
   if (live) setLive(false);     // a note belongs to a moment, so stop the view moving away from it
   editingNote = note; openNoteId = note.id;
-  const channel = channels.find((candidate) => candidate.type === note.channel);
-  $('note-when').textContent = clock(note.time, 'milli') + (channel ? ' · ' + channel.name : '');
+  const channel = channels[noteChannel(note)];
+  $('note-when').textContent = clock(note.time, 'milli') + (channel ? ' · ' + channel.label : '');
   $('note-text').value = note.text || '';
   let author = note.author || '';
   if (!note.id) { try { author = localStorage.getItem('streamview.author') || ''; } catch (error) { /* storage unavailable */ } }
@@ -1773,7 +1954,7 @@ notePop.addEventListener('submit', (e) => {
   if (!text || !editingNote) return;
   try { localStorage.setItem('streamview.author', author); } catch (error) { /* storage unavailable */ }
   if (editingNote.id) notes = notes.map((note) => (note.id === editingNote.id ? { ...note, text, author } : note));
-  else notes = notes.concat({ id: 'note-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), time: editingNote.time, channel: editingNote.channel, text, author, created: Date.now() });
+  else notes = notes.concat({ id: 'note-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), time: editingNote.time, channel: editingNote.channel, ...(editingNote.address ? { address: editingNote.address } : {}), text, author, created: Date.now() });
   saveNotes(); closeNote();
 });
 $('note-cancel').onclick = closeNote;
@@ -1786,7 +1967,7 @@ function closeContextMenu() { contextMenu.hidden = true; contextTarget = null; }
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   const point = at(e), position = laneAt(point.y), note = noteAt(point.x, point.y);
-  contextTarget = { x: point.x, time: timeAt(point.x), channel: position >= 0 ? channels[laneChannels[position]].type : null, note };
+  contextTarget = { x: point.x, time: timeAt(point.x), ...noteLane(position), note };
   const noteIcon = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>';
   contextMenu.innerHTML = note
     ? '<button type="button" role="menuitem" data-action="edit">' + noteIcon + 'Edit note</button><button type="button" role="menuitem" data-action="delete" class="danger">Delete note</button>'
@@ -1800,7 +1981,7 @@ contextMenu.addEventListener('click', (e) => {
   const button = e.target.closest('[data-action]'), target = contextTarget;
   if (!button || !target) return;
   closeContextMenu();
-  if (button.dataset.action === 'add') openNote({ id: null, time: target.time, channel: target.channel }, target.x);
+  if (button.dataset.action === 'add') openNote({ id: null, time: target.time, channel: target.channel, address: target.address }, target.x);
   else if (button.dataset.action === 'edit') openNote(target.note, xAt(target.note.time));
   else if (button.dataset.action === 'delete') { notes = notes.filter((note) => note.id !== target.note.id); if (openNoteId === target.note.id) closeNote(); saveNotes(); invalidate(); }
 });
@@ -1821,9 +2002,9 @@ function renderNotes() {
   const sorted = notes.slice().sort((a, b) => a.time - b.time);
   $('notes-list').innerHTML = sorted.length
     ? sorted.map((note) => {
-        const channel = channels.find((candidate) => candidate.type === note.channel);
+        const channel = channels[noteChannel(note)];
         return '<li><button type="button" data-note="' + esc(note.id) + '"' + (note.id === openNoteId ? ' class="current" aria-current="true"' : '') + '>'
-          + '<span class="when">' + when(note) + (channel ? ' · ' + esc(channel.name) : '') + '</span>'
+          + '<span class="when">' + when(note) + (channel ? ' · ' + esc(channel.label) : '') + '</span>'
           + '<span class="text">' + esc(note.text) + '</span>'
           + (note.author ? '<span class="by">' + esc(note.author) + '</span>' : '') + '</button></li>';
       }).join('')
@@ -1977,7 +2158,7 @@ async function followStream() {
 // ---- start ----------------------------------------------------------------------
 function frame() {
   frameQueued = false; inFrame = true;       // changes made in here must not queue a second frame
-  if (live) { const now = liveNow(); view = { t0: now - liveSpan, t1: now }; baseDirty = true; }
+  if (live && !overStage) { const now = liveNow(); view = { t0: now - liveSpan, t1: now }; baseDirty = true; }   // a held view stays where it is
   if (glide) {
     const progress = Math.min(1, (performance.now() - glide.start) / 280), eased = 1 - Math.pow(1 - progress, 3);
     const t0 = glide.from + (glide.to - glide.from) * eased;
@@ -1987,7 +2168,7 @@ function frame() {
   inFrame = false;
   if (baseDirty) { baseDirty = overlayDirty = false; draw(); drawOverlay(); }
   else if (overlayDirty) { overlayDirty = false; drawOverlay(); }
-  if (live || glide) queue();                // only animations keep the loop running
+  if ((live && !overStage) || glide) queue();   // only animations keep the loop running
 }
 
 (async function start() {

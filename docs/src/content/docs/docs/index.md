@@ -38,7 +38,7 @@ streamview is open source. It has the Apache License, Version 2.0.
 ## Words in this documentation
 
 - **Event**: one message, in the CloudEvents JSON format.
-- **Channel**: all events that have the same `type`.
+- **Channel**: all events that have the same `type` and come from the same topic, subject, or queue.
 - **Lane**: the row on the timeline that shows one channel.
 - **Set**: a group of channels that you give a name.
 - **Flagged event**: an event that is different from the usual events of its channel.
