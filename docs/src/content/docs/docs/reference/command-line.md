@@ -83,6 +83,13 @@ The first time, it installs the Kafka adapter in the cache directory of the user
 | `--include-internal` | | Also reads internal topics: `_schemas`, and topics with a name that starts with `__`. Without this option, streamview does not read them, also when `--topics` matches them. |
 | `--latest` | | Reads only new messages. Without this option, streamview reads all stored messages first. |
 | `--group NAME` | A new name for each start | Gives the name of the consumer group. The default name is `streamview-` and eight random characters. If a group with this name read before, streamview continues from the position where that group stopped. |
+| `--tls` | | Encrypts the connection to the broker. |
+| `--ca FILE` | The certificate authorities of the computer | Gives the certificate authority of the broker, as a PEM file. This option also turns on `--tls`. |
+| `--cert FILE` and `--key FILE` | | Give a client certificate and its key, as PEM files, for a broker that asks for one. These options also turn on `--tls`. |
+| `--tls-no-verify` | | Does not check the certificate of the broker. This option is for tests only. It also turns on `--tls`. |
+| `--user NAME` | The value of `STREAMVIEW_KAFKA_USER` | Gives the user name, or the API key, for the login (SASL). |
+| `--password TEXT` | The value of `STREAMVIEW_KAFKA_PASSWORD` | Gives the password, or the API secret, for the login. |
+| `--mechanism NAME` | `plain` | Gives the login mechanism: `plain`, `scram-sha-256`, or `scram-sha-512`. |
 | `--correlation-field NAME` | | Gives the field that connects messages that are not CloudEvents, for example `orderId`. |
 | `--correlation-key` | | Uses the key of a message as its correlation ID. This applies to a message that is not a CloudEvent and has no other correlation ID. |
 | `--type-prefix TEXT` | | Gives the text to put before the topic name, to make the event type. |
@@ -90,6 +97,11 @@ The first time, it installs the Kafka adapter in the cache directory of the user
 | `--prepare` | | Installs the Kafka adapter and stops. Use it when you build a container image. |
 
 The adapter looks for new topics continuously.
+
+`--user` and `--password` go together. If one of them is missing, the command stops.
+With `--user` and without TLS, the command prints a warning, because the password is not encrypted on the network.
+
+If the broker refuses the login or the certificate, the command prints the cause, and the adapter stops. The page stays open.
 
 If the first 200 messages have no correlation ID, the command prints one line in the terminal. The line gives the two options that connect messages.
 

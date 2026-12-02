@@ -103,7 +103,7 @@ Then open `http://localhost:4321`.
 
 streamview is new. These are the most important limits:
 
-- The Kafka adapter does not use TLS or passwords. The NATS adapter does not use TLS options.
+- The Kafka adapter has TLS and a login with a user name and a password. It does not have the IAM login of Amazon MSK or OAuth. The NATS adapter does not use TLS options.
 - There is no login. Use `--read-only` if other persons can open the page.
 - There is no program for Windows. Use Docker.
 - The browser keeps all events in memory. Use `--keep` to delete old events.
@@ -124,6 +124,10 @@ If you do not want to install the program, run `./build.sh`. The program is then
 
 To make a release, change the version in `server/Cargo.toml`, and push a tag with the same version, for example `v0.1.0`.
 GitHub then builds the program for macOS and Linux, makes a release with `install.sh`, and publishes the container image.
+
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the work that we plan.
 
 ## License
 

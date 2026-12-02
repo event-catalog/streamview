@@ -11,10 +11,6 @@ import ReadDiagram from '../../../../components/ReadDiagram.astro';
 
 You need the `streamview` program, Node.js, and the address of a broker.
 
-:::caution
-The Kafka adapter does not use TLS or passwords. It can connect only to a broker that accepts plain connections.
-:::
-
 ## Show all topics
 
 Run this command with the address of your broker:
@@ -28,6 +24,41 @@ The browser then opens, and each topic is one lane.
 
 streamview reads all stored messages first, and sorts them by time.
 With many messages, this takes some minutes. The page stays empty during this time.
+
+## Connect to a broker that needs TLS or a login
+
+A hosted Kafka service usually needs an encrypted connection (TLS) and a login (SASL).
+Your Kafka service gives you the address, the user name, the password, and the login mechanism.
+
+1. Put the password in the environment variable `STREAMVIEW_KAFKA_PASSWORD`. For some services, the password is an API secret.
+2. Add `--tls` to the command.
+3. Add `--user` with the user name. For some services, the user name is an API key.
+4. Add `--mechanism` if the service does not use `plain`. The other mechanisms are `scram-sha-256` and `scram-sha-512`.
+
+```
+export STREAMVIEW_KAFKA_PASSWORD='your-password'
+streamview kafka --brokers broker.example.com:9093 --tls --user your-user --mechanism scram-sha-512
+```
+
+If the broker has a certificate from a private certificate authority, add `--ca` with the PEM file of that authority.
+`--ca` also turns on TLS.
+
+```
+streamview kafka --brokers broker.example.com:9093 --ca ca.pem --user your-user
+```
+
+If the broker asks for a client certificate, add `--cert` and `--key` with the two PEM files.
+
+```
+streamview kafka --brokers broker.example.com:9093 --ca ca.pem --cert client.pem --key client-key.pem
+```
+
+If the broker refuses the connection, the command prints the cause in the terminal, and tells you which option to change.
+
+:::note
+We tested these options with a Redpanda broker. We did not test them with a hosted Kafka service.
+The Kafka adapter does not have the IAM login of Amazon MSK, and it does not have OAuth.
+:::
 
 ## Show only new messages
 

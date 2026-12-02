@@ -14,7 +14,8 @@ sidebar:
 
 ## Connections to brokers
 
-- The Kafka adapter does not use TLS or passwords.
+- The Kafka adapter has TLS and a login with a user name and a password (`plain`, `scram-sha-256`, `scram-sha-512`). We tested them with a Redpanda broker, not with a hosted Kafka service.
+- The Kafka adapter does not have the IAM login of Amazon MSK, OAuth, or Kerberos.
 - The NATS adapter does not have TLS options.
 - We did not test the `--user`, `--token`, and `--creds` options of the NATS adapter against a server that has authentication.
 - streamview does not read a NATS work-queue stream or an interest stream. It shows only the new messages of their subjects.

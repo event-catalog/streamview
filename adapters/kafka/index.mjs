@@ -12,6 +12,7 @@
 // messages together.
 import { Kafka, logLevel } from 'kafkajs';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const at = args.indexOf(name); return at >= 0 && args[at + 1] ? args[at + 1] : fallback; };
@@ -30,7 +31,20 @@ if (args.includes('--help')) {
                                 identifies what they belong to, such as orderId
   --correlation-key             for messages that are not CloudEvents and have no other
                                 correlation ID: use the message key as the correlation ID
-  --type-prefix TEXT            put before the topic to make the type of wrapped messages`);
+  --type-prefix TEXT            put before the topic to make the type of wrapped messages
+
+  For a broker that needs an encrypted connection (TLS) or a login (SASL):
+  --tls                         encrypt the connection
+  --ca FILE                     the certificate authority of the broker, as a PEM file, when
+                                it is not a public one; turns on --tls
+  --cert FILE --key FILE        a client certificate and its key, as PEM files, for a broker
+                                that asks for one (mTLS); turns on --tls
+  --tls-no-verify               do not check the certificate of the broker; for tests only
+  --user NAME                   the user name, or the API key; or set STREAMVIEW_KAFKA_USER
+  --password TEXT               the password, or the API secret; or set
+                                STREAMVIEW_KAFKA_PASSWORD, which keeps it out of the
+                                command line
+  --mechanism NAME              plain (the default), scram-sha-256 or scram-sha-512`);
   process.exit(0);
 }
 
@@ -67,7 +81,88 @@ process.on('SIGTERM', stop);
 // to it. Its end means that streamview is gone, however that happened.
 if (process.env.STREAMVIEW_CHILD) { process.stdin.on('end', stop).on('error', stop).resume(); }
 
-const kafka = new Kafka({ clientId: 'streamview', brokers: flag('--brokers', 'localhost:9092').split(','), logLevel: logLevel.ERROR, retry: { retries: 20 } });
+// What the broker asks for before it lets anyone read: an encrypted connection (TLS), a
+// login (SASL), or both. Hosted Kafka asks for both.
+const fail = (...parts) => { note(...parts); process.exit(1); };
+const pem = (name) => {
+  const path = flag(name, null);
+  if (!path) return undefined;
+  try { return readFileSync(path, 'utf8'); } catch (error) { fail('cannot read the file of ' + name + ': ' + error.message); }
+};
+const ca = pem('--ca'), cert = pem('--cert'), key = pem('--key');
+if (!cert !== !key) fail('--cert and --key go together: give both, or neither');
+const noVerify = args.includes('--tls-no-verify');
+const tls = args.includes('--tls') || noVerify || Boolean(ca || cert);
+const ssl = !tls ? false : (ca || cert || noVerify) ? { ...(ca ? { ca: [ca] } : {}), ...(cert ? { cert, key } : {}), rejectUnauthorized: !noVerify } : true;
+
+const user = flag('--user', process.env.STREAMVIEW_KAFKA_USER || null);
+const password = flag('--password', process.env.STREAMVIEW_KAFKA_PASSWORD || null);
+const mechanism = flag('--mechanism', 'plain').toLowerCase();
+const MECHANISMS = ['plain', 'scram-sha-256', 'scram-sha-512'];
+if (!MECHANISMS.includes(mechanism)) fail('--mechanism ' + mechanism + ' is not one that this program knows. Use one of: ' + MECHANISMS.join(', '));
+if (!user !== !password) fail(user ? 'there is a user name but no password: add --password, or set STREAMVIEW_KAFKA_PASSWORD' : 'there is a password but no user name: add --user');
+if (args.includes('--mechanism') && !user) fail('--mechanism needs --user and --password');
+const sasl = user ? { mechanism, username: user, password } : undefined;
+if (sasl && !tls) note('the connection is not encrypted, so the password crosses the network as it is. Add --tls if the broker takes TLS');
+if (noVerify) note('the certificate of the broker is not checked (--tls-no-verify). Use this for tests only');
+
+const brokers = flag('--brokers', 'localhost:9092').split(',');
+const connection = { clientId: 'streamview', brokers, ...(ssl ? { ssl } : {}), ...(sasl ? { sasl } : {}) };
+// kafkajs reports each failed try as a long JSON line. One short line is enough, and the
+// same line again and again is not news: say each one time in a minute.
+const logged = new Map();       // line -> when it was last printed
+const logCreator = () => ({ log }) => {
+  const line = String(log.message || '').replace(/^\[\w+\] /, '').replace(/[:\s]+$/, '').trim() || 'connection error';
+  if (Date.now() - (logged.get(line) || 0) < 60_000) return;
+  logged.set(line, Date.now());
+  note(line);
+};
+const kafka = new Kafka({ ...connection, logLevel: logLevel.ERROR, logCreator, retry: { retries: 20 } });
+
+// kafkajs tries again for minutes whatever went wrong. That is right for a broker that is
+// still starting, and wrong for a refused password or a certificate that it cannot trust:
+// those stay wrong. So look once, without trying again, and say in plain words what the
+// broker did. `error` can hold the real reason a few levels down.
+function explain(error) {
+  const seen = [];
+  for (let at = error; at && seen.length < 6; at = at.originalError || at.cause) seen.push(at);
+  const text = seen.map((at) => [at.name, at.type, at.code, at.message].filter(Boolean).join(' ')).join(' | ');
+  const where = brokers.join(',');
+  if (/SASLAuthentication|SASL_AUTHENTICATION_FAILED|Authentication failed|Invalid username or password/i.test(text)) {
+    if (/UNSUPPORTED_SASL_MECHANISM|not supported|unsupported/i.test(text)) return { fatal: 'the broker does not take the login mechanism "' + mechanism + '". Try --mechanism with one of: ' + MECHANISMS.filter((name) => name !== mechanism).join(', ') };
+    return { fatal: 'the broker refused the login (mechanism ' + mechanism + '). Check the user name and the password. If they are right, the broker possibly wants a different mechanism: try --mechanism ' + MECHANISMS.filter((name) => name !== mechanism).join(' or --mechanism ') };
+  }
+  if (/UNSUPPORTED_SASL_MECHANISM/i.test(text)) return { fatal: 'the broker does not take the login mechanism "' + mechanism + '". Try --mechanism with one of: ' + MECHANISMS.filter((name) => name !== mechanism).join(', ') };
+  if (/SELF_SIGNED_CERT|DEPTH_ZERO_SELF_SIGNED|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT|self.signed certificate|unable to verify the first certificate/i.test(text)) {
+    return { fatal: 'the certificate of ' + where + ' is not from an authority that this computer knows. Give the authority of the broker with --ca FILE' };
+  }
+  if (/ERR_TLS_CERT_ALTNAME_INVALID|Hostname\/IP does not match/i.test(text)) return { fatal: 'the certificate of the broker is for a different name than the one in --brokers. Use the name that the certificate has' };
+  if (/CERT_HAS_EXPIRED|certificate has expired/i.test(text)) return { fatal: 'the certificate of the broker is too old (it has expired)' };
+  if (/ILLEGAL_SASL_STATE|not valid given the current SASL state/i.test(text)) return { fatal: where + ' does not take a login on this port. Remove --user and --password, or use the port of the broker that takes a login' };
+  if (tls && /disconnected before secure TLS connection was established/i.test(text)) return { fatal: where + ' does not answer with TLS. Use the TLS port of the broker, or remove --tls' };
+  if (tls && /wrong version number|ERR_SSL_WRONG_VERSION_NUMBER|packet length too long|unknown protocol/i.test(text)) return { fatal: where + ' does not answer with TLS. Use the TLS port of the broker, or remove --tls' };
+  if (/certificate required|bad certificate|ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED|ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE|unknown ca/i.test(text)) return { fatal: 'the broker asks for a client certificate that it trusts. Give one with --cert FILE and --key FILE' };
+  if (/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH/.test(text)) return { hint: 'cannot reach ' + where + ' yet. This program tries again' };
+  // What is left is a broker that took the connection and then closed it, or said nothing.
+  // That is what a broker does when it expected TLS or a login and got neither.
+  const missing = [...(tls ? [] : ['an encrypted connection (--tls)']), ...(sasl ? [] : ['a login (--user and --password)'])];
+  const needs = missing.length ? ' The broker possibly needs ' + missing.join(' or ') + '.' : '';
+  // A broker that closes the connection each time does not change its mind. One that is
+  // only slow can still come up.
+  if (/Closed connection|ECONNRESET/i.test(text)) return { fatal: where + ' closed the connection.' + needs };
+  return { hint: where + ' did not answer in time.' + needs + ' This program tries again' };
+}
+{
+  const probe = new Kafka({ ...connection, logLevel: logLevel.NOTHING, connectionTimeout: 5000, requestTimeout: 8000, retry: { retries: 0 } }).admin();
+  try { await probe.connect(); await probe.listTopics(); }
+  catch (error) {
+    const { fatal, hint } = explain(error);
+    if (process.env.STREAMVIEW_KAFKA_DEBUG) note('first try failed with:', error);
+    if (fatal) { await probe.disconnect().catch(() => {}); fail(fatal); }
+    note(hint);
+  }
+  await probe.disconnect().catch(() => {});
+}
 
 // A message can have the same header more than once; then kafkajs gives a list.
 const headerText = (value) => (Array.isArray(value) ? value[0] : value)?.toString();
@@ -143,6 +238,11 @@ function toCloudEvent(topic, partition, message) {
     ...(value !== undefined ? { datacontenttype: 'application/json', data: value } : { datacontenttype: 'text/plain', data: text }),
   };
 }
+
+// Later failures, for example a broker that goes away for good: one line, not a stack.
+const giveUp = (error) => { if (stopping) return; const { fatal, hint } = explain(error); fail(fatal || (hint || '').replace(' This program tries again', '') || String(error)); };
+process.on('unhandledRejection', giveUp);
+process.on('uncaughtException', giveUp);
 
 const admin = kafka.admin();
 await admin.connect();

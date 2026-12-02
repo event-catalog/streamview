@@ -1,0 +1,35 @@
+# Roadmap
+
+This file lists the work that we plan for streamview. It is a plan, not a promise. The order can change.
+
+If you need one of these items, or an item that is not here, open an issue:
+https://github.com/event-catalog/streamview/issues
+
+## Now: connect to real brokers
+
+Most real brokers need an encrypted connection (TLS) and a login. streamview must connect to them.
+
+- [x] **Kafka: TLS.** `--tls`, a private certificate authority (`--ca`), and a client certificate (`--cert`, `--key`).
+- [x] **Kafka: login with a user name and a password (SASL).** The mechanisms `plain`, `scram-sha-256`, and `scram-sha-512`.
+- [ ] **Kafka: test with hosted services.** Confluent Cloud, Amazon MSK, and Redpanda Cloud. Until now, we tested with a Redpanda broker in Docker.
+- [ ] **RabbitMQ: test TLS.** The adapter accepts `amqps://` and a user name and a password in the address. We did not test `amqps://` with a real server.
+- [ ] **NATS: TLS options.** The adapter has a login (`--user`, `--token`, `--creds`), but no TLS options.
+- [ ] **NATS: test the login options** with a server that has authentication.
+
+## Next: after the launch
+
+- [ ] **Kafka: decode messages with a schema registry.** Many teams send Avro or Protobuf messages, not JSON. Without the schema, streamview cannot show their fields.
+- [ ] **Kafka: the IAM login of Amazon MSK, and OAuth.**
+
+## Later
+
+- [ ] **RabbitMQ: history from streams.** A RabbitMQ stream keeps its messages. streamview can read them from the start, as it does for Kafka.
+- [ ] **A program for Windows.** Today there are programs for macOS and Linux, and a container image.
+- [ ] **Installation with Homebrew.**
+- [ ] **NATS: `--correlation-key`**, and the hint for messages that have no correlation ID, as the Kafka adapter has.
+
+## Done
+
+- 0.1.4: RabbitMQ (`streamview rabbitmq`).
+- 0.1.3: CloudEvents in binary mode for Kafka and NATS, and `--correlation-key` for Kafka.
+- 0.1.2: `streamview update`, and the notice of a new version.

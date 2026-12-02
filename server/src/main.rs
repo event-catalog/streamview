@@ -85,6 +85,10 @@ START HERE
       Read your Kafka topics and show them live. Needs Node.js. Opens the browser.
       Options: --topics REGEX  --latest  --group NAME
                --correlation-field NAME  --type-prefix TEXT  --db PATH
+      For a broker that needs TLS or a login:
+               --tls  --ca FILE  --cert FILE --key FILE
+               --user NAME --password TEXT  --mechanism plain|scram-sha-256|scram-sha-512
+               The password can also be in STREAMVIEW_KAFKA_PASSWORD.
 
   streamview nats --servers HOST:PORT
       Listen to your NATS subjects and JetStream streams. Needs Node.js. Opens the browser.
