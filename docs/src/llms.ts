@@ -1,0 +1,40 @@
+// The text for /llms.txt and /llms-full.txt: the documentation as plain text, for AI assistants.
+// The pages come from the documentation itself, so the two files are always current.
+import { getCollection } from 'astro:content';
+import { SITE } from './site';
+
+const KINDS = [
+  { dir: 'tutorials', title: 'Tutorials', about: 'Lessons for a new user.' },
+  { dir: 'how-to', title: 'How-to guides', about: 'The steps for one task.' },
+  { dir: 'reference', title: 'Reference', about: 'Exact descriptions of the commands, the formats, and the page.' },
+  { dir: 'explanation', title: 'Explanation', about: 'The reasons, the design, and the limits.' },
+];
+
+export const SUMMARY = [
+  `# ${SITE.name}`,
+  '',
+  '> streamview shows the messages of Kafka topics, NATS subjects, and RabbitMQ exchanges on a live timeline in the browser. It is open source (Apache-2.0), it is made by EventCatalog, and it only reads.',
+  '',
+  '- streamview is one program for macOS and Linux. There is also a container image. The Kafka, NATS, and RabbitMQ commands need Node.js.',
+  `- Install: \`${SITE.install}\``,
+  '- Start with made-up events: `streamview demo`',
+  '- Kafka: `streamview kafka --brokers localhost:9092`',
+  '- NATS: `streamview nats --servers localhost:4222`',
+  '- RabbitMQ: `streamview rabbitmq --url amqp://localhost`',
+  '- A file or a different program: `my-program | streamview serve -`, with one CloudEvent on each line.',
+  '- streamview does not change the offsets of Kafka consumers, and it does not take messages from the queues of other services.',
+  `- Source code: ${SITE.github}`,
+].join('\n');
+
+export async function pages() {
+  const all = (await getCollection('docs')).filter((entry) => !entry.data.draft);
+  const order = (entry: (typeof all)[number]) => entry.data.sidebar?.order ?? 99;
+  const url = (id: string) => SITE.url + '/' + id.replace(/\/index$/, '') + '/';
+  return KINDS.map((kind) => ({
+    ...kind,
+    entries: all
+      .filter((entry) => entry.id.startsWith('docs/' + kind.dir + '/'))
+      .sort((a, b) => order(a) - order(b) || a.data.title.localeCompare(b.data.title))
+      .map((entry) => ({ title: entry.data.title, description: entry.data.description ?? '', url: url(entry.id), body: (entry.body ?? '').trim() })),
+  }));
+}

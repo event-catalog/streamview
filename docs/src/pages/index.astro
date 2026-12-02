@@ -43,6 +43,46 @@ const pains = [
   },
 ];
 
+// What search engines and AI assistants read about the page. Each claim is also in the page text.
+const ogImage = SITE.url + '/og.png';
+const ogAlt = 'The streamview page: one lane for each channel, with events on a timeline.';
+const structured = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Organization', '@id': SITE.eventcatalog + '/#organization', name: 'EventCatalog', url: SITE.eventcatalog },
+    { '@type': 'WebSite', '@id': SITE.url + '/#website', url: SITE.url + '/', name: SITE.name, description, publisher: { '@id': SITE.eventcatalog + '/#organization' } },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': SITE.url + '/#software',
+      name: SITE.name,
+      description,
+      url: SITE.url + '/',
+      image: ogImage,
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'macOS, Linux',
+      license: 'https://www.apache.org/licenses/LICENSE-2.0',
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      codeRepository: SITE.github,
+      downloadUrl: SITE.github + '/releases/latest',
+      softwareHelp: SITE.url + SITE.docs,
+      author: { '@id': SITE.eventcatalog + '/#organization' },
+      featureList: [
+        'A live timeline of the messages in Kafka topics, NATS subjects, and RabbitMQ exchanges',
+        'All events of one order, found by the correlation ID',
+        'Flags for events that have a different shape from the usual events of the channel',
+        'Filters by broker, channel, source, or a field of the data',
+        'Notes and sets that a team shares',
+      ],
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': SITE.url + '/#faq',
+      mainEntity: pains.map((pain) => ({ '@type': 'Question', name: pain.question, acceptedAnswer: { '@type': 'Answer', text: pain.answer } })),
+    },
+  ],
+};
+
 const icon = (kind: keyof typeof brokers) => brokers[kind];
 const sources = [
   { name: 'Kafka', icon: icon('kafka'), command: 'streamview kafka --brokers localhost:9092', text: 'Each topic is one lane. streamview reads the stored messages first, then follows new ones.', href: '/docs/how-to/connect-to-kafka/' },
@@ -67,6 +107,23 @@ const cards = [
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={SITE.url + '/'} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogAlt} />
+    <meta name="theme-color" content="#000000" />
+    <link rel="canonical" href={SITE.url + '/'} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="A summary of streamview for AI assistants" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(structured)} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- Before the first paint: dark, unless the visitor selected light. The documentation uses the same key. -->
     <script is:inline>

@@ -1,0 +1,5 @@
+# All crawlers can read all pages, the crawlers of AI assistants also.
+User-agent: *
+Allow: /
+
+Sitemap: https://streamview-app.vercel.app/sitemap-index.xml

@@ -18,6 +18,8 @@ It gives the two rules for all documentation text: ASD-STE100 and Diátaxis.
 | `src/content/docs/docs/explanation/` | Explanation. |
 | `src/assets/screens/` | Screenshots of the real page. `npm run screenshots` makes them. |
 | `scripts/check-ste.mjs` | The check for the documentation text. |
+| `scripts/og.template.html` | The image that a link to the website shows. `npm run og` makes `public/og.png` from it. |
+| `src/llms.ts` | The text of `/llms.txt` and `/llms-full.txt`, for AI assistants. The pages come from the documentation. Keep the summary at the top true. |
 | `src/site.ts` | The project name and the links that all pages use. |
 
 ## Commands
@@ -26,6 +28,7 @@ It gives the two rules for all documentation text: ASD-STE100 and Diátaxis.
 - `npm run build`: build the site into `dist/`.
 - `npm run check:ste`: check the documentation text.
 - `npm run hero`: make the hero demo again, with the styles of the real page.
+- `npm run og`: make the link image again. Run it after `npm run screenshots` when the look of the page changes.
 - `npm run screenshots`: make the screenshots again. Start `streamview demo --port 4750 --no-open` first.
 
 When you start the development server from an agent, use background mode: `astro dev --background`.

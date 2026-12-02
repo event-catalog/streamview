@@ -11,7 +11,8 @@
     "astro": "astro",
     "check:ste": "node scripts/check-ste.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "hero": "node scripts/build-hero-demo.mjs"
+    "hero": "node scripts/build-hero-demo.mjs",
+    "og": "node scripts/og.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.1",

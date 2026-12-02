@@ -15,6 +15,15 @@ export default defineConfig({
 			description: 'streamview shows the events of your Kafka topics, NATS subjects, and RabbitMQ exchanges on a live timeline in the browser.',
 			logo: { src: './src/assets/mark.svg', alt: '' },
 			favicon: '/favicon.svg',
+			// The image that a link to a documentation page shows. `npm run og` makes it.
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: 'https://streamview-app.vercel.app/og.png' } },
+				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'The streamview page: one lane for each channel, with events on a timeline.' } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: 'https://streamview-app.vercel.app/og.png' } },
+				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', href: '/llms.txt', title: 'A summary of streamview for AI assistants' } },
+			],
 			social: [{ icon: 'github', label: 'GitHub', href: github }],
 			customCss: ['./src/styles/docs.css'],
 			components: {
