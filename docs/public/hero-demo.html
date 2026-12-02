@@ -185,6 +185,10 @@
   .meta dd { margin: 0; font: 13px var(--mono); overflow-wrap: anywhere; }
   .trace { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
   .trace li + li { border-top: 1px solid var(--border); }
+  .trace-walk { display: inline-flex; align-items: center; gap: 4px; }
+  .trace-walk .at { margin-right: 6px; font: 12px var(--mono); letter-spacing: 0; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .m-body h3 .trace-walk button { width: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .trace-walk button:disabled { opacity: 0.35; cursor: default; }
   .trace button { width: 100%; height: auto; border: 0; border-radius: 0; background: transparent; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 9px 10px; text-align: left; font: 13px var(--mono); color: var(--muted); }
   .trace button:hover { background: var(--raised); color: var(--text); }
   .trace .node { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--faint); justify-self: center; }

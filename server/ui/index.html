@@ -180,6 +180,10 @@
   .meta dd { margin: 0; font: 13px var(--mono); overflow-wrap: anywhere; }
   .trace { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
   .trace li + li { border-top: 1px solid var(--border); }
+  .trace-walk { display: inline-flex; align-items: center; gap: 4px; }
+  .trace-walk .at { margin-right: 6px; font: 12px var(--mono); letter-spacing: 0; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .m-body h3 .trace-walk button { width: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .trace-walk button:disabled { opacity: 0.35; cursor: default; }
   .trace button { width: 100%; height: auto; border: 0; border-radius: 0; background: transparent; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 9px 10px; text-align: left; font: 13px var(--mono); color: var(--muted); }
   .trace button:hover { background: var(--raised); color: var(--text); }
   .trace .node { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--faint); justify-self: center; }
@@ -1340,6 +1344,12 @@ function showModal(event) {
     : '<div class="callout"><b>' + label.callout + '</b>' + (findings.length === 1 ? ' ' + difference(findings[0]) + '.' : '<ul>' + findings.map((finding) => '<li>' + difference(finding) + '</li>').join('') + '</ul>') + '</div>';
   const json = body ? JSON.stringify(body, null, 2) : '';
   const first = event.chain.length ? event.chain[0].time : event.time;
+  // Two arrows go through the trace, one event at a time.
+  const place = event.chain.findIndex((step) => step.index === event.index && step.channel === event.channel);
+  const arrow = (id, to, label, path) => '<button type="button" id="' + id + '" data-go="' + to + '"' + (to < 0 || to >= event.chain.length ? ' disabled' : '') + ' aria-label="' + label + '" title="' + label + '">'
+    + '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg></button>';
+  const traceArrows = place < 0 ? '' : '<span class="trace-walk"><span class="at">' + (place + 1) + ' / ' + event.chain.length + '</span>'
+    + arrow('trace-prev', place - 1, 'Previous event of the trace', 'M10 3.5L5.5 8l4.5 4.5') + arrow('trace-next', place + 1, 'Next event of the trace', 'M6 3.5L10.5 8 6 12.5') + '</span>';
   const trace = event.chain.map((step, index) => {
     const current = step.index === event.index && step.channel === event.channel;
     return '<li><button type="button" data-step="' + index + '"' + (current ? ' class="current" aria-current="true"' : '') + '>'
@@ -1357,7 +1367,7 @@ function showModal(event) {
     + callout
     + (body ? '<dl class="meta">' + cell('Type', body.type) + cell('Source', body.source) + cell('Time', clock(event.time, 'milli')) + cell('ID', body.id)
         + cell('Correlation', event.correlationText) + cell('Size', new Blob([JSON.stringify(body)]).size + ' B') + '</dl>' : '')
-    + (event.chain.length > 1 ? '<h3>Trace · ' + event.chain.length + ' events · ' + duration(event.chain[event.chain.length - 1].time - first) + '</h3><ol class="trace">' + trace + '</ol>' : '')
+    + (event.chain.length > 1 ? '<h3><span>Trace · ' + event.chain.length + ' events · ' + duration(event.chain[event.chain.length - 1].time - first) + '</span>' + traceArrows + '</h3><ol class="trace">' + trace + '</ol>' : '')
     + (body
       ? '<h3>CloudEvent · specversion ' + esc(body.specversion || '?') + ' <button type="button" id="m-copy">Copy JSON</button></h3>'
         + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
@@ -1376,13 +1386,20 @@ function showModal(event) {
       setTimeout(() => { if ($('m-copy')) $('m-copy').textContent = 'Copy JSON'; }, 1400);
     };
   }
-  for (const button of modal.querySelectorAll('[data-step]')) {
+  const openStep = (number) => {
+    const step = event.chain[number];
+    if (!step || !wasm.sv_event(step.channel, step.index)) return;   // a trace step opens even if the filter hides it
+    if (live) setLive(false);
+    select(readEvent());
+    glideTo(step.time);
+  };
+  for (const button of modal.querySelectorAll('[data-step]')) button.onclick = () => openStep(Number(button.dataset.step));
+  for (const button of modal.querySelectorAll('[data-go]')) {
     button.onclick = () => {
-      const step = event.chain[Number(button.dataset.step)];
-      if (!wasm.sv_event(step.channel, step.index)) return;   // a trace step opens even if the filter hides it
-      if (live) setLive(false);
-      select(readEvent());
-      glideTo(step.time);
+      openStep(Number(button.dataset.go));
+      // The panel is made again. Keep the keyboard on the same arrow, or on the other one at an end.
+      const same = $(button.id), other = $(button.id === 'trace-next' ? 'trace-prev' : 'trace-next');
+      (same && !same.disabled ? same : other)?.focus();
     };
   }
   modal.classList.add('open'); $('resizer').classList.add('open');

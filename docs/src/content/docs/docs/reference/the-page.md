@@ -65,6 +65,7 @@ Below these parts, at the right, are four controls:
 | Follow new events | Click **Live**. |
 | Open an event | Click a thin mark. |
 | Go to a different event of the order | Click a step in the trace. |
+| Go to the next event or the previous event of the order | Click an arrow above the trace. |
 | Add a filter from an event | Click an underlined value in the JSON. |
 | Copy the event | Click **Copy JSON**. |
 | Change the width of the panel | Drag the left edge of the panel. |
