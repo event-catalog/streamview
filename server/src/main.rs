@@ -28,6 +28,9 @@ use std::time::Duration;
 
 const PAGE: &str = include_str!("../ui/index.html");
 const ENGINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/streamview_engine.wasm"));
+/// The page and the engine, compressed with gzip when the program was built.
+const PAGE_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index.html.gz"));
+const ENGINE_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/streamview_engine.wasm.gz"));
 
 /// A source adapter: a Node.js program that reads a broker and prints CloudEvents. It
 /// travels inside the binary, and `streamview kafka` or `streamview nats` unpacks it on
@@ -144,6 +147,10 @@ struct Request {
     path: String,
     query: String,
     body: Vec<u8>,
+    /// Does the browser accept a gzip answer?
+    gzip: bool,
+    /// The tag of the copy that the browser has, if it has one.
+    if_none_match: Option<String>,
 }
 
 const MAX_BODY: usize = 64 << 20;
@@ -160,7 +167,7 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
     let mut parts = line.split_whitespace();
     let (method, target) = (parts.next()?.to_string(), parts.next()?.to_string());
 
-    let mut length = 0;
+    let (mut length, mut gzip, mut if_none_match) = (0, false, None);
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header).ok()? <= 2 {
@@ -169,6 +176,10 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
         if let Some((name, value)) = header.split_once(':') {
             if name.eq_ignore_ascii_case("content-length") {
                 length = value.trim().parse().ok()?;
+            } else if name.eq_ignore_ascii_case("accept-encoding") {
+                gzip = value.split(',').any(|part| part.trim().split(';').next() == Some("gzip"));
+            } else if name.eq_ignore_ascii_case("if-none-match") {
+                if_none_match = Some(value.trim().to_string());
             }
         }
     }
@@ -182,12 +193,38 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
     let mut body = vec![0; if READ_ONLY.load(Ordering::Relaxed) && !export { 0 } else { length }];
     reader.read_exact(&mut body).ok()?;
 
-    Some(Request { method, path: path.to_string(), query: query.to_string(), body })
+    Some(Request { method, path: path.to_string(), query: query.to_string(), body, gzip, if_none_match })
 }
 
 fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
     let head = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(body));
+}
+
+/// Sends one of the files that are in the program: the page, the engine, or a font.
+/// These files change only with a new version of the program. So each has a tag, and a
+/// browser that has the same copy gets a short "not modified" answer and no file.
+/// `packed` is the same file compressed with gzip, for a browser that accepts it.
+fn respond_file(stream: &mut TcpStream, request: &Request, content_type: &str, plain: &[u8], packed: Option<&[u8]>) {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    plain.hash(&mut hasher);
+    let tag = format!("\"{}-{:x}\"", env!("CARGO_PKG_VERSION"), hasher.finish());
+    if request.if_none_match.as_deref() == Some(tag.as_str()) {
+        let head = format!("HTTP/1.1 304 Not Modified\r\nETag: {tag}\r\nCache-Control: no-cache\r\nVary: Accept-Encoding\r\nConnection: close\r\n\r\n");
+        let _ = stream.write_all(head.as_bytes());
+        return;
+    }
+    let (body, encoding) = match packed.filter(|_| request.gzip) {
+        Some(packed) => (packed, "Content-Encoding: gzip\r\n"),
+        None => (plain, ""),
+    };
+    // no-cache: the browser keeps the file, and asks each time if it is still current.
+    let head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\n{encoding}Content-Length: {}\r\nETag: {tag}\r\nCache-Control: no-cache\r\nVary: Accept-Encoding\r\nConnection: close\r\n\r\n",
         body.len()
     );
     let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(body));
@@ -232,6 +269,9 @@ struct Live {
     grew: Condvar,
     rows: Mutex<Sender<Stored>>,
     db_path: String,
+    /// One connection for all requests that only read. To open a connection for each
+    /// request costs more than the read itself.
+    reader: Mutex<Connection>,
 }
 
 /// The frames, and how many times old events were dropped from them. After a drop the
@@ -424,7 +464,7 @@ fn stream_frames(live: &Live, stream: &mut TcpStream) {
 
 fn stored_event(live: &Live, seq: &str) -> Option<String> {
     let seq: u32 = seq.parse().ok()?;
-    let connection = Connection::open_with_flags(&live.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let connection = live.reader.lock().unwrap();
     let (violation, body): (Option<String>, String) = connection
         .query_row("SELECT violation, body FROM events WHERE seq = ?1", params![seq], |row| Ok((row.get(0)?, row.get(1)?)))
         .ok()?;
@@ -439,11 +479,13 @@ const EXPORT_MAX: usize = 100_000;
 /// order asked for. That is the format that `streamview serve` and `POST /events` read, so
 /// an export can be played into another streamview, or into a service of your own.
 /// A number that is not in the store (the event was deleted since) is left out.
-fn export_events(live: &Live, body: &[u8]) -> Result<String, String> {
+fn export_events(live: &Live, body: &[u8]) -> Result<(String, usize), String> {
     let seqs: Vec<u32> = serde_json::from_slice(body).map_err(|_| "the body must be a JSON array of sequence numbers".to_string())?;
     if seqs.len() > EXPORT_MAX {
         return Err(format!("too many events: {} asked for, and the maximum is {EXPORT_MAX}", seqs.len()));
     }
+    // A connection of its own: an export can wait and can take long, and the other
+    // requests must not wait for it.
     let connection = Connection::open_with_flags(&live.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| error.to_string())?;
     // The page gets a new event a moment before the store has it. Wait for the store to
     // have the newest event that was asked for, so that a live view is exported whole.
@@ -456,11 +498,12 @@ fn export_events(live: &Live, body: &[u8]) -> Result<String, String> {
             thread::sleep(Duration::from_millis(100));
         }
     }
-    let mut lines = String::new();
+    let (mut lines, mut count) = (String::new(), 0);
     // SQLite takes a limited number of values in one statement, so ask in pieces.
     for piece in seqs.chunks(500) {
         let marks = vec!["?"; piece.len()].join(",");
-        let mut statement = connection.prepare(&format!("SELECT seq, body FROM events WHERE seq IN ({marks})")).map_err(|error| error.to_string())?;
+        // All pieces but the last have the same text, so SQLite prepares the statement one time.
+        let mut statement = connection.prepare_cached(&format!("SELECT seq, body FROM events WHERE seq IN ({marks})")).map_err(|error| error.to_string())?;
         let found: std::collections::HashMap<u32, String> = statement
             .query_map(rusqlite::params_from_iter(piece.iter()), |row| Ok((row.get(0)?, row.get(1)?)))
             .and_then(|rows| rows.collect())
@@ -469,10 +512,11 @@ fn export_events(live: &Live, body: &[u8]) -> Result<String, String> {
             if let Some(event) = found.get(seq) {
                 lines.push_str(event);
                 lines.push('\n');
+                count += 1;
             }
         }
     }
-    Ok(lines)
+    Ok((lines, count))
 }
 
 /// What people have configured, stored as one JSON value per key: `sets` is an array,
@@ -480,8 +524,10 @@ fn export_events(live: &Live, body: &[u8]) -> Result<String, String> {
 /// an array of lanes in the order that a person dragged them into, and
 /// `notes` an array of the notes people have left on the timeline.
 fn read_setting(live: &Live, key: &str, empty: &str) -> String {
-    Connection::open_with_flags(&live.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .and_then(|connection| connection.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |row| row.get(0)))
+    live.reader
+        .lock()
+        .unwrap()
+        .query_row("SELECT value FROM settings WHERE key = ?1", params![key], |row| row.get(0))
         .unwrap_or_else(|_| empty.to_string())
 }
 
@@ -536,8 +582,7 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
             None => json(stream, "404 Not Found", "{\"error\":\"no such event\"}".into()),
         },
         ("POST", "/api/export") => match export_events(live, &request.body) {
-            Ok(lines) => {
-                let count = lines.bytes().filter(|byte| *byte == b'\n').count();
+            Ok((lines, count)) => {
                 let head = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nX-Streamview-Events: {count}\r\nContent-Disposition: attachment; filename=\"streamview-export.ndjson\"\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
                     lines.len()
@@ -560,10 +605,10 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
 fn handle(live: Option<&Live>, mut stream: TcpStream) {
     let Some(request) = read_request(&stream) else { return };
     match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/" | "/index.html") => respond(&mut stream, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
-        ("GET", "/engine.wasm") => respond(&mut stream, "200 OK", "application/wasm", ENGINE),
-        ("GET", "/fonts/Geist.woff2") => respond(&mut stream, "200 OK", "font/woff2", FONT_SANS),
-        ("GET", "/fonts/GeistMono.woff2") => respond(&mut stream, "200 OK", "font/woff2", FONT_MONO),
+        ("GET", "/" | "/index.html") => respond_file(&mut stream, &request, "text/html; charset=utf-8", PAGE.as_bytes(), Some(PAGE_GZ)),
+        ("GET", "/engine.wasm") => respond_file(&mut stream, &request, "application/wasm", ENGINE, Some(ENGINE_GZ)),
+        ("GET", "/fonts/Geist.woff2") => respond_file(&mut stream, &request, "font/woff2", FONT_SANS, None),
+        ("GET", "/fonts/GeistMono.woff2") => respond_file(&mut stream, &request, "font/woff2", FONT_MONO, None),
         ("GET", "/api/mode") => json(
             &mut stream,
             "200 OK",
@@ -595,7 +640,9 @@ fn start_live(db_path: &str, input: Option<Input>, keep: Option<f64>) -> Result<
     }
 
     let (sender, receiver) = mpsc::channel();
-    let live = Arc::new(Live { ingest: Mutex::new(ingest), log: Mutex::new(Log { bytes: log, epoch: 0 }), grew: Condvar::new(), rows: Mutex::new(sender), db_path: db_path.to_string() });
+    let reader = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| format!("{db_path}: {error}"))?;
+    let _ = reader.busy_timeout(Duration::from_secs(3));
+    let live = Arc::new(Live { ingest: Mutex::new(ingest), log: Mutex::new(Log { bytes: log, epoch: 0 }), grew: Condvar::new(), rows: Mutex::new(sender), db_path: db_path.to_string(), reader: Mutex::new(reader) });
     let writer = live.clone();
     thread::spawn(move || store_writer(connection, receiver, writer, keep));
 

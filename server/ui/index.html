@@ -2621,9 +2621,18 @@ async function followStream() {
 }
 
 // ---- start ----------------------------------------------------------------------
+let liveDrawn = { now: 0, span: 0 };   // the time and the range of the last live picture
 function frame() {
   frameQueued = false; inFrame = true;       // changes made in here must not queue a second frame
-  if (live && !overStage) { const now = liveNow(); view = { t0: now - liveSpan, t1: now }; baseDirty = true; }   // a held view stays where it is
+  if (live && !overStage) {     // a held view stays where it is
+    // The live view moves with the clock, but the picture changes only when it has moved
+    // by one pixel of the screen. With a long time range that is a few times each second,
+    // or less, so most frames have nothing new to draw.
+    const now = liveNow(), pixelsPerMs = size.w * (window.devicePixelRatio || 1) / liveSpan;
+    if (baseDirty || liveSpan !== liveDrawn.span || Math.abs(now - liveDrawn.now) * pixelsPerMs >= 1) {
+      view = { t0: now - liveSpan, t1: now }; baseDirty = true; liveDrawn = { now, span: liveSpan };
+    }
+  }
   if (glide) {
     const progress = Math.min(1, (performance.now() - glide.start) / 280), eased = 1 - Math.pow(1 - progress, 3);
     const t0 = glide.from + (glide.to - glide.from) * eased;

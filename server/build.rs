@@ -44,4 +44,15 @@ fn main() {
     }
     let built = target_dir.join(TARGET).join("release/streamview_engine.wasm");
     std::fs::copy(&built, out.join("streamview_engine.wasm")).expect("the engine build made no .wasm file");
+
+    // The page and the engine also go into the program compressed. A browser that accepts
+    // gzip gets these, which are about a third of the size. The fonts are compressed already.
+    let page = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("ui/index.html");
+    println!("cargo:rerun-if-changed={}", page.display());
+    for (from, to) in [(page, "index.html.gz"), (out.join("streamview_engine.wasm"), "streamview_engine.wasm.gz")] {
+        let bytes = std::fs::read(&from).expect("cannot read a file to compress");
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+        std::io::Write::write_all(&mut encoder, &bytes).expect("cannot compress");
+        std::fs::write(out.join(to), encoder.finish().expect("cannot compress")).expect("cannot write the compressed file");
+    }
 }

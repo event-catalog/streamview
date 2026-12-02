@@ -6,3 +6,5 @@ resolver = "2"
 opt-level = 3
 lto = true
 codegen-units = 1
+# The program does not need its symbols to run. Without them it is smaller to download.
+strip = true
