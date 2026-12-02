@@ -2,7 +2,7 @@
 title: Limit how long streamview keeps events
 description: Use the keep option to delete old events, so that the memory and the SQLite file do not become larger with time.
 sidebar:
-  order: 13
+  order: 14
 ---
 
 Without `--keep`, the server never deletes events.

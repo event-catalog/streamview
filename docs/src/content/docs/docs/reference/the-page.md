@@ -65,6 +65,7 @@ You can give a channel a different color. Flagged events stay amber.
 | Keep a lane at the top | Move the pointer over the lane. Then click the pin. |
 | Make all lanes small | Click the button with four lines. |
 | Copy the link of the view | Click **Copy link**. |
+| Save the events in view to a file | Click **Export**. The file has one CloudEvent on each line. The maximum is 100,000 events. |
 
 When **Live** is on, the right edge of the timeline is the current time.
 **Live** stops when you drag, select an event, or open a note.

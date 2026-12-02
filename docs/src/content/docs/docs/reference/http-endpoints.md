@@ -59,6 +59,16 @@ Gives the stored JSON of one event. `SEQ` is the number of the event on this ser
 The link of a view contains this number as `event`.
 If there is no such event, the answer has the status `404`.
 
+### POST /api/export
+
+Gives stored events as NDJSON: one CloudEvent on each line. The page uses this endpoint for **Export**.
+
+The body is a JSON array of event numbers, for example `[10,11,12]`. The maximum is 100,000 numbers.
+The answer has the events in the sequence of the array. It does not contain an event that the server deleted.
+The header `X-Streamview-Events` gives the number of events in the answer.
+
+If the body is not an array of numbers, or the array is too long, the answer has the status `400`.
+
 ### GET /api/correlation?value=TEXT
 
 Finds a correlation ID. The answer is `{"id":N}`, where `N` is the number that the page uses for this ID.
@@ -88,7 +98,8 @@ The page writes these values. Their content is not a stable format.
 
 ## Read-only servers
 
-With `--read-only` or `--public`, each request that is not a `GET` request gets this answer, with the status `403`:
+With `--read-only` or `--public`, each request that is not a `GET` request gets this answer, with the status `403`.
+`POST /api/export` is the exception, because it only reads.
 
 ```
 {"error":"this streamview is read-only"}

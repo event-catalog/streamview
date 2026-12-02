@@ -28,6 +28,8 @@ sidebar:
 
 - Without `--keep`, the server never deletes events. The memory and the SQLite file become larger with time.
 - The browser keeps all events in memory.
+- **Export** saves a maximum of 100,000 events to one file.
+- **Export** does not show in the mock day, which is `streamview` without a command.
 - With many stored Kafka messages, the first read takes some minutes.
 - The adapters hold a maximum of 2 million old messages while they sort them by time.
 

@@ -2,7 +2,7 @@
 title: Run streamview in Docker
 description: Run the demo, Kafka, or NATS command of streamview in a container.
 sidebar:
-  order: 12
+  order: 13
 ---
 
 You need only Docker.

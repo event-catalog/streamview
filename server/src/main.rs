@@ -175,11 +175,13 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
     if length > MAX_BODY {
         return None;
     }
+    let (path, query) = target.split_once('?').unwrap_or((&target, ""));
     // A read-only server refuses every request that has a body, so it does not read one.
-    let mut body = vec![0; if READ_ONLY.load(Ordering::Relaxed) { 0 } else { length }];
+    // The one exception is an export: its body is a list of numbers, of a limited length.
+    let export = path == "/api/export" && length <= EXPORT_MAX * 12;
+    let mut body = vec![0; if READ_ONLY.load(Ordering::Relaxed) && !export { 0 } else { length }];
     reader.read_exact(&mut body).ok()?;
 
-    let (path, query) = target.split_once('?').unwrap_or((&target, ""));
     Some(Request { method, path: path.to_string(), query: query.to_string(), body })
 }
 
@@ -303,6 +305,7 @@ fn store_writer(mut connection: Connection, rows: mpsc::Receiver<Stored>, live: 
     // Dropping old events makes every browser load again, so do it only now and then.
     let every = Duration::from_secs_f64(keep.map_or(0.0, |keep| (keep / 4000.0).clamp(10.0, 900.0)));
     let mut dropped_at = std::time::Instant::now();
+    let mut batch_began = std::time::Instant::now();
     loop {
         if let Some(keep) = keep.filter(|_| dropped_at.elapsed() >= every) {
             dropped_at = std::time::Instant::now();
@@ -310,8 +313,14 @@ fn store_writer(mut connection: Connection, rows: mpsc::Receiver<Stored>, live: 
         }
         let closed = match rows.recv_timeout(Duration::from_millis(100)) {
             Ok(row) => {
+                if batch.is_empty() {
+                    batch_began = std::time::Instant::now();
+                }
                 batch.push(row);
-                if batch.len() < 2000 {
+                // A steady flow never leaves a pause of a hundred milliseconds, so the age
+                // of the batch decides too. If not, a new event would wait for two thousand
+                // others before the page could open it or export it.
+                if batch.len() < 2000 && batch_began.elapsed() < Duration::from_millis(100) {
                     continue;
                 }
                 false
@@ -422,6 +431,50 @@ fn stored_event(live: &Live, seq: &str) -> Option<String> {
     Some(format!("{{\"seq\":{seq},\"violation\":{},\"event\":{body}}}", serde_json::json!(violation)))
 }
 
+/// The most events that one export gives. The page asks for the events that are in view,
+/// and a view of more than this is not something to replay or to attach to a bug.
+const EXPORT_MAX: usize = 100_000;
+
+/// The stored events with the given sequence numbers, one JSON object per line and in the
+/// order asked for. That is the format that `streamview serve` and `POST /events` read, so
+/// an export can be played into another streamview, or into a service of your own.
+/// A number that is not in the store (the event was deleted since) is left out.
+fn export_events(live: &Live, body: &[u8]) -> Result<String, String> {
+    let seqs: Vec<u32> = serde_json::from_slice(body).map_err(|_| "the body must be a JSON array of sequence numbers".to_string())?;
+    if seqs.len() > EXPORT_MAX {
+        return Err(format!("too many events: {} asked for, and the maximum is {EXPORT_MAX}", seqs.len()));
+    }
+    let connection = Connection::open_with_flags(&live.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| error.to_string())?;
+    // The page gets a new event a moment before the store has it. Wait for the store to
+    // have the newest event that was asked for, so that a live view is exported whole.
+    if let Some(newest) = seqs.iter().max() {
+        for _ in 0..30 {
+            let stored: Option<u32> = connection.query_row("SELECT max(seq) FROM events", [], |row| row.get(0)).unwrap_or(None);
+            if stored.is_some_and(|stored| stored >= *newest) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
+    let mut lines = String::new();
+    // SQLite takes a limited number of values in one statement, so ask in pieces.
+    for piece in seqs.chunks(500) {
+        let marks = vec!["?"; piece.len()].join(",");
+        let mut statement = connection.prepare(&format!("SELECT seq, body FROM events WHERE seq IN ({marks})")).map_err(|error| error.to_string())?;
+        let found: std::collections::HashMap<u32, String> = statement
+            .query_map(rusqlite::params_from_iter(piece.iter()), |row| Ok((row.get(0)?, row.get(1)?)))
+            .and_then(|rows| rows.collect())
+            .map_err(|error| error.to_string())?;
+        for seq in piece {
+            if let Some(event) = found.get(seq) {
+                lines.push_str(event);
+                lines.push('\n');
+            }
+        }
+    }
+    Ok(lines)
+}
+
 /// What people have configured, stored as one JSON value per key: `sets` is an array,
 /// `colors` an object from event type to colour, `pins` an array of event types, and
 /// `notes` an array of the notes people have left on the timeline.
@@ -448,7 +501,9 @@ fn write_setting(live: &Live, key: &str, body: &[u8]) -> Result<(), String> {
 }
 
 fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
-    if request.method != "GET" && READ_ONLY.load(Ordering::Relaxed) {
+    // An export only reads. It is a POST because the list of events is too long for an address.
+    let reads = request.method == "GET" || (request.method == "POST" && request.path == "/api/export");
+    if !reads && READ_ONLY.load(Ordering::Relaxed) {
         return json(stream, "403 Forbidden", "{\"error\":\"this streamview is read-only\"}".into());
     }
     match (request.method.as_str(), request.path.as_str()) {
@@ -477,6 +532,17 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
         ("GET", path) if path.starts_with("/api/event/") => match stored_event(live, &path["/api/event/".len()..]) {
             Some(body) => json(stream, "200 OK", body),
             None => json(stream, "404 Not Found", "{\"error\":\"no such event\"}".into()),
+        },
+        ("POST", "/api/export") => match export_events(live, &request.body) {
+            Ok(lines) => {
+                let count = lines.bytes().filter(|byte| *byte == b'\n').count();
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nX-Streamview-Events: {count}\r\nContent-Disposition: attachment; filename=\"streamview-export.ndjson\"\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                    lines.len()
+                );
+                let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(lines.as_bytes()));
+            }
+            Err(error) => json(stream, "400 Bad Request", serde_json::json!({ "error": error }).to_string()),
         },
         ("POST", "/events") => match std::str::from_utf8(&request.body) {
             Ok(text) => {

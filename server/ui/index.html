@@ -401,6 +401,7 @@
     <button id="back" class="back" type="button" disabled aria-label="Back to the previous view"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
     <button id="live" class="live" type="button" aria-pressed="false"><span class="dot"></span><span id="live-label">Live</span></button>
     <button id="note-add" type="button" aria-pressed="false" title="Leave a note at a point in time: click here, then click the timeline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
+    <button id="export" type="button" title="Save the events in view to a file, one JSON object on each line (NDJSON). You can play the file into another streamview, or into a service of your own.">Export</button>
     <button id="share" type="button" title="Copy a link to exactly this view: the set, time window, filters and selected event">Copy link</button>
   </div>
 </div>
@@ -1574,6 +1575,7 @@ function setUpMode() {
        ['Payment outage · 15:20', () => [M + 15 * HOUR + 10 * MINUTE, M + 16 * HOUR]], ['Single events', () => [M + 13 * HOUR, M + 13 * HOUR + 4000]]]
     : [['All', () => { const all = range(); return [all.t0, all.t1]; }], ['Last hour', ago(HOUR)], ['Last 5 min', ago(5 * MINUTE)], ['Last 30 s', ago(30000)]];
   presets.forEach(([label, rangeOf], index) => { const button = $('p' + index); button.textContent = label; button.onclick = jump(rangeOf); });
+  $('export').hidden = mock;   // the mock day is made in the browser: the server has no events to give
   $('crumb').textContent = mock ? 'order-system' : location.host;
   $('pill').textContent = mock ? 'Mock data' : 'Connecting…';
   $('legend-bad').textContent = words().legend;
@@ -2088,6 +2090,40 @@ async function restoreShared() {
   restored = true;
   scheduleUrl();
 }
+// Export: the events in view, with the set and the filters applied, as a file with one
+// CloudEvent on each line. The engine knows which events those are; the server has their
+// payloads. `streamview serve FILE` and POST /events read the same format.
+const EXPORT_MAX = 100000;      // the server refuses more
+const stamp = (time) => new Date(time).toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
+$('export').onclick = async () => {
+  const button = $('export'), say = (text) => {
+    button.textContent = text; button.disabled = false;
+    setTimeout(() => { button.textContent = 'Export'; }, 2600);
+  };
+  const count = wasm.sv_visible(view.t0, view.t1, EXPORT_MAX + 1);
+  if (!count) return say('No events in view');
+  if (count > EXPORT_MAX) return say('Too many: zoom in');
+  // Six numbers for each event: time, channel, flagged, correlation, index, seq. Copy what
+  // is needed at once, because the next frame writes to the same memory.
+  const found = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), count * 6), events = [];
+  for (let i = 0; i < count; i++) events.push([found[i * 6], found[i * 6 + 5]]);
+  events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);   // the engine gives them lane by lane
+  button.disabled = true; button.textContent = 'Exporting…';
+  try {
+    const response = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(events.map((event) => event[1])) });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || response.statusText);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = 'streamview-' + stamp(events[0][0]) + '-to-' + stamp(events[count - 1][0]) + '.ndjson';
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    const saved = Number(response.headers.get('X-Streamview-Events')) || 0;   // an event that was deleted since is not in the file
+    say('Saved ' + saved.toLocaleString('en-US') + (saved === 1 ? ' event' : ' events'));
+  } catch (error) {
+    console.error('export failed:', error);
+    say('Export failed');
+  }
+};
 $('share').onclick = async () => {
   restored = true; clearTimeout(urlTimer); syncUrl();
   let label = 'Copied';
