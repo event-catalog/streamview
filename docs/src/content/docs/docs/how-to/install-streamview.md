@@ -67,7 +67,7 @@ It does not send data about you or your events.
 To stop this check, set the variable `STREAMVIEW_NO_UPDATE_CHECK` to `1`.
 
 To see the version that you have, run `streamview --version`.
-In version 0.1.0, there is no `update` command. Run the install command again.
+Version 0.1.0 has no `update` command. If you have that version, run the install command again.
 
 ## Remove streamview
 
