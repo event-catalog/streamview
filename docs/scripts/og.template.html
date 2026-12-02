@@ -18,9 +18,9 @@
   .by img { width: 20px; height: 20px; }
   h1 { margin-top: 78px; font-size: 59px; font-weight: 560; line-height: 1.04; letter-spacing: -0.04em; }
   p { margin-top: 26px; white-space: nowrap; color: #a1a1a1; font-size: 25px; line-height: 1.4; }
-  .chips { position: absolute; left: 88px; bottom: 62px; display: flex; gap: 10px; }
-  .chips span { padding: 8px 15px; border: 1px solid #2e2e2e; border-radius: 999px; background: #0a0a0a; color: #ededed; font-size: 18px; font-weight: 500; }
-  .chips span.soft { color: #8f8f8f; }
+  /* a row of channel icons that goes from full opacity to none */
+  .icons { position: absolute; left: 88px; bottom: 62px; display: flex; gap: 12px; -webkit-mask-image: linear-gradient(to right, #000 0%, #000 8%, transparent 100%); mask-image: linear-gradient(to right, #000 0%, #000 8%, transparent 100%); }
+  .icons span { display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid #2e2e2e; border-radius: 11px; background: #0a0a0a; color: #ededed; }
   /* a real screen of the page, at an angle */
   .shot { position: absolute; left: 700px; top: 96px; width: 1180px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; overflow: hidden; box-shadow: -30px 40px 90px rgba(0, 0, 0, 0.9); transform: perspective(1800px) rotateY(-16deg) rotateX(5deg) rotateZ(1deg); transform-origin: left center; }
   .shot img { display: block; width: 100%; }
@@ -41,6 +41,7 @@
     <h1>One timeline for every event in your system.</h1>
     <p>See what was sent, when, and what came next.</p>
   </div>
-  <div class="chips"><span>Open source</span><span class="soft">Kafka</span><span class="soft">NATS</span><span class="soft">RabbitMQ</span></div>
+  <!-- og.mjs puts one square icon here for each kind of channel, as in the list of channels on the page. -->
+  <div class="icons" id="icons"></div>
 </body>
 </html>
