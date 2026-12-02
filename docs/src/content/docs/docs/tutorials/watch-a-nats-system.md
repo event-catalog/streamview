@@ -31,7 +31,7 @@ You see one lane for each subject, for example `orders.created` and `kitchen.acc
 
 ## 3. Compare two kinds of subject
 
-Click **All**. The view shows all events that streamview has.
+Click the time range button at the top right. Then click **All**. The view shows all events that streamview has.
 
 - `orders.created` has events from the time when the example started. A JetStream stream stores this subject.
 - `search.performed` has events only from the time when streamview started. NATS does not store this subject.
@@ -48,7 +48,7 @@ The example starts streamview with `--depth 2`. Thus all courier subjects are on
 
 ## 5. Follow one order
 
-1. Click **Last 30 s**.
+1. Click the time range button. Then click **Last 30 s**.
 2. Drag across approximately five seconds of the timeline. Each event is now one thin mark.
 3. Click a mark in the `orders.created` lane.
 
@@ -64,7 +64,7 @@ The trace now shows more steps.
 The example makes a bad release automatically, at intervals of some minutes.
 During the bad release, the courier service sends `distanceKm` as text.
 
-1. Click **All**.
+1. Click the time range button. Then click **All**.
 2. Press `/`, select `is`, and then select `violation`.
 
 If the bad release occurred, the `delivery.completed` lane shows amber events.

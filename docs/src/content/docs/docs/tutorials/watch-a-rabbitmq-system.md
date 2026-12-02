@@ -41,7 +41,7 @@ You see only new messages. RabbitMQ does not keep old messages for a new queue.
 
 ## 3. Follow one booking
 
-1. Click **Last 30 s**.
+1. Click the time range button at the top right. Then click **Last 30 s**.
 2. Move the pointer onto the timeline. The button shows **Live · paused**, and the view does not move.
 3. Drag across approximately 5 seconds of the timeline. You now see thin marks.
 4. Click a mark in the `booking.requested` lane.

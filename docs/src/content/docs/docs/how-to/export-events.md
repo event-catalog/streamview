@@ -12,7 +12,8 @@ The file has one CloudEvent on each line. This format has the name NDJSON.
 ## Save the events in view
 
 1. Make the view that you want to save. Zoom in to a time range, select a set, or add filters.
-2. Click **Export**.
+2. Click the button with three dots at the top right.
+3. Click **Export events**.
 
 The browser saves a file. Its name contains the time of the first event and the time of the last event, for example
 `streamview-2026-12-02T16-37-18Z-to-2026-12-02T16-38-17Z.ndjson`.
@@ -23,9 +24,9 @@ The file contains only the events that the timeline shows:
 - Events of the channels in the selected set.
 - Events that match the filters.
 
-The events are in the sequence of their time. The button then shows the number of events that it saved.
+The events are in the sequence of their time. The page then shows the number of events that it saved.
 
-If the view has more than 100,000 events, the button shows **Too many: zoom in**. Make the time range smaller, or add a filter.
+If the view has more than 100,000 events, the page shows **Too many events to export: zoom in or add a filter**.
 
 ## Show the file in a different streamview
 
@@ -35,7 +36,7 @@ Start streamview with the file. For example, do this to look at the events of a 
 streamview serve streamview-export.ndjson --port 4800
 ```
 
-The events keep their original times. Click **All** to see them.
+The events keep their original times. To see them, click the time range button, and then click **All**.
 
 ## Send the file to a server that runs
 

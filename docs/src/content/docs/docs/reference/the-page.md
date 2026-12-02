@@ -22,7 +22,7 @@ The text below a channel name gives the broker, the event rate, and the number o
 If two channels have the same name, each lane also shows the topic, the subject, or the queue. For example: `order.created · orders.dlq`.
 
 If the view contains no events, the timeline shows **No events in this range**, or **No events match these filters**.
-The button **Zoom out to all events** does the same as **All**.
+The button **Zoom out to all events** does the same as **All** in the menu of the time range button.
 
 ## Colors
 
@@ -40,10 +40,18 @@ You can give a channel a different color. Flagged events stay amber.
 | Part | What it shows |
 |---|---|
 | Search box | The filters. |
-| **Window** | The time range of the view. |
 | **Events** | The number of events in the view, and the number of all events. |
 | GitHub icon | A link to the streamview repository. |
 | Tabs | **All channels**, and one tab for each set. |
+
+Below these parts, at the right, are four controls:
+
+| Control | What it does |
+|---|---|
+| The time range button | Shows the time range of the view, with a clock icon. Its menu has the preset ranges. |
+| **Live** | Follows new events. |
+| **Copy link** | Copies the link of the view. |
+| The button with three dots | Opens a menu: **Add note**, **Export events**, and **Compact rows**. |
 
 ## Mouse actions
 
@@ -52,8 +60,8 @@ You can give a channel a different color. Flagged events stay amber.
 | Zoom in to a time range | Drag across the timeline. |
 | Zoom in or out | Turn the mouse wheel. |
 | Move left or right | Hold Shift and drag. |
-| Go back to the view before | Click the arrow button. |
-| Go to a preset range | Click **All**, **Last hour**, **Last 5 min**, or **Last 30 s**. |
+| Go back to the view before | Click the arrow button. The button shows only when there is a view to go back to. |
+| Go to a preset range | Click the time range button. Then click **All**, **Last hour**, **Last 5 min**, or **Last 30 s**. |
 | Follow new events | Click **Live**. |
 | Open an event | Click a thin mark. |
 | Go to a different event of the order | Click a step in the trace. |
@@ -68,9 +76,9 @@ You can give a channel a different color. Flagged events stay amber.
 | Move a lane | Drag the name of the channel up or down. Press Escape to cancel. |
 | Go back to the automatic sequence of the lanes | Click **Reset order** above the list of channels. |
 | Go back to the start | Click **streamview** at the top left. This shows all channels and all events, and removes the filters. |
-| Make all lanes small | Click the button with four lines. |
+| Make all lanes small | Click the button with three dots. Then click **Compact rows**. |
 | Copy the link of the view | Click **Copy link**. |
-| Save the events in view to a file | Click **Export**. The file has one CloudEvent on each line. The maximum is 100,000 events. |
+| Save the events in view to a file | Click the button with three dots. Then click **Export events**. The file has one CloudEvent on each line. The maximum is 100,000 events. |
 
 When **Live** is on, the right edge of the timeline is the current time.
 **Live** stops when you drag, select an event, or open a note.
@@ -79,7 +87,7 @@ While the pointer is on the timeline, the view does not move, and the button sho
 You can then click an event. New events continue to come in, and the numbers continue to change.
 When you move the pointer off the timeline, the view follows the current time again.
 
-After you click **Add note**, the timeline shows the text **Click the timeline to place the note**. Press Escape to stop.
+After you click **Add note** in the menu, the timeline shows the text **Click the timeline to place the note**. Press Escape to stop.
 
 ## Keyboard actions
 

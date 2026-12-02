@@ -61,7 +61,7 @@ If there is no such event, the answer has the status `404`.
 
 ### POST /api/export
 
-Gives stored events as NDJSON: one CloudEvent on each line. The page uses this endpoint for **Export**.
+Gives stored events as NDJSON: one CloudEvent on each line. The page uses this endpoint for **Export events**.
 
 The body is a JSON array of event numbers, for example `[10,11,12]`. The maximum is 100,000 numbers.
 The answer has the events in the sequence of the array. It does not contain an event that the server deleted.

@@ -18,15 +18,18 @@ const shot = async (name) => { await page.waitForTimeout(700); await page.screen
 const blur = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.waitForTimeout(200); };
 const panelOpen = () => page.evaluate(() => document.getElementById('modal').classList.contains('open'));
 
+// The preset ranges are in the menu of the time range button.
+const preset = async (number) => { await page.click('#range'); await page.click('#p' + number); };
+
 await page.goto(url);
 await page.waitForTimeout(4000);
 
 // 1. All of the history: the payment outage (red) and the bad release (amber) show.
-await page.click('#p0');
+await preset(0);
 await shot('overview');
 
 // 2. One event, with its trace.
-await page.click('#p3');
+await preset(3);
 await page.waitForTimeout(600);
 const box = await page.locator('#canvas').boundingBox();
 const laneY = box.y + 28 + 30;
@@ -42,7 +45,7 @@ await shot('event');
 // 3. A filter from a value of the event.
 await page.click('#modal .val[data-key="country"]');
 await page.keyboard.press('Escape');
-await page.click('#p2');
+await preset(2);
 await shot('filter');
 await page.focus('#q');
 await page.keyboard.press('Backspace');
@@ -50,7 +53,7 @@ await blur();
 if (await panelOpen()) await page.click('#m-close');
 
 // 4. Only the flagged events.
-await page.click('#p0');
+await preset(0);
 await page.fill('#q', 'is');
 await page.waitForTimeout(400);
 await shot('suggest');
@@ -64,7 +67,7 @@ await page.keyboard.press('Backspace');
 await blur();
 
 // 5. A note.
-await page.click('#p0');
+await preset(0);
 await page.waitForTimeout(500);
 await page.mouse.click(box.x + box.width * 0.72, box.y + 28 + 3 * 60 + 30, { button: 'right' });
 await page.waitForTimeout(300);

@@ -50,14 +50,15 @@ Time goes from left to right. Each lane shows one channel, for example `orders.p
 - The text below the channel name gives the broker, the rate, and the number of events in the view.
 - The lanes are in the sequence of the order flow. A cause is above its effect.
 
-Click **Last 30 s**. The view now shows only the last 30 seconds.
+The time range button at the top right has a clock icon. It shows the time range of the view.
+Click this button. Then click **Last 30 s**. The view now shows only the last 30 seconds.
 
 ## 4. Zoom in to single events
 
 1. Drag across approximately three seconds of the timeline.
 2. Look at the lanes. Each event is now one thin mark.
 
-The **Window** value at the top right shows the time range of the view.
+The time range button shows the time range of the view.
 If you see bars and not marks, drag across a smaller range.
 
 ## 5. Open one event
@@ -86,7 +87,7 @@ Press Escape to close the panel.
 
 The demo makes a payment outage in each interval of ten minutes.
 
-1. Click **All**. The view shows all events, approximately 15 minutes or more.
+1. Click the time range button. Then click **All**. The view shows all events, approximately 15 minutes or more.
 2. Find the `payments.failed` lane. It is red.
 3. Find the time range where the red bars are high.
 

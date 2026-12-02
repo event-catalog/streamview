@@ -303,6 +303,18 @@
   .lanes-pinned .lane .lane-text { padding-right: 24px; }
   .icon-toggle { width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .icon-toggle[aria-pressed="true"] { background: var(--text); color: #000; border-color: var(--text); }
+  /* the controls at the right: few buttons, and the less used actions in two menus */
+  .back:disabled { display: none; }
+  .menu-wrap { position: relative; display: inline-flex; }
+  .range { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .range .chevron { color: var(--faint); margin-left: -2px; transition: transform 0.15s; }
+  .range[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .range[aria-expanded="true"], #more[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+  .context-menu.drop { top: calc(100% + 6px); left: 0; z-index: 20; min-width: 170px; }
+  .context-menu.drop.right { left: auto; right: 0; }
+  .context-menu.drop button svg { color: var(--muted); flex: none; }
+  .context-menu.drop button[aria-pressed="true"]::after { content: ""; margin-left: auto; width: 12px; height: 12px; background: var(--text); -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 5"/></svg>') center / contain no-repeat; mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 5"/></svg>') center / contain no-repeat; }
+  .context-menu.drop button[hidden] { display: none; }
 
   /* notes left on the timeline */
   canvas.placing { cursor: copy; }
@@ -402,7 +414,6 @@
     <ul id="suggest" class="suggest" role="listbox" aria-label="Filter suggestions" hidden></ul>
   </div>
   <div class="stats">
-    <span>Window<b id="s-span">–</b></span>
     <span>Events<b id="s-visible">–</b><span id="s-of"></span></span>
   </div>
   <a class="repo" href="https://github.com/event-catalog/streamview" target="_blank" rel="noopener" aria-label="streamview on GitHub" title="streamview on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
@@ -410,18 +421,26 @@
 <div class="subnav">
   <div class="sets" id="sets" role="group" aria-label="Sets"></div>
   <div class="controls">
-    <button id="compact" class="icon-toggle" type="button" aria-pressed="false" aria-label="Compact rows" title="Compact rows"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h11"/></svg></button>
-    <div class="segmented" role="group" aria-label="Jump to">
-      <button id="p0" type="button"></button>
-      <button id="p1" type="button"></button>
-      <button id="p2" type="button"></button>
-      <button id="p3" type="button"></button>
+    <button id="back" class="back" type="button" disabled aria-label="Back to the previous view" title="Back to the previous view"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
+    <div class="menu-wrap">
+      <button id="range" class="range" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="range-menu" title="The time range in view. Click to go to a different one."><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M8 4.75V8l2 1.5"/></svg><span id="range-label">–</span><svg class="chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+      <div id="range-menu" class="context-menu drop" role="menu" aria-label="Go to a time range" hidden>
+        <button id="p0" type="button" role="menuitem"></button>
+        <button id="p1" type="button" role="menuitem"></button>
+        <button id="p2" type="button" role="menuitem"></button>
+        <button id="p3" type="button" role="menuitem"></button>
+      </div>
     </div>
-    <button id="back" class="back" type="button" disabled aria-label="Back to the previous view"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
     <button id="live" class="live" type="button" aria-pressed="false"><span class="dot"></span><span id="live-label">Live</span></button>
-    <button id="note-add" type="button" aria-pressed="false" title="Leave a note at a point in time: click here, then click the timeline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
-    <button id="export" type="button" title="Save the events in view to a file, one JSON object on each line (NDJSON). You can play the file into another streamview, or into a service of your own.">Export</button>
     <button id="share" type="button" title="Copy a link to exactly this view: the set, time window, filters and selected event">Copy link</button>
+    <div class="menu-wrap">
+      <button id="more" class="icon-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="more-menu" aria-label="More actions" title="More actions"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
+      <div id="more-menu" class="context-menu drop right" role="menu" aria-label="More actions" hidden>
+        <button id="note-add" type="button" role="menuitem" aria-pressed="false" title="Leave a note at a point in time: click here, then click the timeline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
+        <button id="export" type="button" role="menuitem" title="Save the events in view to a file, one JSON object on each line (NDJSON). You can play the file into another streamview, or into a service of your own."><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M3 13h10"/></svg>Export events</button>
+        <button id="compact" type="button" role="menuitemcheckbox" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h11"/></svg>Compact rows</button>
+      </div>
+    </div>
   </div>
 </div>
 <main>
@@ -706,7 +725,7 @@ function back() {
 // need none. Frames are drawn only when something changed; nothing runs while idle.
 const FONT = { axis: '11px ' + css('--mono'), brush: '11.5px ' + css('--mono'), peak: '10px ' + css('--mono') };
 const AXIS_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 4 * HOUR];
-const STAT = { span: $('s-span'), visible: $('s-visible'), query: $('s-query'), frame: $('s-frame') };
+const STAT = { span: $('range-label'), visible: $('s-visible'), query: $('s-query'), frame: $('s-frame') };
 let frameQueued = false, inFrame = false, baseDirty = false, overlayDirty = false, textShownAt = 0, textTimer = 0;
 
 function queue() {
@@ -2300,21 +2319,40 @@ async function restoreShared() {
 // CloudEvent on each line. The engine knows which events those are; the server has their
 // payloads. `streamview serve FILE` and POST /events read the same format.
 const EXPORT_MAX = 100000;      // the server refuses more
+// A short message at the top of the timeline, for an action that has no button to show it on.
+const told = document.createElement('div'); told.className = 'stage-hint'; told.setAttribute('role', 'status'); told.hidden = true; $('stage').append(told);
+let toldTimer = 0;
+function tell(text) {
+  told.textContent = text; told.hidden = false;
+  clearTimeout(toldTimer); toldTimer = setTimeout(() => { told.hidden = true; }, 2800);
+}
+// The two menus at the right. A click outside, a click on an item, or Escape closes them.
+const menus = [['range', 'range-menu'], ['more', 'more-menu']];
+function closeMenus(except) {
+  for (const [button, menu] of menus) if (menu !== except) { $(menu).hidden = true; $(button).setAttribute('aria-expanded', 'false'); }
+}
+for (const [button, menu] of menus) {
+  $(button).onclick = () => {
+    const open = $(menu).hidden;
+    closeMenus();
+    if (open) { $(menu).hidden = false; $(button).setAttribute('aria-expanded', 'true'); }
+  };
+  $(menu).addEventListener('click', () => closeMenus());
+}
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu-wrap')) closeMenus(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menus.some(([, menu]) => !$(menu).hidden)) { closeMenus(); e.stopPropagation(); } }, true);
 const stamp = (time) => new Date(time).toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
 $('export').onclick = async () => {
-  const button = $('export'), say = (text) => {
-    button.textContent = text; button.disabled = false;
-    setTimeout(() => { button.textContent = 'Export'; }, 2600);
-  };
+  const button = $('export'), say = (text) => { button.disabled = false; tell(text); };
   const count = wasm.sv_visible(view.t0, view.t1, EXPORT_MAX + 1);
   if (!count) return say('No events in view');
-  if (count > EXPORT_MAX) return say('Too many: zoom in');
+  if (count > EXPORT_MAX) return say('Too many events to export: zoom in or add a filter');
   // Six numbers for each event: time, channel, flagged, correlation, index, seq. Copy what
   // is needed at once, because the next frame writes to the same memory.
   const found = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), count * 6), events = [];
   for (let i = 0; i < count; i++) events.push([found[i * 6], found[i * 6 + 5]]);
   events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);   // the engine gives them lane by lane
-  button.disabled = true; button.textContent = 'Exporting…';
+  button.disabled = true; tell('Exporting…');
   try {
     const response = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(events.map((event) => event[1])) });
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || response.statusText);

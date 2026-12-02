@@ -33,7 +33,7 @@ The six services send messages only through these topics.
 
 ## 3. Follow one order
 
-1. Click **Last 30 s**.
+1. Click the time range button at the top right. Then click **Last 30 s**.
 2. Drag across approximately three seconds of the timeline. Each event is now one thin mark.
 3. Click a mark in the `orders.placed` lane.
 

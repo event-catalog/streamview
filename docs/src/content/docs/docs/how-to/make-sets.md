@@ -28,7 +28,7 @@ A set shows only the channels that you select. Each set is a tab above the timel
 |---|---|
 | Give a channel a color | Click the icon at the left of the channel name. Then click a color. |
 | Keep a lane at the top | Move the pointer over the lane. Then click the pin. |
-| Make all lanes small | Click the button with four lines. |
+| Make all lanes small | Click the button with three dots. Then click **Compact rows**. |
 
 ## Who sees your sets
 

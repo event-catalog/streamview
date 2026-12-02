@@ -308,6 +308,18 @@
   .lanes-pinned .lane .lane-text { padding-right: 24px; }
   .icon-toggle { width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .icon-toggle[aria-pressed="true"] { background: var(--text); color: #000; border-color: var(--text); }
+  /* the controls at the right: few buttons, and the less used actions in two menus */
+  .back:disabled { display: none; }
+  .menu-wrap { position: relative; display: inline-flex; }
+  .range { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .range .chevron { color: var(--faint); margin-left: -2px; transition: transform 0.15s; }
+  .range[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .range[aria-expanded="true"], #more[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+  .context-menu.drop { top: calc(100% + 6px); left: 0; z-index: 20; min-width: 170px; }
+  .context-menu.drop.right { left: auto; right: 0; }
+  .context-menu.drop button svg { color: var(--muted); flex: none; }
+  .context-menu.drop button[aria-pressed="true"]::after { content: ""; margin-left: auto; width: 12px; height: 12px; background: var(--text); -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 5"/></svg>') center / contain no-repeat; mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 5"/></svg>') center / contain no-repeat; }
+  .context-menu.drop button[hidden] { display: none; }
 
   /* notes left on the timeline */
   canvas.placing { cursor: copy; }
@@ -421,7 +433,6 @@
     <kbd>/</kbd>
   </div>
   <div class="stats">
-    <span>Window<b id="s-span">–</b></span>
     <span>Events<b id="s-visible">–</b><span id="s-of"></span></span>
   </div>
   <a class="repo" tabindex="-1" aria-label="streamview on GitHub" title="streamview on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
@@ -433,17 +444,19 @@
     <button type="button" class="action" tabindex="-1"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New set</button>
   </div>
   <div class="controls">
-    <button id="compact" class="icon-toggle" type="button" aria-pressed="false" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h11"/></svg></button>
-    <div class="segmented">
-      <button id="p0" type="button" tabindex="-1">All</button>
-      <button id="p1" type="button" tabindex="-1">Last hour</button>
-      <button id="p2" type="button" tabindex="-1">Last 5 min</button>
-      <button id="p3" type="button" tabindex="-1">Last 30 s</button>
-    </div>
     <button id="back" class="back" type="button" disabled tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
+    <div class="menu-wrap">
+      <button id="range" class="range" type="button" aria-expanded="false" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M8 4.75V8l2 1.5"/></svg><span id="range-label">–</span><svg class="chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+      <div id="range-menu" class="context-menu drop" hidden>
+        <button id="p0" type="button" tabindex="-1">All</button>
+        <button id="p1" type="button" tabindex="-1">Last hour</button>
+        <button id="p2" type="button" tabindex="-1">Last 5 min</button>
+        <button id="p3" type="button" tabindex="-1">Last 30 s</button>
+      </div>
+    </div>
     <button id="live" class="live" type="button" aria-pressed="true" tabindex="-1"><span class="dot"></span>Live</button>
-    <button id="note-add" type="button" aria-pressed="false" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
     <button id="share" type="button" tabindex="-1">Copy link</button>
+    <button id="more" class="icon-toggle" type="button" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
   </div>
 </div>
 <main>
@@ -775,7 +788,7 @@ function draw() {
       laneRows[lane].innerHTML = CHANNELS[lane].short + ' · ' + rate(totals[lane], span) + ' · ' + short(totals[lane]) + (bads[lane] ? ' · <span class="bad">' + short(bads[lane]) + ' bad</span>' : '');
       laneBoxes[lane].classList.toggle('muted', !!filter && lane !== 0);
     }
-    $('s-span').textContent = duration(span);
+    $('range-label').textContent = duration(span);
     $('s-visible').textContent = int(visible);
     $('s-of').textContent = ' of ' + int(41800 + eventsMade);
   }
@@ -920,7 +933,7 @@ function setFilter(next) {
 }
 function setControls(preset) {
   $('live').setAttribute('aria-pressed', String(live));
-  for (const id of ['p0', 'p1', 'p2', 'p3']) $(id).setAttribute('aria-pressed', String(id === preset));
+
   $('back').disabled = live;
 }
 
@@ -1055,7 +1068,12 @@ async function play() {
 
     // 5. Zoom out: the faults show.
     tell(4, 11200);
-    await moveAndClick($('p2'), 800);
+    // The preset ranges are in the menu of the time range button.
+    await moveAndClick($('range'), 800);
+    $('range-menu').hidden = false; $('range').setAttribute('aria-expanded', 'true');
+    await wait(350);
+    await moveAndClick($('p2'), 500);
+    $('range-menu').hidden = true; $('range').setAttribute('aria-expanded', 'false');
     setControls('p2');
     await zoomTo({ t0: now - 5 * MINUTE, t1: now + 1200 }, 1300);
     await wait(700);
