@@ -50,7 +50,7 @@ Below these parts, at the right, are four controls:
 |---|---|
 | The time range button | Shows the time range of the view, with a clock icon. Its menu has the preset ranges. |
 | **Live** | Follows new events. |
-| **Copy link** | Copies the link of the view. |
+| **Share** | Shows the link of the view, with a **Copy link** button. |
 | The button with three dots | Opens a menu: **Add note**, **Export events**, and **Compact rows**. |
 
 ## Mouse actions
@@ -78,8 +78,8 @@ Below these parts, at the right, are four controls:
 | Go back to the automatic sequence of the lanes | Click **Reset order** above the list of channels. |
 | Go back to the start | Click **streamview** at the top left. This shows all channels and all events, and removes the filters. |
 | Make all lanes small | Click the button with three dots. Then click **Compact rows**. |
-| Copy the link of the view | Click **Copy link**. |
-| Save the events in view to a file | Click the button with three dots. Then click **Export events**. The file has one CloudEvent on each line. The maximum is 100,000 events. |
+| Copy the link of the view | Click **Share**. Then click **Copy link**. |
+| Save the events in view to a file | Click the button with three dots. Then click **Export events**, select a time range, and click **Export**. The maximum is 100,000 events. |
 
 When **Live** is on, the right edge of the timeline is the current time.
 **Live** stops when you drag, select an event, or open a note.

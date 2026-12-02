@@ -60,6 +60,21 @@
   .se-row .name { font: 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .se-row .where { margin-left: auto; font-size: 12px; color: var(--faint); white-space: nowrap; }
   .se-note { min-height: 18px; margin: 8px 20px 0; font-size: 12px; color: #ff6369; }
+  /* the export dialog: one row for each time range */
+  .ex-list { flex: none; min-height: 0; }
+  .ex-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 11px 12px; cursor: pointer; }
+  .ex-row + .ex-row { border-top: 1px solid var(--border); }
+  .ex-row:hover, .ex-row:has(input:checked) { background: var(--raised); }
+  .ex-row input { width: 16px; height: 16px; margin: 0; accent-color: #fff; }
+  .ex-row .ex-name { font-size: 13.5px; color: var(--text); }
+  .ex-row .ex-when { font: 12px var(--mono); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ex-row .ex-count { min-width: 104px; text-align: right; font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ex-row.off { cursor: default; }
+  .ex-row.off .ex-name, .ex-row.off .ex-count { color: var(--faint); }
+  .ex-row.off:hover { background: none; }
+  .ex-scope { margin: 12px 20px 0; font-size: 12.5px; color: var(--muted); }
+  .ex-scope b { font-weight: 500; color: var(--text); }
+  .se-actions .primary:disabled { opacity: 0.4; cursor: default; }
   .se-actions { display: flex; align-items: center; gap: 8px; padding: 12px 20px 20px; }
   .se-actions .spacer { flex: 1; }
   .se-actions .primary { background: var(--text); color: #000; border-color: var(--text); }
@@ -313,7 +328,19 @@
   .range { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--text); font-variant-numeric: tabular-nums; }
   .range .chevron { color: var(--faint); margin-left: -2px; transition: transform 0.15s; }
   .range[aria-expanded="true"] .chevron { transform: rotate(180deg); }
-  .range[aria-expanded="true"], #more[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+  .range[aria-expanded="true"], #more[aria-expanded="true"], .share[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+  .share { display: inline-flex; align-items: center; gap: 7px; }
+  /* the share panel: the link, and one button that copies it */
+  .context-menu.share-pop { width: 380px; padding: 16px; cursor: default; }
+  .share-pop h4 { margin: 0 0 4px; font: 600 14px var(--sans); color: var(--text); }
+  .share-pop p { margin: 0 0 12px; font-size: 12.5px; line-height: 1.45; color: var(--muted); white-space: normal; }
+  .share-row { display: flex; gap: 8px; }
+  .share-row input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--muted); font: 12px var(--mono); outline: 0; }
+  .share-row input:focus { border-color: var(--muted); color: var(--text); }
+  .context-menu.share-pop .share-row button { all: revert; font: 500 13px/1 var(--sans); height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--text); background: var(--text); color: #000; cursor: pointer; white-space: nowrap; flex: none; width: auto; min-width: 86px; }
+  .context-menu.share-pop .share-row button:hover { background: #fff; }
+  .share-pop .share-local { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--border); color: var(--faint); }
+  .share-pop code { font: 12px var(--mono); color: var(--muted); }
   .context-menu.drop { top: calc(100% + 6px); left: 0; z-index: 20; min-width: 170px; }
   .context-menu.drop.right { left: auto; right: 0; }
   .context-menu.drop button svg { color: var(--muted); flex: none; }
@@ -436,7 +463,18 @@
       </div>
     </div>
     <button id="live" class="live" type="button" aria-pressed="false"><span class="dot"></span><span id="live-label">Live</span></button>
-    <button id="share" type="button" title="Copy a link to exactly this view: the set, time window, filters and selected event">Copy link</button>
+    <div class="menu-wrap">
+      <button id="share" class="share" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="share-menu" title="Share exactly this view with a link"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5.25 5 8 2.25 10.75 5M3 8.5v4a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-4"/></svg>Share</button>
+      <div id="share-menu" class="context-menu drop right share-pop" role="dialog" aria-label="Share this view" hidden>
+        <h4>Share this view</h4>
+        <p>The link opens the same set, time range, filters, and event.</p>
+        <div class="share-row">
+          <input id="share-url" type="text" readonly aria-label="Link to this view" spellcheck="false">
+          <button id="share-copy" type="button" class="primary">Copy link</button>
+        </div>
+        <p id="share-local" class="share-local" hidden>This address works only on this computer. To let other people open it, start streamview with <code>--host 0.0.0.0</code>.</p>
+      </div>
+    </div>
     <div class="menu-wrap">
       <button id="more" class="icon-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="more-menu" aria-label="More actions" title="More actions"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
       <div id="more-menu" class="context-menu drop right" role="menu" aria-label="More actions" hidden>
@@ -514,6 +552,23 @@
       <span class="spacer"></span>
       <button type="button" id="se-cancel">Cancel</button>
       <button type="submit" class="primary">Save set</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="export-dialog" class="editor" aria-labelledby="ex-title">
+  <form id="ex-form" method="dialog">
+    <div class="se-top">
+      <h2 id="ex-title">Export events</h2>
+      <p>Save events to a file, one CloudEvent on each line (NDJSON). You can open the file in a different streamview, or send it to a service of your own.</p>
+      <div class="se-head"><span>Time range</span></div>
+    </div>
+    <div id="ex-list" class="se-list ex-list" role="radiogroup" aria-label="Time range"></div>
+    <p id="ex-scope" class="ex-scope"></p>
+    <p id="ex-note" class="se-note" role="alert"></p>
+    <div class="se-actions">
+      <span class="spacer"></span>
+      <button type="button" id="ex-cancel">Cancel</button>
+      <button type="submit" id="ex-go" class="primary">Export</button>
     </div>
   </form>
 </dialog>
@@ -2344,7 +2399,7 @@ function tell(text) {
   clearTimeout(toldTimer); toldTimer = setTimeout(() => { told.hidden = true; }, 2800);
 }
 // The two menus at the right. A click outside, a click on an item, or Escape closes them.
-const menus = [['range', 'range-menu'], ['more', 'more-menu']];
+const menus = [['range', 'range-menu'], ['more', 'more-menu'], ['share', 'share-menu']];
 function closeMenus(except) {
   for (const [button, menu] of menus) if (menu !== except) { $(menu).hidden = true; $(button).setAttribute('aria-expanded', 'false'); }
 }
@@ -2352,24 +2407,65 @@ for (const [button, menu] of menus) {
   $(button).onclick = () => {
     const open = $(menu).hidden;
     closeMenus();
-    if (open) { $(menu).hidden = false; $(button).setAttribute('aria-expanded', 'true'); }
+    if (open) { if (button === 'share') fillShare(); $(menu).hidden = false; $(button).setAttribute('aria-expanded', 'true'); }
   };
-  $(menu).addEventListener('click', () => closeMenus());
+  if ($(menu).getAttribute('role') === 'menu') $(menu).addEventListener('click', () => closeMenus());   // the share panel stays open while a person copies
 }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu-wrap')) closeMenus(); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menus.some(([, menu]) => !$(menu).hidden)) { closeMenus(); e.stopPropagation(); } }, true);
 const stamp = (time) => new Date(time).toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
-$('export').onclick = async () => {
-  const button = $('export'), say = (text) => { button.disabled = false; tell(text); };
-  const count = wasm.sv_visible(view.t0, view.t1, EXPORT_MAX + 1);
-  if (!count) return say('No events in view');
-  if (count > EXPORT_MAX) return say('Too many events to export: zoom in or add a filter');
+// The export dialog: which time range to save. The view is the first choice. The set and
+// the filters apply to all choices, because they decide what the timeline shows.
+const exportBox = $('export-dialog');
+let exportChoices = [];
+function countIn(t0, t1) { return wasm.sv_visible(t0, t1, EXPORT_MAX + 1); }
+$('export').onclick = () => {
+  const now = Date.now(), all = total ? { t0: wasm.sv_first(), t1: Math.max(wasm.sv_last(), now) + 1 } : { t0: now, t1: now };
+  exportChoices = [
+    { name: 'Current view', t0: view.t0, t1: view.t1 },
+    { name: 'Last 30 seconds', t0: now - 30000, t1: now + 1 },
+    { name: 'Last 5 minutes', t0: now - 5 * MINUTE, t1: now + 1 },
+    { name: 'Last hour', t0: now - HOUR, t1: now + 1 },
+    { name: 'All events', t0: all.t0, t1: all.t1 },
+  ].map((choice) => ({ ...choice, count: countIn(choice.t0, choice.t1) }));
+  const first = exportChoices.findIndex((choice) => choice.count > 0 && choice.count <= EXPORT_MAX);
+  $('ex-list').innerHTML = exportChoices.map((choice, index) => {
+    const many = choice.count > EXPORT_MAX, none = !choice.count;
+    const amount = many ? 'more than ' + EXPORT_MAX.toLocaleString('en-US') : choice.count.toLocaleString('en-US') + (choice.count === 1 ? ' event' : ' events');
+    return '<label class="ex-row' + (many || none ? ' off' : '') + '"><input type="radio" name="ex-range" value="' + index + '"' + (index === first ? ' checked' : '') + (many || none ? ' disabled' : '') + '>'
+      + '<span class="ex-name">' + choice.name + '</span>'
+      + '<span class="ex-when">' + (index === 4 && !total ? '' : clock(choice.t0, 'second') + ' – ' + clock(Math.min(choice.t1, Math.max(now, choice.t0)), 'second')) + '</span>'
+      + '<span class="ex-count">' + amount + '</span></label>';
+  }).join('');
+  // Say what else decides the content, so that the number is not a surprise.
+  const set = currentSet(), parts = [];
+  if (set) parts.push('the set <b>' + esc(set.name) + '</b>');
+  if (criteria.length) parts.push(criteria.length === 1 ? 'the filter <b>' + esc(criteria[0].key + ':' + criteria[0].value) + '</b>' : '<b>' + criteria.length + ' filters</b>');
+  $('ex-scope').innerHTML = parts.length ? 'Only events of ' + parts.join(' and ') + '.' : 'All channels, with no filters.';
+  $('ex-note').textContent = first < 0 ? (exportChoices.some((choice) => choice.count > EXPORT_MAX) ? 'Each range has too many events. Zoom in or add a filter, then export the current view.' : 'There are no events to export.') : '';
+  exportChanged();
+  exportBox.showModal();
+};
+function exportChanged() {
+  const picked = exportBox.querySelector('input[name="ex-range"]:checked'), choice = picked && exportChoices[Number(picked.value)];
+  $('ex-go').disabled = !choice;
+  $('ex-go').textContent = choice ? 'Export ' + choice.count.toLocaleString('en-US') + (choice.count === 1 ? ' event' : ' events') : 'Export';
+}
+$('ex-list').addEventListener('change', exportChanged);
+$('ex-cancel').onclick = () => exportBox.close();
+exportBox.addEventListener('click', (e) => { if (e.target === exportBox) exportBox.close(); });   // a click on the dark area
+$('ex-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const picked = exportBox.querySelector('input[name="ex-range"]:checked'), choice = picked && exportChoices[Number(picked.value)];
+  if (!choice) return;
+  const count = countIn(choice.t0, choice.t1);
+  if (!count || count > EXPORT_MAX) return;
   // Six numbers for each event: time, channel, flagged, correlation, index, seq. Copy what
   // is needed at once, because the next frame writes to the same memory.
   const found = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), count * 6), events = [];
   for (let i = 0; i < count; i++) events.push([found[i * 6], found[i * 6 + 5]]);
   events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);   // the engine gives them lane by lane
-  button.disabled = true; tell('Exporting…');
+  $('ex-go').disabled = true; $('ex-go').textContent = 'Exporting…';
   try {
     const response = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(events.map((event) => event[1])) });
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || response.statusText);
@@ -2379,18 +2475,27 @@ $('export').onclick = async () => {
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     const saved = Number(response.headers.get('X-Streamview-Events')) || 0;   // an event that was deleted since is not in the file
-    say('Saved ' + saved.toLocaleString('en-US') + (saved === 1 ? ' event' : ' events'));
+    exportBox.close();
+    tell('Saved ' + saved.toLocaleString('en-US') + (saved === 1 ? ' event' : ' events'));
   } catch (error) {
     console.error('export failed:', error);
-    say('Export failed');
+    $('ex-note').textContent = 'The export failed. Try again.';
+    exportChanged();
   }
 };
-$('share').onclick = async () => {
+// Share: the address of the page always describes the view. The panel shows it and copies it.
+function fillShare() {
   restored = true; clearTimeout(urlTimer); syncUrl();
+  $('share-url').value = location.href;
+  $('share-local').hidden = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  $('share-copy').textContent = 'Copy link';
+}
+$('share-url').onfocus = () => $('share-url').select();
+$('share-copy').onclick = async () => {
   let label = 'Copied';
-  try { await navigator.clipboard.writeText(location.href); } catch (error) { label = 'Copy the address bar'; }
-  $('share').textContent = label;
-  setTimeout(() => { $('share').textContent = 'Copy link'; }, 1600);
+  try { await navigator.clipboard.writeText($('share-url').value); } catch (error) { label = 'Select and copy'; $('share-url').focus(); }
+  $('share-copy').textContent = label;
+  setTimeout(() => { $('share-copy').textContent = 'Copy link'; }, 1600);
 };
 
 // ---- live stream ------------------------------------------------------------------

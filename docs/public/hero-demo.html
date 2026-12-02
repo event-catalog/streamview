@@ -65,6 +65,21 @@
   .se-row .name { font: 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .se-row .where { margin-left: auto; font-size: 12px; color: var(--faint); white-space: nowrap; }
   .se-note { min-height: 18px; margin: 8px 20px 0; font-size: 12px; color: #ff6369; }
+  /* the export dialog: one row for each time range */
+  .ex-list { flex: none; min-height: 0; }
+  .ex-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 11px 12px; cursor: pointer; }
+  .ex-row + .ex-row { border-top: 1px solid var(--border); }
+  .ex-row:hover, .ex-row:has(input:checked) { background: var(--raised); }
+  .ex-row input { width: 16px; height: 16px; margin: 0; accent-color: #fff; }
+  .ex-row .ex-name { font-size: 13.5px; color: var(--text); }
+  .ex-row .ex-when { font: 12px var(--mono); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ex-row .ex-count { min-width: 104px; text-align: right; font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ex-row.off { cursor: default; }
+  .ex-row.off .ex-name, .ex-row.off .ex-count { color: var(--faint); }
+  .ex-row.off:hover { background: none; }
+  .ex-scope { margin: 12px 20px 0; font-size: 12.5px; color: var(--muted); }
+  .ex-scope b { font-weight: 500; color: var(--text); }
+  .se-actions .primary:disabled { opacity: 0.4; cursor: default; }
   .se-actions { display: flex; align-items: center; gap: 8px; padding: 12px 20px 20px; }
   .se-actions .spacer { flex: 1; }
   .se-actions .primary { background: var(--text); color: #000; border-color: var(--text); }
@@ -318,7 +333,19 @@
   .range { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--text); font-variant-numeric: tabular-nums; }
   .range .chevron { color: var(--faint); margin-left: -2px; transition: transform 0.15s; }
   .range[aria-expanded="true"] .chevron { transform: rotate(180deg); }
-  .range[aria-expanded="true"], #more[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+  .range[aria-expanded="true"], #more[aria-expanded="true"], .share[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+  .share { display: inline-flex; align-items: center; gap: 7px; }
+  /* the share panel: the link, and one button that copies it */
+  .context-menu.share-pop { width: 380px; padding: 16px; cursor: default; }
+  .share-pop h4 { margin: 0 0 4px; font: 600 14px var(--sans); color: var(--text); }
+  .share-pop p { margin: 0 0 12px; font-size: 12.5px; line-height: 1.45; color: var(--muted); white-space: normal; }
+  .share-row { display: flex; gap: 8px; }
+  .share-row input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--muted); font: 12px var(--mono); outline: 0; }
+  .share-row input:focus { border-color: var(--muted); color: var(--text); }
+  .context-menu.share-pop .share-row button { all: revert; font: 500 13px/1 var(--sans); height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--text); background: var(--text); color: #000; cursor: pointer; white-space: nowrap; flex: none; width: auto; min-width: 86px; }
+  .context-menu.share-pop .share-row button:hover { background: #fff; }
+  .share-pop .share-local { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--border); color: var(--faint); }
+  .share-pop code { font: 12px var(--mono); color: var(--muted); }
   .context-menu.drop { top: calc(100% + 6px); left: 0; z-index: 20; min-width: 170px; }
   .context-menu.drop.right { left: auto; right: 0; }
   .context-menu.drop button svg { color: var(--muted); flex: none; }
@@ -459,7 +486,7 @@
       </div>
     </div>
     <button id="live" class="live" type="button" aria-pressed="true" tabindex="-1"><span class="dot"></span>Live</button>
-    <button id="share" type="button" tabindex="-1">Copy link</button>
+    <button id="share" class="share" type="button" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5.25 5 8 2.25 10.75 5M3 8.5v4a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-4"/></svg>Share</button>
     <button id="more" class="icon-toggle" type="button" tabindex="-1"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>
   </div>
 </div>

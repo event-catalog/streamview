@@ -11,8 +11,9 @@ It contains the set, the time range, the filters, the selected event, and the op
 ## Send a link
 
 1. Make the view that you want to show. For example, zoom in and open an event.
-2. Click **Copy link**.
-3. Send the link to a different person.
+2. Click **Share**. The panel shows the link.
+3. Click **Copy link**.
+4. Send the link to a different person.
 
 That person sees the same view, if they can connect to your server.
 

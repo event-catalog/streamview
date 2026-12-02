@@ -31,7 +31,7 @@ You can also click the button with three dots, click **Add note**, and then clic
 ## Send a note to a different person
 
 1. Click the flag of the note. The note opens.
-2. Click **Copy link**.
+2. Click **Share**. Then click **Copy link**.
 3. Send the link.
 
 The link opens the same view with the note open.
