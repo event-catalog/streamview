@@ -2,7 +2,7 @@
 title: Make sets
 description: Put the channels of one flow or one team in a set, and show only these channels.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 A set shows only the channels that you select. Each set is a tab above the timeline.

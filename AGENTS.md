@@ -4,14 +4,14 @@ Guidance for AI coding agents that work in this repository.
 
 ## The project
 
-streamview shows events from Kafka, NATS, a file, or HTTP on a timeline in the browser.
+streamview shows events from Kafka, NATS, RabbitMQ, a file, or HTTP on a timeline in the browser.
 
 | Directory | What it contains |
 | --- | --- |
 | `engine/` | The Rust engine. The build compiles it to WebAssembly. |
 | `server/` | The Rust server and the command line. `server/ui/index.html` is the page. |
-| `adapters/` | The Node.js programs that read Kafka and NATS. |
-| `example/`, `example-nats/` | Example systems with a real broker, for Docker Compose. |
+| `adapters/` | The Node.js programs that read Kafka, NATS, and RabbitMQ. |
+| `example/`, `example-nats/`, `example-rabbitmq/` | Example systems with a real broker, for Docker Compose. |
 | `docs/` | The website: the landing page and the documentation (Astro and Starlight). |
 
 - Build: `./build.sh`. Test: `cargo test --workspace`.
@@ -76,7 +76,7 @@ Use these words each time, so that one idea always has one name:
 ### Leave these as they are
 
 - Code, commands, file names, paths, options and API names.
-- Product names (Kafka, NATS, JetStream, CloudEvents, Docker) and the labels of the page. Write a label in bold, as the page shows it: **Copy link**.
+- Product names (Kafka, NATS, JetStream, RabbitMQ, CloudEvents, Docker) and the labels of the page. Write a label in bold, as the page shows it: **Copy link**.
 - Quoted text. Quote a log or an error message exactly.
 
 Precision is more important than length. If a shorter sentence loses a condition, a number or a warning, keep the longer sentence.

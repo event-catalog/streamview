@@ -12,7 +12,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'streamview',
-			description: 'streamview shows the events of your Kafka topics and NATS subjects on a live timeline in the browser.',
+			description: 'streamview shows the events of your Kafka topics, NATS subjects, and RabbitMQ exchanges on a live timeline in the browser.',
 			logo: { src: './src/assets/mark.svg', alt: '' },
 			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'GitHub', href: github }],

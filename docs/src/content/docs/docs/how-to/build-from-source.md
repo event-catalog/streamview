@@ -2,7 +2,7 @@
 title: Build streamview from the source code
 description: Build the streamview program or the container image from the source code, to change streamview or to use a version that has no release.
 sidebar:
-  order: 14
+  order: 15
 ---
 
 Most persons do not need this page. To use streamview, see [Install streamview](/docs/how-to/install-streamview/).

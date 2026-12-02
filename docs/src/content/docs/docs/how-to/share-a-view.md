@@ -2,7 +2,7 @@
 title: Share a view
 description: Send a link that opens the same set, time range, filters, event, and note for a different person.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 The address of the page always describes the current view.

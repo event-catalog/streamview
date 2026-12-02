@@ -1,0 +1,63 @@
+# A small bike-rental system on a real RabbitMQ server, and streamview watching it.
+#
+#   docker compose up -d --build        start RabbitMQ, four services, and streamview
+#   open http://localhost:4749          watch them
+#   docker compose down -v              stop and delete everything
+#
+# See services/service.mjs for who sends what. There is a topic exchange, a direct exchange
+# and a fanout exchange, and one queue that gets its messages with no exchange in between.
+# streamview shows the three exchanges. To see the messages of that queue too, turn on the
+# tracer and start streamview with --trace:
+#
+#   docker compose exec rabbitmq rabbitmqctl trace_on
+#
+# The RabbitMQ management page is at http://localhost:15673 (streamview / streamview).
+
+x-service: &service
+  build: ./services
+  restart: unless-stopped
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: streamview
+      RABBITMQ_DEFAULT_PASS: streamview
+    ports:
+      - "127.0.0.1:5673:5672"     # for a streamview that runs on this machine, not in a container
+      - "127.0.0.1:15673:15672"   # the management page and API
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  web:
+    <<: *service
+    environment: { ROLE: web, BOOKINGS_PER_SECOND: "3" }
+  bookings:
+    <<: *service
+    environment: { ROLE: bookings }
+  payments:
+    <<: *service
+    environment: { ROLE: payments }
+  mailer:
+    <<: *service
+    environment: { ROLE: mailer }
+
+  # streamview itself, with a queue of its own on each exchange. The page is at http://localhost:4749.
+  streamview:
+    build: ..
+    init: true
+    restart: unless-stopped
+    command: rabbitmq --url amqp://streamview:streamview@rabbitmq:5672 --correlation-field bookingId --db /data/streamview.db
+    ports: ["127.0.0.1:4749:4747"]   # this machine only: streamview has no login
+    volumes: ["streamview-data:/data"]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+volumes:
+  streamview-data:

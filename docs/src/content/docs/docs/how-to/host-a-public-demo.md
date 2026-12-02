@@ -2,7 +2,7 @@
 title: Host a public demo
 description: Put the demo on a server that other persons can open, with no changes to data on the server.
 sidebar:
-  order: 10
+  order: 11
 ---
 
 Use `--public` to put the demo on a server that other persons can open.

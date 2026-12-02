@@ -2,11 +2,11 @@
 title: Run streamview in Docker
 description: Run the demo, Kafka, or NATS command of streamview in a container.
 sidebar:
-  order: 11
+  order: 12
 ---
 
 You need only Docker.
-The image is `ghcr.io/event-catalog/streamview`. It contains the program, Node.js, and the two adapters.
+The image is `ghcr.io/event-catalog/streamview`. It contains the program, Node.js, and the three adapters.
 
 ## Run the demo
 
@@ -16,7 +16,7 @@ docker run --rm -p 127.0.0.1:4747:4747 ghcr.io/event-catalog/streamview
 
 Then open `http://localhost:4747`. The container starts the demo by default.
 
-## Read Kafka or NATS
+## Read Kafka, NATS, or RabbitMQ
 
 Put the streamview command after the image name:
 

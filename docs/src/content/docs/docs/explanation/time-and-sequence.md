@@ -26,6 +26,7 @@ The adapters set the event time from the broker:
 | Kafka message | The timestamp of the message. |
 | NATS message from a stream | The time when the stream stored the message. |
 | Other NATS message | The arrival time. A NATS message has no time of its own. |
+| RabbitMQ message | The arrival time. streamview gets each message a moment after a program publishes it. |
 
 ## Old messages
 

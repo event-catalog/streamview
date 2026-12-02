@@ -18,6 +18,9 @@ sidebar:
 - The NATS adapter does not have TLS options.
 - We did not test the `--user`, `--token`, and `--creds` options of the NATS adapter against a server that has authentication.
 - streamview does not read a NATS work-queue stream or an interest stream. It shows only the new messages of their subjects.
+- The RabbitMQ adapter has no history. It shows only the messages that come after it starts.
+- The RabbitMQ adapter does not see a message that goes directly to a queue, unless you use `--trace`.
+- We did not test the RabbitMQ adapter with TLS (`amqps://`).
 - There are no adapters for SNS, SQS, or EventBridge. streamview shows their icons if an event has that `broker` value.
 
 ## Size

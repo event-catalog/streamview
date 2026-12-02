@@ -1,6 +1,6 @@
 ---
 title: Event format
-description: The CloudEvents fields that streamview reads, and how the adapters make events from Kafka and NATS messages.
+description: The CloudEvents fields that streamview reads, and how the adapters make events from Kafka, NATS, and RabbitMQ messages.
 sidebar:
   order: 2
 ---
@@ -23,7 +23,7 @@ streamview does not examine the `specversion` field.
 | Field | What streamview does with it |
 |---|---|
 | `time` | Puts the event at this time. The format is RFC 3339. If there is no `time`, or streamview cannot read it, streamview uses the arrival time. If the time is more than 5 minutes after the current time, streamview also uses the arrival time. |
-| `broker` | Shows the icon for `kafka`, `nats`, `sns`, `sqs`, or `eventbridge`. Other values get a general icon. |
+| `broker` | Shows the icon for `kafka`, `nats`, `rabbitmq`, `sns`, `sqs`, or `eventbridge`. Other values get a general icon. |
 | `channel` | Shows the name of the topic, queue, or bus. The same `type` on two topics gives two lanes. |
 | `correlationid` | Connects the event to the other events of the same order. |
 | `traceparent` | Connects events by trace ID, if there is no `correlationid`. |
@@ -110,3 +110,31 @@ The adapter gets `correlationid` from the first of these that has a value:
 1. The `--correlation-field` field of the data.
 2. The `correlationid` header.
 3. The `Correlation-Id` header.
+
+## Events from RabbitMQ messages
+
+If the body of a message is a CloudEvent, the adapter keeps it. This is structured mode.
+The adapter also reads binary mode: headers contain the fields `specversion`, `id`, `source`, and `type`.
+The names of these headers start with `cloudEvents:`, `cloudEvents_`, `ce-`, or `ce_`.
+
+The adapter adds `broker` and `channel`, if the event does not have them.
+
+If the message is not a CloudEvent, the adapter makes this event:
+
+| Field | Value |
+|---|---|
+| `specversion` | `1.0` |
+| `id` | The `message_id` property. If there is none: a random text for this start of the adapter, and a counter. |
+| `source` | `rabbitmq://` and the exchange. |
+| `type` | The `--type-prefix` text and the routing key. With `--depth`, only the first parts of the routing key. If there is no routing key, the exchange. |
+| `subject` | The full routing key. |
+| `time` | The arrival time. If the `timestamp` property is more than 2 seconds different from the arrival time, the adapter uses that property. |
+| `broker` | `rabbitmq` |
+| `channel` | The exchange. For a message that went directly to a queue: `(default exchange)`. |
+| `correlationid` | The first of these that the message has: the value of the `--correlation-field` field, the `correlation_id` property, or the `correlationid` or `Correlation-Id` header. |
+| `traceparent` | The `traceparent` header, if the message has it. |
+| `datacontenttype` | `application/json` if the body is JSON. If not, the `content_type` property, or `text/plain`. |
+| `data` | The body of the message. |
+
+The `timestamp` property of RabbitMQ has no parts of a second. The arrival time is more accurate for a message that came a moment before.
+

@@ -1,10 +1,10 @@
 ---
 title: What streamview is
-description: streamview shows the events of your Kafka topics and NATS subjects on a live timeline in the browser.
+description: streamview shows the events of your Kafka topics, NATS subjects, and RabbitMQ exchanges on a live timeline in the browser.
 ---
 
 streamview shows events on a timeline in your browser.
-It reads events from Kafka, from NATS, from a file, or from HTTP.
+It reads events from Kafka, from NATS, from RabbitMQ, from a file, or from HTTP.
 Each event type is one row, and the timeline updates while events arrive.
 
 streamview only reads. It does not take messages from your services.

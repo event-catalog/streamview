@@ -39,7 +39,7 @@ struct Adapter {
     files: [(&'static str, &'static str); 3],
 }
 
-const ADAPTERS: [Adapter; 2] = [
+const ADAPTERS: [Adapter; 3] = [
     Adapter {
         name: "kafka",
         package: "kafkajs",
@@ -56,6 +56,15 @@ const ADAPTERS: [Adapter; 2] = [
             ("index.mjs", include_str!("../../adapters/nats/index.mjs")),
             ("package.json", include_str!("../../adapters/nats/package.json")),
             ("package-lock.json", include_str!("../../adapters/nats/package-lock.json")),
+        ],
+    },
+    Adapter {
+        name: "rabbitmq",
+        package: "amqplib",
+        files: [
+            ("index.mjs", include_str!("../../adapters/rabbitmq/index.mjs")),
+            ("package.json", include_str!("../../adapters/rabbitmq/package.json")),
+            ("package-lock.json", include_str!("../../adapters/rabbitmq/package-lock.json")),
         ],
     },
 ];
@@ -82,6 +91,13 @@ START HERE
       Options: --subjects SUBJECT[,...]  --depth N  --latest  --no-jetstream
                --correlation-field NAME  --type-prefix TEXT  --db PATH
                --user NAME --password TEXT, or --token TEXT, or --creds FILE
+
+  streamview rabbitmq --url amqp://USER:PASSWORD@HOST:5672
+      Listen to your RabbitMQ exchanges. Needs Node.js. Opens the browser.
+      It makes a queue of its own, so your consumers still get every message.
+      Options: --exchanges NAME[,...]  --routing-keys KEY[,...]  --trace  --depth N
+               --management URL  --no-management
+               --correlation-field NAME  --type-prefix TEXT  --db PATH
 
 OTHER COMMANDS
   streamview
@@ -622,7 +638,7 @@ fn run(args: &[String]) -> Result<(), String> {
         producer::run(number(args, "--rate", 5.0)?, number(args, "--backfill", 600.0)?, args.iter().any(|arg| arg == "--once"));
         return Ok(());
     }
-    if args.iter().any(|arg| arg == "--help" || arg == "-h") || !matches!(command, None | Some("serve" | "demo" | "kafka" | "nats")) {
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") || !matches!(command, None | Some("serve" | "demo" | "kafka" | "nats" | "rabbitmq")) {
         print!("{USAGE}");
         return Ok(());
     }
@@ -668,13 +684,14 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("demo") => println!("streamview is live at {url} with a made-up order system  (Ctrl-C to stop)"),
         Some("kafka") => println!("streamview is live at {url}, reading Kafka  (Ctrl-C to stop)"),
         Some("nats") => println!("streamview is live at {url}, listening to NATS  (Ctrl-C to stop)"),
+        Some("rabbitmq") => println!("streamview is live at {url}, listening to RabbitMQ  (Ctrl-C to stop)"),
         Some(_) => println!("streamview is live at {url}  ·  send CloudEvents to POST {url}/events  (Ctrl-C to stop)"),
         None => println!("streamview is running at {url} with mock data  ·  for live data, try: streamview demo  (Ctrl-C to stop)"),
     }
     // One line if a newer version exists. See update.rs for what it asks, and how to turn it off.
     update::notice_in_background();
     // The two start-here commands open the browser unless told not to.
-    let opens = has("--open") || (matches!(command, Some("demo" | "kafka" | "nats")) && !has("--no-open") && host == "127.0.0.1");
+    let opens = has("--open") || (matches!(command, Some("demo" | "kafka" | "nats" | "rabbitmq")) && !has("--no-open") && host == "127.0.0.1");
     if opens {
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         let _ = Command::new(opener).arg(&url).spawn();

@@ -2,10 +2,10 @@
 title: Show events from a file, a program, or HTTP
 description: Send CloudEvents to streamview from a file, from the output of a different program, or with an HTTP request.
 sidebar:
-  order: 4
+  order: 5
 ---
 
-Use `streamview serve` when your events do not come from Kafka or NATS.
+Use `streamview serve` when your events do not come from Kafka, NATS, or RabbitMQ.
 
 Each event must be a JSON object that has the fields `id`, `source`, and `type`.
 See [Event format](/docs/reference/event-format/) for all fields.

@@ -1,6 +1,6 @@
 ---
 title: How streamview reads without taking messages
-description: Why streamview does not take messages from your services when it reads Kafka and NATS, and where this is not possible.
+description: Why streamview does not take messages from your services when it reads Kafka, NATS, and RabbitMQ, and where this is not possible.
 sidebar:
   order: 1
 ---
@@ -61,6 +61,28 @@ Thus streamview does not read interest streams.
 For the last two kinds, streamview uses the usual subscription.
 You see their messages when a service publishes them, but you do not see their history.
 
+## RabbitMQ
+
+In RabbitMQ, a program publishes a message to an exchange. The exchange puts a copy in each queue that is connected to it.
+When a consumer takes a message from a queue, the message is gone from that queue.
+
+Thus streamview must not read a queue of your services. It makes a queue of its own, and connects it to your exchanges.
+Each exchange then puts a copy of each message in the queue of streamview. Your queues get their copies as before.
+
+The queue of streamview is temporary. RabbitMQ deletes it when streamview stops, and no messages stay on the server.
+The queue also has a maximum length. If streamview is too slow, RabbitMQ deletes the oldest copies in this queue, and the memory of the server does not fill.
+
+This method has two limits:
+
+- **There is no history.** RabbitMQ does not keep messages for a queue that did not exist. streamview sees only the messages that come after it starts.
+- **A message that goes directly to a queue is not visible.** Such a message goes through the default exchange, and no program can connect a queue to that exchange.
+
+For the second limit, RabbitMQ has a tracer. When the tracer is on, the server gives a copy of each published message.
+streamview reads these copies when you start it with `--trace`. The tracer makes the server slower, thus it is off by default.
+
+A direct exchange gives a queue only the routing keys that the queue asks for, by their exact name.
+The adapter asks the management API which routing keys your queues use. It then asks for the same keys.
+
 ## Queues such as SQS
 
 In SQS, a reader that gets a message hides it from the other readers, and then deletes it.
@@ -72,5 +94,6 @@ See [Show events from a file, a program, or HTTP](/docs/how-to/show-your-own-eve
 
 ## What streamview writes
 
-streamview does not publish messages to Kafka or to NATS.
+streamview does not publish messages to Kafka, to NATS, or to RabbitMQ.
+On RabbitMQ, it makes one temporary queue and the connections of that queue to your exchanges.
 It writes only to its own SQLite file, and to its adapter directory in `~/.cache/streamview/`.

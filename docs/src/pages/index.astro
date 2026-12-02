@@ -13,7 +13,7 @@ import '../styles/landing.css';
 
 const firstTutorial = '/docs/tutorials/see-your-first-events/';
 const title = 'streamview: see every event in your system, live';
-const description = 'streamview shows the messages of your Kafka topics and NATS subjects on a live timeline in your browser. It is open source, and it only reads.';
+const description = 'streamview shows the messages of your Kafka topics, NATS subjects, and RabbitMQ exchanges on a live timeline in your browser. It is open source, and it only reads.';
 
 // The five scenes of the demo at the top. The demo tells the page which scene it plays.
 const scenes = [
@@ -47,8 +47,8 @@ const icon = (kind: keyof typeof brokers) => brokers[kind];
 const sources = [
   { name: 'Kafka', icon: icon('kafka'), command: 'streamview kafka --brokers localhost:9092', text: 'Each topic is one lane. streamview reads the stored messages first, then follows new ones.', href: '/docs/how-to/connect-to-kafka/' },
   { name: 'NATS and JetStream', icon: icon('nats'), command: 'streamview nats --servers localhost:4222', text: 'Each subject is one lane. Streams give their history. Other subjects show from the moment you start.', href: '/docs/how-to/connect-to-nats/' },
-  { name: 'A file or a program', icon: icon('generic'), command: 'my-program | streamview serve -', text: 'One CloudEvent on each line. Use a file, or the output of a different program.', href: '/docs/how-to/show-your-own-events/' },
-  { name: 'HTTP', icon: icon('generic'), command: 'curl -X POST localhost:4747/events -d @event.json', text: 'Send one event, an array of events, or one event on each line.', href: '/docs/how-to/show-your-own-events/' },
+  { name: 'RabbitMQ', icon: icon('rabbitmq'), command: 'streamview rabbitmq --url amqp://localhost', text: 'Each routing key on each exchange is one lane. streamview uses a queue of its own, and shows messages from the moment you start.', href: '/docs/how-to/connect-to-rabbitmq/' },
+  { name: 'A file, a program, or HTTP', icon: icon('generic'), command: 'my-program | streamview serve -', text: 'One CloudEvent on each line, from a file or from a different program. Or send events with an HTTP POST request.', href: '/docs/how-to/show-your-own-events/' },
 ];
 
 const cards = [
@@ -117,7 +117,7 @@ const cards = [
             </a>
             <h1>See every event in your system, live.</h1>
             <p class="lede">
-              streamview shows the messages of your Kafka topics and NATS subjects on one timeline in your browser.
+              streamview shows the messages of your Kafka topics, NATS subjects, and RabbitMQ exchanges on one timeline in your browser.
               It only reads. Your services do not know that it is there.
             </p>
             <div class="heroActions">
@@ -282,13 +282,13 @@ const cards = [
               </div>
               <div>
                 <span class="brokerIcon"><svg width="18" height="18" viewBox={brokers.nats.viewBox} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d={brokers.nats.path} /></svg></span>
-                <h3>NATS</h3>
-                <p>streamview uses a subscription without a queue group. Each service continues to get all its messages.</p>
+                <h3>NATS and JetStream</h3>
+                <p>streamview uses a subscription without a queue group, and a temporary consumer for a stream. It does not read a work-queue stream.</p>
               </div>
               <div>
-                <span class="brokerIcon"><svg width="18" height="18" viewBox={brokers.nats.viewBox} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d={brokers.nats.path} /></svg></span>
-                <h3>JetStream</h3>
-                <p>streamview reads a stream with a temporary consumer. It does not read a work-queue stream or an interest stream.</p>
+                <span class="brokerIcon"><svg width="18" height="18" viewBox={brokers.rabbitmq.viewBox} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d={brokers.rabbitmq.path} /></svg></span>
+                <h3>RabbitMQ</h3>
+                <p>streamview makes a temporary queue of its own on your exchanges. It does not read the queues of your services.</p>
               </div>
               <div>
                 <span class="brokerIcon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></span>
@@ -311,7 +311,7 @@ const cards = [
                 <p class="label">Sources</p>
                 <h2>Connect it to what you have.</h2>
               </div>
-              <p>streamview reads CloudEvents. If a message from Kafka or NATS is not a CloudEvent, streamview puts it in one. The topic or the subject becomes the event type.</p>
+              <p>streamview reads CloudEvents. If a message from a broker is not a CloudEvent, streamview puts it in one. The topic, the subject, or the routing key becomes the event type.</p>
             </div>
             <div class="sourceGrid">
               {sources.map((source) => (
@@ -336,7 +336,7 @@ const cards = [
                 <p class="label">Start</p>
                 <h2>Two commands to a live timeline.</h2>
               </div>
-              <p>streamview is one program. It contains the server, the page, and the adapters for Kafka and NATS. The install command downloads it for macOS or Linux.</p>
+              <p>streamview is one program. It contains the server, the page, and the adapters for Kafka, NATS, and RabbitMQ. The install command downloads it for macOS or Linux.</p>
             </div>
             <div class="startGrid">
               <div class="terminal">
@@ -399,14 +399,14 @@ const cards = [
           </div>
           <div class="footerLinks">
             <div><strong>Learn</strong><a href="/docs/">What streamview is</a><a href="/docs/tutorials/see-your-first-events/">See your first events</a><a href="/docs/tutorials/watch-a-kafka-system/">Watch a Kafka system</a><a href="/docs/tutorials/watch-a-nats-system/">Watch a NATS system</a></div>
-            <div><strong>Do</strong><a href="/docs/how-to/connect-to-kafka/">Connect to Kafka</a><a href="/docs/how-to/connect-to-nats/">Connect to NATS</a><a href="/docs/how-to/show-your-own-events/">Show your own events</a><a href="/docs/how-to/host-a-public-demo/">Host a public demo</a></div>
+            <div><strong>Do</strong><a href="/docs/how-to/connect-to-kafka/">Connect to Kafka</a><a href="/docs/how-to/connect-to-nats/">Connect to NATS</a><a href="/docs/how-to/connect-to-rabbitmq/">Connect to RabbitMQ</a><a href="/docs/how-to/show-your-own-events/">Show your own events</a><a href="/docs/how-to/host-a-public-demo/">Host a public demo</a></div>
             <div><strong>Look up</strong><a href="/docs/reference/command-line/">Command line</a><a href="/docs/reference/event-format/">Event format</a><a href="/docs/reference/limits/">Limits</a></div>
             <div><strong>Project</strong><a href={SITE.github}>GitHub</a><a href={SITE.github + '/blob/main/LICENSE'}>License</a><a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a></div>
           </div>
         </div>
         <div class="rail footerBottom">
           <span>© 2026 EventCatalog Ltd. streamview has the Apache License 2.0.</span>
-          <span>Kafka, NATS, and the other names are trademarks of their owners.</span>
+          <span>Kafka, NATS, RabbitMQ, and the other names are trademarks of their owners.</span>
         </div>
       </footer>
     </div>

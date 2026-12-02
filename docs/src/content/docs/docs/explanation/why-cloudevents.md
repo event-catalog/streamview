@@ -25,7 +25,7 @@ If your services already publish CloudEvents, streamview needs no configuration 
 
 ## Messages that are not CloudEvents
 
-Most messages in Kafka and NATS are plain JSON.
+Most messages in Kafka, NATS, and RabbitMQ are plain JSON.
 The adapters put such a message into an event. The topic or the subject becomes the `type`.
 The position of the message in the broker becomes the `id`. The message becomes `data`.
 

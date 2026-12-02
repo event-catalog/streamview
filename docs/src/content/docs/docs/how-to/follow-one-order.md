@@ -2,12 +2,12 @@
 title: Follow one order
 description: See all events that have the same correlation ID, from an event on the timeline or from the ID.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 An order is a group of events that have the same correlation ID.
 streamview needs a `correlationid` field or a `traceparent` field in each event.
-For plain Kafka or NATS messages, start streamview with `--correlation-field`.
+For plain Kafka, NATS, or RabbitMQ messages, start streamview with `--correlation-field`.
 
 ## Start from an event
 

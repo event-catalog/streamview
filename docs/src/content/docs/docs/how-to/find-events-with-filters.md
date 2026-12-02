@@ -2,7 +2,7 @@
 title: Find events with filters
 description: Show only the events that have a given broker, channel, type, source, or data value.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 A filter hides the events that do not agree with it. You can add filters in two ways.

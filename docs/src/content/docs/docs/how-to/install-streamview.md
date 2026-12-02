@@ -22,8 +22,8 @@ If that directory is not on your path, the command tells you. It shows the line 
 
 To make sure that the program works, run `streamview demo`.
 
-The program contains the server, the page, the fonts, and the adapters for Kafka and NATS.
-For `streamview kafka` and `streamview nats`, you also need Node.js. We tested version 24.
+The program contains the server, the page, the fonts, and the adapters for Kafka, NATS, and RabbitMQ.
+For `streamview kafka`, `streamview nats`, and `streamview rabbitmq`, you also need Node.js. We tested version 24.
 
 ## Select the version or the directory
 

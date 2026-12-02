@@ -45,7 +45,7 @@ The `--keep` option limits the number of events. See [Limit how long streamview 
 
 ## Why the adapters are separate programs
 
-The server knows nothing about Kafka or NATS. It reads lines of JSON from a file, from standard input, or from HTTP.
+The server knows nothing about Kafka, NATS, or RabbitMQ. It reads lines of JSON from a file, from standard input, or from HTTP.
 
 `streamview kafka` and `streamview nats` start the adapter as a child program, and read its output.
 The adapter stops when streamview stops.

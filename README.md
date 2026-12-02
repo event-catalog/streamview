@@ -20,7 +20,7 @@
 ## streamview
 
 streamview shows the events of your system on a timeline in your browser.
-It reads Kafka topics, NATS subjects, a file, or HTTP. Each channel is one row, and the timeline updates while events arrive.
+It reads Kafka topics, NATS subjects, RabbitMQ exchanges, a file, or HTTP. Each channel is one row, and the timeline updates while events arrive.
 
 streamview only reads. It does not take messages from your services.
 
@@ -56,11 +56,12 @@ streamview tells you when there is one. To stop that check, set `STREAMVIEW_NO_U
 ```sh
 streamview kafka --brokers localhost:9092    # each topic is one row
 streamview nats --servers localhost:4222     # each subject is one row
+streamview rabbitmq --url amqp://localhost   # each routing key is one row
 my-program | streamview serve -              # one CloudEvent on each line
 ```
 
-The `kafka` and `nats` commands need Node.js.
-If a message is not a CloudEvent, streamview puts it in one. The topic or the subject becomes the event type.
+The `kafka`, `nats`, and `rabbitmq` commands need Node.js.
+If a message is not a CloudEvent, streamview puts it in one. The topic, the subject, or the routing key becomes the event type.
 
 <p align="center">
   <img src=".github/assets/trace.png" alt="The streamview page with one event open. A blue line joins the events of one order across four rows. A panel shows the trace and the JSON of the event." width="100%">
@@ -68,22 +69,22 @@ If a message is not a CloudEvent, streamview puts it in one. The topic or the su
 
 ## See a real system
 
-The repository has two example systems. Each one starts a real broker, some services, and streamview.
+The repository has three example systems. Each one starts a real broker, some services, and streamview.
 
 ```sh
 git clone https://github.com/event-catalog/streamview
-cd streamview/example          # Kafka. For NATS, use example-nats
+cd streamview/example          # Kafka. For NATS, use example-nats. For RabbitMQ, use example-rabbitmq
 docker compose up -d --build
 ```
 
-Then open `http://localhost:4747`. For the NATS example, open `http://localhost:4748`.
+Then open `http://localhost:4747`. For the NATS example, open `http://localhost:4748`. For the RabbitMQ example, open `http://localhost:4749`.
 
 ## Documentation
 
 | Part | Start here |
 | --- | --- |
-| Tutorials | [See your first events](https://streamview-app.vercel.app/docs/tutorials/see-your-first-events/), [Watch a Kafka system](https://streamview-app.vercel.app/docs/tutorials/watch-a-kafka-system/), [Watch a NATS system](https://streamview-app.vercel.app/docs/tutorials/watch-a-nats-system/) |
-| How-to guides | [Install](https://streamview-app.vercel.app/docs/how-to/install-streamview/), [Connect to Kafka](https://streamview-app.vercel.app/docs/how-to/connect-to-kafka/), [Connect to NATS](https://streamview-app.vercel.app/docs/how-to/connect-to-nats/), [Show your own events](https://streamview-app.vercel.app/docs/how-to/show-your-own-events/), [Host a public demo](https://streamview-app.vercel.app/docs/how-to/host-a-public-demo/) |
+| Tutorials | [See your first events](https://streamview-app.vercel.app/docs/tutorials/see-your-first-events/), [Watch a Kafka system](https://streamview-app.vercel.app/docs/tutorials/watch-a-kafka-system/), [Watch a NATS system](https://streamview-app.vercel.app/docs/tutorials/watch-a-nats-system/), [Watch a RabbitMQ system](https://streamview-app.vercel.app/docs/tutorials/watch-a-rabbitmq-system/) |
+| How-to guides | [Install](https://streamview-app.vercel.app/docs/how-to/install-streamview/), [Connect to Kafka](https://streamview-app.vercel.app/docs/how-to/connect-to-kafka/), [Connect to NATS](https://streamview-app.vercel.app/docs/how-to/connect-to-nats/), [Connect to RabbitMQ](https://streamview-app.vercel.app/docs/how-to/connect-to-rabbitmq/), [Show your own events](https://streamview-app.vercel.app/docs/how-to/show-your-own-events/), [Host a public demo](https://streamview-app.vercel.app/docs/how-to/host-a-public-demo/) |
 | Reference | [Command line](https://streamview-app.vercel.app/docs/reference/command-line/), [Event format](https://streamview-app.vercel.app/docs/reference/event-format/), [The page](https://streamview-app.vercel.app/docs/reference/the-page/), [Limits](https://streamview-app.vercel.app/docs/reference/limits/) |
 | Explanation | [How streamview reads without taking messages](https://streamview-app.vercel.app/docs/explanation/how-streamview-reads/), [How streamview works](https://streamview-app.vercel.app/docs/explanation/how-streamview-works/) |
 

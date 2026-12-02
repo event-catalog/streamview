@@ -2,7 +2,7 @@
 title: Make test events
 description: Use the mock command to print the events of a mock order system, for tests of streamview or of your own programs.
 sidebar:
-  order: 13
+  order: 14
 ---
 
 The `mock` command prints events for a mock order system, one event on each line.

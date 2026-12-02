@@ -15,6 +15,7 @@ streamview [COMMAND] [OPTIONS]
 | [`streamview demo`](#streamview-demo) | A mock order system that makes events continuously. |
 | [`streamview kafka`](#streamview-kafka) | Kafka topics. |
 | [`streamview nats`](#streamview-nats) | NATS subjects and JetStream streams. |
+| [`streamview rabbitmq`](#streamview-rabbitmq) | RabbitMQ exchanges. |
 | [`streamview serve`](#streamview-serve) | Events from a file, from standard input, or from HTTP. |
 | [`streamview mock`](#streamview-mock) | Nothing. It prints mock events. |
 | [`streamview update`](#streamview-update) | Nothing. It gets the latest version. |
@@ -25,7 +26,7 @@ streamview [COMMAND] [OPTIONS]
 
 ## Options for all commands that show a page
 
-These options work with `streamview`, `demo`, `kafka`, `nats`, and `serve`.
+These options work with `streamview`, `demo`, `kafka`, `nats`, `rabbitmq`, and `serve`.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -113,6 +114,41 @@ The first time, it installs the NATS adapter in the cache directory of the user.
 | `--prepare` | | Installs the NATS adapter and stops. Use it when you build a container image. |
 
 The adapter looks for new streams at intervals of 5 seconds.
+
+## streamview rabbitmq
+
+Reads RabbitMQ exchanges. This command needs Node.js.
+The first time, it installs the RabbitMQ adapter in the cache directory of the user.
+
+The adapter makes a temporary queue of its own, and connects it to the exchanges. It does not read the queues of other programs.
+It shows only the messages that come after it starts.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--url URL` | `amqp://localhost` | Gives the address of the server. The address can contain the user, the password, and the virtual host: `amqp://user:password@host:5672/vhost`. The default user and password are `guest`. Use `amqps://` for TLS. |
+| `--exchanges NAME[,...]` | All exchanges, but not those with a name that starts with `amq.` | Gives the exchanges to read, with a comma between them. |
+| `--routing-keys KEY[,...]` | | Gives more routing keys to read on direct exchanges, with a comma between them. |
+| `--management URL` | `http://HOST:15672` | Gives the address of the management API. The adapter uses it to find the exchanges, their kinds, and the routing keys of direct exchanges. |
+| `--no-management` | | Does not use the management API. You must then give `--exchanges`. |
+| `--trace` | | Reads the tracer of RabbitMQ, and not the exchanges. The tracer gives each published message, also a message that goes directly to a queue. The tracer must be on: `rabbitmqctl trace_on`. |
+| `--depth N` | `0` | Gives the number of routing key parts that make the event type. With `0`, the full routing key is the event type. |
+| `--correlation-field NAME` | | Gives the field that connects messages that are not CloudEvents, for example `orderId`. |
+| `--type-prefix TEXT` | | Gives the text to put before the routing key, to make the event type. |
+| `--db PATH` | `streamview.db` | Gives the SQLite file. |
+| `--prepare` | | Installs the RabbitMQ adapter and stops. Use it when you build a container image. |
+
+How the adapter reads each kind of exchange:
+
+| Kind | What the adapter does |
+|---|---|
+| Topic | Asks for all routing keys. |
+| Fanout | Gets all messages. |
+| Headers | Gets all messages. |
+| Direct | Asks for each routing key that a queue of a different program uses, and each key from `--routing-keys`. |
+
+The queue of the adapter keeps a maximum of 100,000 messages. If the adapter is too slow, RabbitMQ deletes the oldest messages of this queue.
+The adapter looks for new exchanges and routing keys at intervals of 10 seconds.
+If the connection closes, the adapter connects again.
 
 ## streamview serve
 
