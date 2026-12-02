@@ -2,11 +2,12 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-// The repository is not public yet. Change this address when it is (also in src/site.ts).
+// The same address is in src/site.ts.
 const github = 'https://github.com/event-catalog/streamview';
 
 // https://astro.build/config
 export default defineConfig({
+	site: 'https://streamview-app.vercel.app',
 	devToolbar: { enabled: false },
 	integrations: [
 		starlight({

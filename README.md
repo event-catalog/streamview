@@ -1,13 +1,14 @@
 <p align="center">
-  <a href="https://github.com/event-catalog/streamview">
+  <a href="https://streamview-app.vercel.app">
     <img src=".github/assets/banner.png" alt="streamview by EventCatalog. See every event in your system, live. A timeline for your Kafka topics and NATS subjects, in your browser." width="100%">
   </a>
 </p>
 
 <p align="center">
-  <a href="docs/src/content/docs/docs/index.md"><strong>Documentation</strong></a> ·
-  <a href="docs/src/content/docs/docs/tutorials/see-your-first-events.md"><strong>Tutorial</strong></a> ·
-  <a href="docs/src/content/docs/docs/reference/command-line.md"><strong>Command line</strong></a> ·
+  <a href="https://streamview-app.vercel.app"><strong>Website</strong></a> ·
+  <a href="https://streamview-app.vercel.app/docs/"><strong>Documentation</strong></a> ·
+  <a href="https://streamview-app.vercel.app/docs/tutorials/see-your-first-events/"><strong>Tutorial</strong></a> ·
+  <a href="https://streamview-app.vercel.app/docs/reference/command-line/"><strong>Command line</strong></a> ·
   <a href="https://www.eventcatalog.dev"><strong>EventCatalog</strong></a>
 </p>
 
@@ -78,12 +79,13 @@ Then open `http://localhost:4747`. For the NATS example, open `http://localhost:
 
 | Part | Start here |
 | --- | --- |
-| Tutorials | [See your first events](docs/src/content/docs/docs/tutorials/see-your-first-events.md), [Watch a Kafka system](docs/src/content/docs/docs/tutorials/watch-a-kafka-system.md), [Watch a NATS system](docs/src/content/docs/docs/tutorials/watch-a-nats-system.md) |
-| How-to guides | [Install](docs/src/content/docs/docs/how-to/install-streamview.md), [Connect to Kafka](docs/src/content/docs/docs/how-to/connect-to-kafka.md), [Connect to NATS](docs/src/content/docs/docs/how-to/connect-to-nats.md), [Show your own events](docs/src/content/docs/docs/how-to/show-your-own-events.md), [Host a public demo](docs/src/content/docs/docs/how-to/host-a-public-demo.md) |
-| Reference | [Command line](docs/src/content/docs/docs/reference/command-line.md), [Event format](docs/src/content/docs/docs/reference/event-format.md), [The page](docs/src/content/docs/docs/reference/the-page.md), [Limits](docs/src/content/docs/docs/reference/limits.md) |
-| Explanation | [How streamview reads without taking messages](docs/src/content/docs/docs/explanation/how-streamview-reads.md), [How streamview works](docs/src/content/docs/docs/explanation/how-streamview-works.md) |
+| Tutorials | [See your first events](https://streamview-app.vercel.app/docs/tutorials/see-your-first-events/), [Watch a Kafka system](https://streamview-app.vercel.app/docs/tutorials/watch-a-kafka-system/), [Watch a NATS system](https://streamview-app.vercel.app/docs/tutorials/watch-a-nats-system/) |
+| How-to guides | [Install](https://streamview-app.vercel.app/docs/how-to/install-streamview/), [Connect to Kafka](https://streamview-app.vercel.app/docs/how-to/connect-to-kafka/), [Connect to NATS](https://streamview-app.vercel.app/docs/how-to/connect-to-nats/), [Show your own events](https://streamview-app.vercel.app/docs/how-to/show-your-own-events/), [Host a public demo](https://streamview-app.vercel.app/docs/how-to/host-a-public-demo/) |
+| Reference | [Command line](https://streamview-app.vercel.app/docs/reference/command-line/), [Event format](https://streamview-app.vercel.app/docs/reference/event-format/), [The page](https://streamview-app.vercel.app/docs/reference/the-page/), [Limits](https://streamview-app.vercel.app/docs/reference/limits/) |
+| Explanation | [How streamview reads without taking messages](https://streamview-app.vercel.app/docs/explanation/how-streamview-reads/), [How streamview works](https://streamview-app.vercel.app/docs/explanation/how-streamview-works/) |
 
-To read the documentation as a website on your computer:
+The documentation is at [streamview-app.vercel.app/docs](https://streamview-app.vercel.app/docs/). Its source is in the `docs` directory.
+To run the website on your computer:
 
 ```sh
 cd docs
@@ -102,7 +104,7 @@ streamview is new. These are the most important limits:
 - There is no program for Windows. Use Docker.
 - The browser keeps all events in memory. Use `--keep` to delete old events.
 
-The page [Limits](docs/src/content/docs/docs/reference/limits.md) gives the full list.
+The page [Limits](https://streamview-app.vercel.app/docs/reference/limits/) gives the full list.
 
 ## Build from the source code
 

@@ -2,7 +2,7 @@
 export const SITE = {
   name: 'streamview',
   tagline: 'See every event in your system, live.',
-  // The repository is not public yet. Change this address when it is.
+  url: 'https://streamview-app.vercel.app',
   github: 'https://github.com/event-catalog/streamview',
   eventcatalog: 'https://www.eventcatalog.dev',
   docs: '/docs/',
