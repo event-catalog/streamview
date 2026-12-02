@@ -243,7 +243,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "streamview"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "streamview_engine"
-version = "0.0.1"
+version = "0.1.0"
 
 [[package]]
 name = "syn"
