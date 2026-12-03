@@ -34,6 +34,7 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Done
 
+- 0.1.8: help for each command (`streamview COMMAND --help`, with all options of an adapter), an error with exit code 2 for an unknown command, **Add note** at the top of the **Notes** list, the path of the SQLite file at the start, and the address to open when no browser opens. The documentation in the program has the new address of the website.
 - 0.1.7: a filter on each value of an event, from the JSON of an event or from the search box (an index of all values in memory, `--no-index` turns it off), an icon of your own for a lane (the `icon` attribute, `--icon`, `--icon-field`, and `?icon=` for a webhook), and the documentation in the program (`streamview docs`, and `/llms.txt` on a server).
 - 0.1.6: webhooks (`streamview webhooks`, and `POST /webhooks/NAME`), plain JSON records for `streamview serve` (`--type-field`, `--time-field`, `--correlation-field`, `--sort`, and gzip files), **Copy** and **Share** above the trace, and `streamview day` for the mock day. `streamview` with no command now prints the help.
 - 0.1.5: TLS and a login for Kafka, the export of events to a file, a light theme, lanes that you can move, and a simpler toolbar.
