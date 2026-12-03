@@ -34,8 +34,7 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Done
 
-- Not released yet: plain JSON records for `streamview serve` (`--type-field`, `--time-field`, `--correlation-field`, `--sort`, and gzip files), with the steps for an archive in an S3 bucket, a log file, a container, a database table, and an HTTP API. A tutorial uses an example file from the website.
-- Not released yet: webhooks (`streamview webhooks`, and `POST /webhooks/NAME` on each server that stores events).
+- 0.1.6: webhooks (`streamview webhooks`, and `POST /webhooks/NAME`), plain JSON records for `streamview serve` (`--type-field`, `--time-field`, `--correlation-field`, `--sort`, and gzip files), **Copy** and **Share** above the trace, and `streamview day` for the mock day. `streamview` with no command now prints the help.
 - 0.1.5: TLS and a login for Kafka, the export of events to a file, a light theme, lanes that you can move, and a simpler toolbar.
 - 0.1.4: RabbitMQ (`streamview rabbitmq`).
 - 0.1.3: CloudEvents in binary mode for Kafka and NATS, and `--correlation-key` for Kafka.
