@@ -22,6 +22,9 @@ It gives the two rules for all documentation text: ASD-STE100 and Diátaxis.
 | `src/llms.ts` | The text of `/llms.txt` and `/llms-full.txt`, for AI assistants. The pages come from the documentation. Keep the summary at the top true. |
 | `src/components/ReadDiagram.astro` | The diagram at the top of each "Connect to ..." page. Its labels must be true for the current code. |
 | `src/site.ts` | The project name and the links that all pages use. |
+| `src/content/guides/` | The guides: one page for one search, for example "visualize Kafka topics". See [The guides](#the-guides). |
+| `src/layouts/Guide.astro`, `src/styles/guide.css` | The layout and the styles of a guide. |
+| `src/components/SiteHeader.astro`, `src/components/SiteFooter.astro` | The header and the footer of the landing page and of the guides. |
 | `src/example-orders.ts`, `src/pages/examples/orders.jsonl.ts` | The example file of the tutorial "Send JSON records to streamview". The server makes it for each request, so its times are current. It is the one route that is not a static file, and it is why the site has the Vercel adapter. |
 
 ## Commands
@@ -48,3 +51,26 @@ The prompt tells the agent to read the Markdown of the page and to do its steps.
 - Each page is also available as Markdown, at its address with `.md` at the end. `src/pages/docs/[...slug].md.ts` makes these files.
 - Put `agent: false` in the frontmatter of a how-to guide for a task that a person does in the browser, for example to write a note.
 - Put `agent: true` in the frontmatter to add the button to a page of a different kind.
+
+## The guides
+
+A guide is a page for a person who comes from a search engine or from an AI assistant with one question, for example "visualize Kafka topics".
+It is at `/guides/NAME/`. `/guides/` lists all guides.
+
+To add a guide, add one `.mdx` file to `src/content/guides/`. The name of the file is the address.
+`src/content.config.ts` gives the fields of the frontmatter. The layout makes these parts from the frontmatter:
+
+- the title, the description, and the image of a link to the page
+- the heading, the answer below it, and the first screenshot
+- the questions and answers, and the links to the documentation at the end
+- the data for search engines (JSON-LD): the article, the path to the page, the steps, and the questions
+
+Rules:
+
+- **Answer first.** The `answer` field is the full answer to the search in two to four sentences, with the command. An AI assistant must be able to quote it alone.
+- **Each claim must be true for the current code**, as in the documentation. Say what streamview does not do.
+- **Use screenshots of the real page with real data** for the subject of the guide. `node scripts/guide-screenshots.mjs NAME` makes them from a real system. The setup for each guide is at the top of that script. Put them in `src/assets/guides/NAME/`.
+- **Write the questions as a person asks them.** Each answer must be complete without the rest of the page.
+- **Link to the documentation** for each task, and **link to EventCatalog** where the subject is documentation: streamview shows what happens, and EventCatalog documents what must happen.
+- Use short sentences and the words of the documentation. The check `npm run check:ste` does not read the guides.
+- Add the guide to the list in `src/components/SiteFooter.astro`.

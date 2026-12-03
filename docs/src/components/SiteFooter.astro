@@ -1,0 +1,26 @@
+---
+// The footer of the landing page and of the guides.
+import { SITE } from '../site';
+---
+<footer class="footer">
+  <div class="rail footerRail">
+    <div>
+      <a class="brand" href="/">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="mark"><rect width="20" height="20" rx="4.5"/><g><rect x="3" y="4" width="9" height="3" rx="1.5"/><rect x="6.5" y="8.5" width="10.5" height="3" rx="1.5"/><rect x="3" y="13" width="6.5" height="3" rx="1.5"/></g></svg>
+        <span>{SITE.name}</span>
+      </a>
+      <p>A live timeline for the events of your system. An open source project by <a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a>.</p>
+    </div>
+    <div class="footerLinks">
+      <div><strong>Learn</strong><a href="/docs/">What streamview is</a><a href="/docs/tutorials/see-your-first-events/">See your first events</a><a href="/docs/tutorials/send-json-records/">Send JSON records</a><a href="/docs/tutorials/watch-a-kafka-system/">Watch a Kafka system</a><a href="/docs/tutorials/watch-a-nats-system/">Watch a NATS system</a></div>
+      <div><strong>Do</strong><a href="/docs/how-to/connect-to-kafka/">Connect to Kafka</a><a href="/docs/how-to/connect-to-nats/">Connect to NATS</a><a href="/docs/how-to/connect-to-rabbitmq/">Connect to RabbitMQ</a><a href="/docs/how-to/show-webhooks/">Show webhooks</a><a href="/docs/how-to/show-events-from-any-command/">Show events from any command</a><a href="/docs/how-to/host-a-public-demo/">Host a public demo</a></div>
+      <div><strong>Look up</strong><a href="/docs/reference/command-line/">Command line</a><a href="/docs/reference/event-format/">Event format</a><a href="/docs/reference/limits/">Limits</a></div>
+      <div><strong>Guides</strong><a href="/guides/visualize-kafka-topics/">Visualize Kafka topics</a><a href="/guides/visualize-nats-subjects/">Visualize NATS subjects</a><a href="/guides/visualize-mqtt-topics/">Visualize MQTT topics</a><a href="/guides/">All guides</a></div>
+      <div><strong>Project</strong><a href={SITE.github}>GitHub</a><a href="/llms.txt">llms.txt</a><a href={SITE.github + '/blob/main/LICENSE'}>License</a><a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a></div>
+    </div>
+  </div>
+  <div class="rail footerBottom">
+    <span>© 2026 EventCatalog Ltd. streamview has the Apache License 2.0.</span>
+    <span>Kafka, NATS, RabbitMQ, and the other names are trademarks of their owners.</span>
+  </div>
+</footer>

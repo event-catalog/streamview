@@ -1,0 +1,14 @@
+---
+// The link to EventCatalog in a guide: real time here, documentation there.
+import { SITE } from '../site';
+interface Props { title: string; href?: string; link?: string }
+const { title, href = SITE.eventcatalog, link = 'Go to eventcatalog.dev' } = Astro.props;
+---
+<a class="ecCard guideEc" href={href} target="_blank" rel="noopener">
+  <img src="/eventcatalog-mark.svg" alt="" width="34" height="34" />
+  <div>
+    <strong>{title}</strong>
+    <p><slot /></p>
+    <span class="textLink">{link} <span aria-hidden="true">→</span></span>
+  </div>
+</a>

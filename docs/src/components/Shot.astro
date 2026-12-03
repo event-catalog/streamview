@@ -1,0 +1,13 @@
+---
+// A screenshot of the real streamview page in a guide: a window, then a caption.
+import { Image } from 'astro:assets';
+interface Props { src: ImageMetadata; alt: string; caption?: string; address?: string; eager?: boolean }
+const { src, alt, caption, address = 'localhost:4747', eager = false } = Astro.props;
+---
+<figure class="shot">
+  <div class="shotWindow">
+    <div class="windowBar" aria-hidden="true"><span></span><span></span><span></span><em>{address}</em></div>
+    <Image src={src} alt={alt} widths={[720, 1080, 1440, 2160]} sizes="(max-width: 900px) 100vw, 1080px" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : 'auto'} />
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

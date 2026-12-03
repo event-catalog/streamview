@@ -1,0 +1,109 @@
+/* The guides: one long page for one search. It uses the colours and the header of the landing page. */
+
+/* The diagrams of the documentation use the names of Starlight. Give them the colours of this page. */
+.guide {
+  --sl-color-white: var(--ink); --sl-color-black: var(--bg);
+  --sl-color-gray-2: var(--subtle); --sl-color-gray-3: var(--muted); --sl-color-gray-4: var(--soft);
+  --sl-color-gray-5: var(--line-strong); --sl-color-gray-6: var(--card);
+  --sl-font: inherit; --sl-font-mono: var(--mono);
+}
+
+.guideHead { padding: 72px 56px 40px; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; color: var(--soft); font-size: 13.5px; }
+.crumbs a { color: var(--muted); } .crumbs a:hover { color: var(--ink); }
+.crumbs [aria-current] { color: var(--ink); }
+.guideHead h1 { max-width: 880px; font-size: 60px; font-weight: 540; line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
+.guideHead .answer { max-width: 760px; margin-top: 24px; color: var(--muted); font-size: 19px; line-height: 1.6; text-wrap: pretty; }
+.guideMeta { margin-top: 26px; color: var(--soft); font-size: 13.5px; }
+.guideMeta a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; } .guideMeta a:hover { color: var(--ink); }
+.guideMeta span { margin: 0 6px; }
+.guideHero { padding: 0 24px 56px; }
+
+/* A screenshot in a window */
+.shot { margin: 0; }
+.shotWindow { overflow: hidden; border-radius: 12px; background: #000; box-shadow: 0 0 0 1px var(--shot-line), 0 30px 60px -34px var(--shot-shadow); }
+.shotWindow img { display: block; width: 100%; height: auto; }
+.shot figcaption { max-width: 720px; margin: 14px auto 0; color: var(--muted); font-size: 14px; line-height: 1.55; text-align: center; text-wrap: pretty; }
+
+/* The text, with the list of its parts next to it */
+.guideGrid { display: grid; grid-template-columns: 240px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.guideContents { position: sticky; top: 57px; align-self: start; padding: 48px 24px 48px 32px; font-size: 13.5px; }
+.guideContents strong { display: block; margin-bottom: 12px; font-size: 12.5px; font-weight: 600; }
+.guideContents ol { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.guideContents a { color: var(--muted); line-height: 1.4; } .guideContents a:hover { color: var(--ink); }
+
+.prose { min-width: 0; padding: 40px 56px 88px; border-left: 1px solid var(--line); color: var(--subtle); font-size: 17px; line-height: 1.7; }
+.prose > :where(p, ul, ol, h3, .tableWrap, pre, .faq, .nextGrid, .moreGuides, table) { max-width: 720px; }
+.prose > :where(p, ul, ol) { margin-top: 18px; text-wrap: pretty; }
+.prose h2 { max-width: 760px; margin-top: 72px; padding-top: 8px; color: var(--ink); font-size: 34px; font-weight: 540; line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; scroll-margin-top: 80px; }
+.prose > h2:first-child { margin-top: 16px; }
+.prose h3 { margin-top: 40px; color: var(--ink); font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; scroll-margin-top: 80px; }
+.prose strong { color: var(--ink); font-weight: 600; }
+.prose a:not(.nextCard, .ecCard, .btn) { color: var(--ink); text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
+.prose a:not(.nextCard, .ecCard, .btn):hover { text-decoration-color: var(--ink); }
+.prose > ul { list-style: disc; } .prose > ol:not(.steps) { list-style: decimal; }
+.prose > :where(ul, ol):not(.steps) { padding-left: 22px; } .prose li + li { margin-top: 8px; } .prose li::marker { color: var(--soft); }
+.prose :not(pre) > code { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--ink); font-size: 0.86em; }
+.prose pre { margin-top: 18px; padding: 16px 18px; overflow-x: auto; border-radius: 10px; background: var(--code-bg) !important; box-shadow: 0 0 0 1px var(--code-line); font: 13.5px/1.7 var(--mono); }
+.prose pre code { font-size: inherit; color: #e4e4e7; }
+.prose pre code span { color: inherit !important; }
+.prose .shot, .prose .readDiagram, .prose .explainDiagram { margin: 32px 0 8px; }
+.prose table { width: 100%; margin-top: 22px; border-collapse: collapse; font-size: 15px; line-height: 1.5; }
+.prose :where(th, td) { padding: 11px 14px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.prose th { color: var(--ink); font-size: 13px; font-weight: 600; }
+.prose td:first-child { white-space: nowrap; }
+
+/* The steps to start */
+.steps { max-width: 720px; margin: 26px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > li { position: relative; margin: 0; padding: 0 0 26px 46px; counter-increment: step; }
+.steps > li + li { margin-top: 0; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--ink); font: 500 13px var(--mono); }
+.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 14px; top: 34px; bottom: 4px; width: 1px; background: var(--line); }
+.steps strong { display: block; font-size: 17px; }
+.steps p { margin-top: 4px; }
+.steps pre { margin-top: 12px; }
+
+/* The link to EventCatalog */
+.guideEc { max-width: 720px; margin-top: 28px; }
+.guideEc p { font-size: 15px; }
+
+/* Questions and answers */
+.faq { margin-top: 20px; border-top: 1px solid var(--line); }
+.faqItem { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.prose .faqItem h3 { margin-top: 0; font-size: 18px; }
+.faqItem p { margin-top: 8px; font-size: 16px; }
+
+/* Where to go next */
+.nextGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 22px; }
+.nextCard { padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: background-color 150ms ease, border-color 150ms ease; }
+.nextCard:hover { background: var(--hover); border-color: var(--line-strong); }
+.nextCard strong { font-size: 15px; } .nextCard strong span { display: inline-block; transition: transform 150ms ease; } .nextCard:hover strong span { transform: translateX(2px); }
+.nextCard p { margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.moreGuides { margin-top: 26px; font-size: 15px; }
+
+/* The list of all guides */
+.guideList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 0 56px 88px; }
+.guideListCard { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); transition: border-color 150ms ease; }
+.guideListCard:hover { border-color: var(--line-strong); }
+.guideListCard img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+.guideListCard div { padding: 20px 22px 24px; }
+.guideListCard strong { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.guideListCard p { margin-top: 6px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+
+@media (max-width: 1000px) {
+  .guideGrid { grid-template-columns: minmax(0, 1fr); }
+  .guideContents { display: none; }
+  .prose { border-left: 0; }
+}
+@media (max-width: 760px) {
+  .guideHead { padding: 44px 20px 28px; }
+  .guideHead h1 { font-size: 38px; }
+  .guideHead .answer { font-size: 17px; }
+  .guideHero { padding: 0 8px 32px; }
+  .prose { padding: 24px 20px 56px; font-size: 16px; }
+  .prose h2 { margin-top: 52px; font-size: 27px; }
+  .prose td:first-child { white-space: normal; }
+  .nextGrid, .guideList { grid-template-columns: minmax(0, 1fr); }
+  .guideList { padding: 0 20px 56px; }
+  .shotWindow { border-radius: 8px; }
+}

@@ -1,0 +1,13 @@
+---
+// One guide. The text is in src/content/guides/.
+import { getCollection, render } from 'astro:content';
+import Guide from '../../layouts/Guide.astro';
+
+export async function getStaticPaths() {
+  const guides = await getCollection('guides');
+  return guides.map((entry) => ({ params: { slug: entry.id }, props: { entry, others: guides.filter((other) => other.id !== entry.id) } }));
+}
+const { entry, others } = Astro.props;
+const { Content, headings } = await render(entry);
+---
+<Guide entry={entry} headings={headings} others={others}><Content /></Guide>

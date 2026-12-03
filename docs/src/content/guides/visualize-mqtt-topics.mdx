@@ -1,0 +1,215 @@
+---
+title: Visualize MQTT topics on a live timeline | streamview
+description: See each MQTT topic as a lane on a live timeline. Pipe mosquitto_sub into streamview. Open source, it runs on your computer, and it works with each MQTT broker.
+heading: Visualize your MQTT topics on a live timeline
+topic: Visualize MQTT topics
+answer: "To visualize MQTT topics, pipe the JSON output of `mosquitto_sub` into streamview: `mosquitto_sub -t '#' -F '%J' -R | streamview serve - --type-field topic`. streamview draws each topic as one lane on a live timeline in your browser. It has no MQTT adapter, but it reads each command that prints JSON, so this works with each broker that mosquitto_sub can connect to. It is open source, and it runs on your computer."
+published: 2026-12-03
+updated: 2026-12-03
+hero: ../../assets/guides/mqtt-topics/overview.png
+heroAlt: The streamview page with eight MQTT topics of a small factory, such as factory/line-1/temperature and factory/batch/started. Each topic is one lane on a timeline.
+heroCaption: Eight topics of an example factory on a real Mosquitto broker. Each topic is one lane, and all lanes use the same clock.
+steps:
+  - name: Install streamview and mosquitto_sub
+    text: Run the install command for streamview in a terminal on macOS or Linux. mosquitto_sub is in the Mosquitto package, for example `brew install mosquitto` or `apt install mosquitto-clients`.
+    code: curl -fsSL https://github.com/event-catalog/streamview/releases/latest/download/install.sh | sh
+  - name: Pipe all topics into streamview
+    text: mosquitto_sub subscribes to all topics and prints each message as one JSON object. streamview makes one lane from each value of the `topic` field.
+    code: mosquitto_sub -h localhost -t '#' -F '%J' -R | streamview serve - --type-field topic
+  - name: Look at your topics
+    text: Open `http://localhost:4747`. Each topic is one lane. Drag across the timeline to zoom in, and click a mark to open a message.
+faq:
+  - question: How do I visualize MQTT topics?
+    answer: "Install streamview and mosquitto_sub, then run `mosquitto_sub -h localhost -t '#' -F '%J' -R | streamview serve - --type-field topic`. Open `http://localhost:4747`. Each topic is one lane on a live timeline. You do not write a schema."
+  - question: Does streamview have an MQTT adapter?
+    answer: No. streamview reads each command that prints JSON objects, one on each line. `mosquitto_sub -F '%J'` prints each MQTT message in that form, with the topic, the QoS, and the payload. Thus mosquitto_sub does the MQTT part, and streamview does the timeline.
+  - question: Does it work with my broker?
+    answer: It works with each broker that mosquitto_sub can connect to, because streamview does not connect to the broker itself. We tested it with Mosquitto 2. mosquitto_sub has options for a port, a login, and TLS, for example `-p`, `-u`, `-P`, and `--cafile`. The [mosquitto_sub manual](https://mosquitto.org/man/mosquitto_sub-1.html) has all options.
+  - question: Does it take messages from my subscribers?
+    answer: No. An MQTT broker sends a copy of each message to each subscription that matches its topic, and mosquitto_sub makes a usual subscription. It is not part of a shared subscription. By default it uses a clean session, so the broker does not keep messages for it after it stops.
+  - question: Does it show old messages?
+    answer: No. MQTT does not keep a history, so streamview shows the messages that arrive after you start the command. A broker keeps one retained message for each topic. `-R` tells mosquitto_sub not to print these old messages, because streamview would show them at the time of the start.
+  - question: Which time does streamview give each message?
+    answer: The time when the message arrives at streamview. For a live subscription, that is the time when the broker sent it. If your payload has its own time field, for example `ts`, add `--time-field payload.ts`.
+  - question: My topics contain device IDs. Do I get one lane for each device?
+    answer: "Yes, unless you shorten the topic first. Put `jq` between the two commands, for example `jq -c --unbuffered '.topic |= (split(\"/\")[0:2] | join(\"/\"))'`. This keeps the first two parts of each topic. The full message stays in the event."
+  - question: What happens to a payload that is not JSON?
+    answer: With `-F '%J'`, mosquitto_sub does not print a message whose payload is not JSON. It prints an error in the terminal, and continues with the next message. Thus streamview does not show these messages. It does not decode Sparkplug B, Protobuf, or other binary payloads.
+  - question: Does streamview flag a changed payload?
+    answer: Yes, but it compares only the fields at the top level of a message, and mosquitto_sub puts the payload in the `payload` field. Put `jq` between the two commands to move the fields of the payload to the top level. The section about a changed payload on this page has the command.
+  - question: What is the difference between streamview and EventCatalog?
+    answer: streamview shows the messages on your topics in real time. [EventCatalog](https://www.eventcatalog.dev) documents your architecture, which includes what each topic is for, which devices and services use it, and who owns it. The same team makes both, and both are open source.
+docs:
+  - label: Show events from any command
+    text: How streamview reads the output of a command, with more recipes for logs, containers, and databases.
+    href: /docs/how-to/show-events-from-any-command/
+  - label: Send JSON records to streamview
+    text: A tutorial with an example file of plain JSON records. You learn the options that map the fields.
+    href: /docs/tutorials/send-json-records/
+  - label: Event format
+    text: How streamview makes an event from a plain JSON record, and which fields it uses.
+    href: /docs/reference/event-format/
+  - label: Follow one order
+    text: Connect the messages of one batch across topics, and send the trace to a different person.
+    href: /docs/how-to/follow-one-order/
+---
+import Shot from '../../components/Shot.astro';
+import CatalogCard from '../../components/CatalogCard.astro';
+import ReadDiagram from '../../components/ReadDiagram.astro';
+import incident from '../../assets/guides/mqtt-topics/incident.png';
+import drift from '../../assets/guides/mqtt-topics/drift.png';
+import trace from '../../assets/guides/mqtt-topics/trace.png';
+
+## Why a terminal is not enough
+
+The usual way to look at MQTT is `mosquitto_sub -v -t '#'` in a terminal. It prints each message as it arrives.
+With many devices, the terminal scrolls faster than you can read.
+
+When something is wrong, you ask different questions:
+
+- Which devices are sending at this moment, and which device stopped?
+- When did it stop, and what did it send when it came back?
+- Did a firmware update change what a device sends?
+
+These are questions about time. A picture of time gives the answer faster than a scrolling terminal.
+
+streamview draws time from left to right, and gives each topic one lane.
+One message is one thin mark. When you zoom out, many messages become a bar, and a taller bar means more messages.
+All lanes use the same clock, so you can compare one topic with a different topic.
+
+## What you see on the timeline
+
+The screenshots on this page are from a real Mosquitto broker.
+They show a small example factory: temperature and vibration sensors on two lines, a press, and production batches that go through three steps.
+The example is in the [`example-mqtt` directory](https://github.com/event-catalog/streamview/tree/main/example-mqtt) of the streamview repository.
+
+### A device that stops has a shape
+
+In this example, the temperature sensor of line 2 goes offline for one minute. When it comes back, it sends the readings that it kept.
+
+<Shot src={incident} alt="The timeline when a sensor goes offline. The factory/line-2/temperature lane is empty for one minute, the factory/alarms lane has marks during that minute, and then the line-2 lane shows a tall bar." caption="The line-2 temperature lane is empty, and the alarms lane becomes active. When the sensor comes back, it sends its kept readings together, and the lane shows a tall bar." />
+
+You did not write a query to find this, and you did not read a message.
+The gap and the burst are visible as soon as you look at the page.
+
+### A changed payload is amber
+
+A firmware update on line 1 sent the `celsius` field as text, for example `"22.4 C"`, not as a number.
+
+streamview compares only the fields at the top level of a message, and mosquitto_sub puts the payload one level down, in `payload`.
+To compare the fields of the payload, put `jq` between the two commands. It moves the fields of the payload to the top level, and keeps the topic:
+
+```
+mosquitto_sub -h localhost -t '#' -F '%J' -R \
+  | jq -c --unbuffered '{topic} + (.payload | if type == "object" then . else {payload: .} end)' \
+  | streamview serve - --type-field topic --correlation-field batchId
+```
+
+<Shot src={drift} alt="An amber message of the factory/line-1/temperature topic is open. The panel shows the label Shape drift, and says that the field celsius is usually a number and was sent as a string." caption="With the fields of the payload at the top level, streamview flags the readings of the new firmware. The panel names the field." />
+
+streamview learns the usual fields of each topic from its first 20 messages. You do not give it a schema.
+A message with a missing field, a new field, or a field of a different type gets a flag.
+[How streamview flags an event](/docs/explanation/flagged-events/) has the details.
+
+### One batch goes through many topics
+
+Click a message. streamview finds all messages that have the same correlation ID, on all topics.
+
+<Shot src={trace} alt="One message of factory/batch/started is open. A blue line connects it to the messages of the same batch on factory/batch/inspected and factory/batch/packed, and the panel lists them with the time after the first message." caption="The trace of one batch: started, inspected, and packed. The panel shows the time after the first message." />
+
+mosquitto_sub puts the payload in the `payload` field. Thus the option is `--correlation-field payload.batchId`.
+
+## Get started
+
+You need macOS or Linux, and mosquitto_sub. It is in the Mosquitto package:
+
+```
+brew install mosquitto
+```
+
+On Debian and Ubuntu, the package is `mosquitto-clients`.
+
+<ol class="steps">
+  <li>
+    <strong>Install streamview</strong>
+
+    ```
+    curl -fsSL https://github.com/event-catalog/streamview/releases/latest/download/install.sh | sh
+    ```
+  </li>
+  <li>
+    <strong>Pipe all topics into streamview</strong>
+
+    ```
+    mosquitto_sub -h localhost -t '#' -F '%J' -R | streamview serve - --type-field topic
+    ```
+
+    Change `localhost` to the address of your broker.
+  </li>
+  <li>
+    <strong>Look at your topics</strong>
+
+    Open `http://localhost:4747`. Drag across the timeline to zoom in, and click a mark to open a message.
+  </li>
+</ol>
+
+Each part of the command has a purpose:
+
+| Part | What it does |
+|---|---|
+| `-t '#'` | Subscribes to all topics. The `$SYS` topics of the broker are not included. Use a narrower filter, for example `factory/#`, to read fewer topics. |
+| `-F '%J'` | Prints each message as one JSON object, with the topic, the time, the QoS, and the payload. A payload that is JSON becomes an object. |
+| `-R` | Does not print the old retained messages. |
+| `--type-field topic` | Makes one lane from each topic. |
+| `--correlation-field payload.batchId` | Connects the messages that have the same value in this field of the payload. |
+
+To try it with the example factory of this page, you need Docker:
+
+```
+git clone https://github.com/event-catalog/streamview
+cd streamview/example-mqtt
+docker compose up -d
+docker compose exec -T mosquitto mosquitto_sub -t '#' -F '%J' -R | streamview serve - --type-field topic --correlation-field payload.batchId
+```
+
+The last command uses the mosquitto_sub of the container, so you do not need to install it.
+
+## Is it safe to connect it to a real broker?
+
+streamview only reads, and mosquitto_sub is a usual subscriber.
+
+<ReadDiagram kind="mqtt" />
+
+An MQTT broker sends a copy of each message to each subscription that matches its topic.
+mosquitto_sub is not part of a shared subscription, so your subscribers get their messages as before.
+It uses a clean session by default, so the broker keeps nothing for it after it stops.
+
+There are limits that you must know before you connect it to production:
+
+- The page has no login. Each person who can open it can read all messages. By default, it accepts connections only from your computer.
+- MQTT has no history. streamview shows only the messages that arrive after you start the command.
+- streamview reads JSON. mosquitto_sub skips a payload that is not JSON, and streamview does not decode Sparkplug B, Protobuf, or other binary payloads.
+- Each topic is one lane. If your topics contain device IDs, shorten them with `jq`, as in the questions below.
+
+[Show events from any command](/docs/how-to/show-events-from-any-command/) and
+[Limits](/docs/reference/limits/) have more details.
+
+## What happens, and what must happen
+
+A timeline shows what happens on your topics. It does not tell you what must happen:
+
+- What is this topic for?
+- Which devices and services publish to it, and which subscribe to it?
+- Which payload must its messages have, and who owns it?
+
+Those answers are documentation. For that, the same team makes [EventCatalog](https://www.eventcatalog.dev),
+an open source tool that documents an event-driven architecture: the events, the channels such as MQTT topics, the services, the schemas, and the owners.
+EventCatalog also [draws the architecture from that documentation](https://www.eventcatalog.dev/features/visualization),
+and it has an [AsyncAPI integration](https://www.eventcatalog.dev/integrations/asyncapi).
+
+The two views go together. The catalog tells you that the line 2 sensor sends a reading every few seconds.
+The timeline shows you that today, for one minute, it sent nothing.
+
+<CatalogCard title="Document your MQTT topics with EventCatalog" link="Go to eventcatalog.dev">
+  streamview shows your topics in real time. EventCatalog documents them: what each topic is for, which devices and services use it, and who owns it.
+</CatalogCard>

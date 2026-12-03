@@ -41,3 +41,8 @@ export async function pages() {
       .map((entry) => ({ title: entry.data.title, description: entry.data.description ?? '', url: url(entry.id), body: (entry.body ?? '').replace(/^import .*$|^<[A-Z].*\/>$/gm, '').trim() })),
   }));
 }
+
+// The guides: one page for one search. /llms.txt lists them after the documentation.
+export async function guides() {
+  return (await getCollection('guides')).map((entry) => ({ title: entry.data.heading, description: entry.data.answer.replace(/`/g, ''), url: `${SITE.url}/guides/${entry.id}/` }));
+}

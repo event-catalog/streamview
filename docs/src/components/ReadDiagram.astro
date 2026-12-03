@@ -4,7 +4,7 @@
 // src/content/docs/docs/explanation/how-streamview-reads.mdx
 import brokers from '../data/brokers.json';
 
-interface Props { kind: 'kafka' | 'nats' | 'rabbitmq' }
+interface Props { kind: 'kafka' | 'nats' | 'rabbitmq' | 'mqtt' }
 const { kind } = Astro.props;
 
 const TEXT = {
@@ -23,8 +23,14 @@ const TEXT = {
     notes: ['New messages only. There is no history.', 'The queue is gone when streamview stops.'],
     alt: 'Your services send messages to RabbitMQ exchanges, and your services read their own queues. Each exchange also puts a copy in a temporary queue that streamview makes, and streamview shows the copies on the timeline in your browser.',
   },
+  // streamview has no MQTT adapter. mosquitto_sub subscribes, and streamview reads what it prints.
+  mqtt: {
+    name: 'MQTT broker', holds: 'topics', readers: 'get each message', own: 'mosquitto_sub: a subscription',
+    notes: ['New messages only. There is no history.', 'With -R, retained messages do not show.'],
+    alt: 'Your devices and services publish messages to MQTT topics, and your subscribers get each message. mosquitto_sub gets a copy through a subscription of its own and prints it as JSON. streamview reads that output and shows the messages on the timeline in your browser.',
+  },
 }[kind];
-const icon = brokers[kind];
+const icon = brokers[kind === 'mqtt' ? 'generic' : kind];
 ---
 <figure class="readDiagram not-content">
   <svg viewBox="0 0 800 310" role="img" aria-label={TEXT.alt}>

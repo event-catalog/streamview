@@ -1,0 +1,167 @@
+---
+// The layout of a guide: one page for one search, for example "visualize Kafka topics".
+// The text comes from src/content/guides/. The data for search engines comes from the same text.
+import type { CollectionEntry } from 'astro:content';
+import type { MarkdownHeading } from 'astro';
+import { getImage } from 'astro:assets';
+import { SITE } from '../site';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import Shot from '../components/Shot.astro';
+import '../styles/landing.css';
+import '../styles/guide.css';
+
+interface Props { entry: CollectionEntry<'guides'>; headings: MarkdownHeading[]; others: CollectionEntry<'guides'>[] }
+const { entry, headings, others } = Astro.props;
+const guide = entry.data;
+const url = `${SITE.url}/guides/${entry.id}/`;
+const social = await getImage({ src: guide.hero, width: 1200, height: 750, format: 'png' });
+const image = new URL(social.src, SITE.url).href;
+const day = (date: Date) => date.toISOString().slice(0, 10);
+const long = (date: Date) => date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+// The headings of the text, then the two parts that the layout adds.
+const contents = [...headings.filter((heading) => heading.depth === 2).map(({ slug, text }) => ({ slug, text })), { slug: 'questions', text: 'Questions and answers' }, { slug: 'next', text: 'Where to go next' }];
+// Plain text for search engines: no Markdown marks.
+const plain = (text: string) => text.replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+// The same text for the page: `code` and [links](...).
+const rich = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+const organization = { '@type': 'Organization', '@id': SITE.eventcatalog + '/#organization', name: 'EventCatalog', url: SITE.eventcatalog };
+const structured = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'TechArticle', '@id': url + '#article', headline: guide.heading, description: guide.description, image, url,
+      datePublished: day(guide.published), dateModified: day(guide.updated), inLanguage: 'en',
+      author: organization, publisher: organization, mainEntityOfPage: url,
+      about: { '@type': 'SoftwareApplication', name: SITE.name, applicationCategory: 'DeveloperApplication', operatingSystem: 'macOS, Linux', url: SITE.url + '/', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, license: 'https://www.apache.org/licenses/LICENSE-2.0' },
+    },
+    {
+      '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: SITE.name, item: SITE.url + '/' },
+        { '@type': 'ListItem', position: 2, name: 'Guides', item: SITE.url + '/guides/' },
+        { '@type': 'ListItem', position: 3, name: guide.topic, item: url },
+      ],
+    },
+    {
+      '@type': 'HowTo', name: guide.heading, description: plain(guide.answer), image, totalTime: 'PT5M',
+      step: guide.steps.map((step, index) => ({ '@type': 'HowToStep', position: index + 1, name: step.name, text: plain(step.text) + (step.code ? ' ' + step.code : ''), url: url + '#get-started' })),
+    },
+    { '@type': 'FAQPage', mainEntity: guide.faq.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: plain(item.answer) } })) },
+  ],
+};
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{guide.title}</title>
+    <meta name="description" content={guide.description} />
+    <meta property="og:title" content={guide.title} />
+    <meta property="og:description" content={guide.description} />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content={url} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="750" />
+    <meta property="og:image:alt" content={guide.heroAlt} />
+    <meta property="article:published_time" content={day(guide.published)} />
+    <meta property="article:modified_time" content={day(guide.updated)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={guide.title} />
+    <meta name="twitter:description" content={guide.description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={guide.heroAlt} />
+    <meta name="theme-color" content="#000000" />
+    <link rel="canonical" href={url} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="A summary of streamview for AI assistants" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(structured)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      document.documentElement.dataset.theme = localStorage.getItem('starlight-theme') === 'light' ? 'light' : 'dark';
+    </script>
+    <link rel="preload" href="/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <div class="page">
+      <SiteHeader />
+      <main class="guide">
+        <div class="rail gridRail">
+          <header class="guideHead">
+            <nav class="crumbs" aria-label="Breadcrumb">
+              <a href="/">{SITE.name}</a><span aria-hidden="true">/</span><a href="/guides/">Guides</a><span aria-hidden="true">/</span><span aria-current="page">{guide.topic}</span>
+            </nav>
+            <h1>{guide.heading}</h1>
+            <p class="answer" set:html={rich(guide.answer)} />
+            <div class="heroActions">
+              <a class="btn btnInk btnLarge" href="#get-started">Get started</a>
+              <a class="btn btnNeutral btnLarge" href={guide.docs[0].href}>Read the documentation</a>
+            </div>
+            <p class="guideMeta">By the <a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a> team <span aria-hidden="true">·</span> Updated <time datetime={day(guide.updated)}>{long(guide.updated)}</time></p>
+          </header>
+          <div class="guideHero">
+            <Shot src={guide.hero} alt={guide.heroAlt} caption={guide.heroCaption} address={guide.address} eager />
+          </div>
+        </div>
+
+        <div class="rail gridRail guideGrid">
+          <aside class="guideContents" aria-label="On this page">
+            <strong>On this page</strong>
+            <ol>{contents.map((item) => <li><a href={'#' + item.slug}>{item.text}</a></li>)}</ol>
+          </aside>
+          <article class="prose">
+            <slot />
+
+            <h2 id="questions">Questions and answers</h2>
+            <div class="faq">
+              {guide.faq.map((item) => (
+                <div class="faqItem">
+                  <h3>{item.question}</h3>
+                  <p set:html={rich(item.answer)} />
+                </div>
+              ))}
+            </div>
+
+            <h2 id="next">Where to go next</h2>
+            <div class="nextGrid">
+              {guide.docs.map((doc) => (
+                <a class="nextCard" href={doc.href}>
+                  <strong>{doc.label} <span aria-hidden="true">→</span></strong>
+                  <p>{doc.text}</p>
+                </a>
+              ))}
+            </div>
+            {others.length > 0 && (
+              <p class="moreGuides">More guides: {others.map((other, index) => <>{index > 0 && ', '}<a href={`/guides/${other.id}/`}>{other.data.topic}</a></>)}</p>
+            )}
+          </article>
+        </div>
+
+        <section class="section closing">
+          <div class="rail gridRail closingRail">
+            <div>
+              <h2>Look at your topics.</h2>
+              <p>streamview is open source, with the Apache License 2.0. It runs on your computer, and your messages stay there.</p>
+              <div class="heroActions">
+                <a class="btn btnInk btnLarge" href="/docs/tutorials/see-your-first-events/">Get started</a>
+                <a class="btn btnNeutral btnLarge" href={SITE.github}>View the source on GitHub</a>
+              </div>
+            </div>
+            <a class="ecCard" href={SITE.eventcatalog} target="_blank" rel="noopener">
+              <img src="/eventcatalog-mark.svg" alt="" width="34" height="34" />
+              <div>
+                <strong>streamview is a project by EventCatalog</strong>
+                <p>EventCatalog documents your architecture: the services, the events, and the persons who own them. streamview shows those events while they move.</p>
+                <span class="textLink">Go to eventcatalog.dev <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  </body>
+</html>

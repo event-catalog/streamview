@@ -278,10 +278,10 @@ a:hover .textLink span, .textLink:hover span { transform: translateX(2px); }
 
 /* ---- footer ---- */
 .footer { padding: 64px 0 28px; border-top: 1px solid var(--line); }
-.footerRail { display: grid; grid-template-columns: 1fr 1.6fr; gap: 64px; }
+.footerRail { display: grid; grid-template-columns: 1fr 2.2fr; gap: 56px; }
 .footerRail > div:first-child > p { max-width: 320px; margin-top: 16px; color: var(--footer-text); font-size: 13.5px; line-height: 1.55; }
 .footerRail > div:first-child > p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.footerLinks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+.footerLinks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; }
 .footerLinks > div { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
 .footerLinks strong { margin-bottom: 4px; font-size: 12.5px; font-weight: 600; }
 .footerLinks a, .footerBottom { color: var(--footer-text); }

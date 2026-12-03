@@ -9,6 +9,8 @@ import suggest from '../assets/screens/suggest.png';
 import flagged from '../assets/screens/flagged.png';
 import notes from '../assets/screens/notes.png';
 import sets from '../assets/screens/sets.png';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import '../styles/landing.css';
 
 const firstTutorial = '/docs/tutorials/see-your-first-events/';
@@ -156,35 +158,7 @@ const cards = [
   </head>
   <body>
     <div class="page">
-      <header class="header">
-        <div class="rail headerRail">
-          <a class="brand" href="/" aria-label="streamview home">
-            <svg width="22" height="22" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="mark"><rect width="20" height="20" rx="4.5"/><g><rect x="3" y="4" width="9" height="3" rx="1.5"/><rect x="6.5" y="8.5" width="10.5" height="3" rx="1.5"/><rect x="3" y="13" width="6.5" height="3" rx="1.5"/></g></svg>
-            <span>{SITE.name}</span>
-          </a>
-          <a class="by" href={SITE.eventcatalog} target="_blank" rel="noopener">
-            <span>by</span>
-            <img src="/eventcatalog-mark.svg" alt="" width="18" height="18" />
-            <span>EventCatalog</span>
-          </a>
-          <nav class="nav" aria-label="Main">
-            <a href={SITE.docs}>Documentation</a>
-            <a href="/docs/tutorials/see-your-first-events/">Tutorials</a>
-            <a href="/docs/reference/command-line/">Reference</a>
-          </nav>
-          <div class="headerActions">
-            <a class="btn btnGhost" href={SITE.github}>
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-              GitHub
-            </a>
-            <button class="themeToggle" id="theme-toggle" type="button" aria-label="Change between the dark theme and the light theme" title="Dark or light">
-              <svg class="sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>
-              <svg class="moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg>
-            </button>
-            <a class="btn btnInk" href={firstTutorial}>Get started</a>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main>
         <!-- Hero -->
@@ -484,27 +458,7 @@ const cards = [
         </section>
       </main>
 
-      <footer class="footer">
-        <div class="rail footerRail">
-          <div>
-            <a class="brand" href="/">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="mark"><rect width="20" height="20" rx="4.5"/><g><rect x="3" y="4" width="9" height="3" rx="1.5"/><rect x="6.5" y="8.5" width="10.5" height="3" rx="1.5"/><rect x="3" y="13" width="6.5" height="3" rx="1.5"/></g></svg>
-              <span>{SITE.name}</span>
-            </a>
-            <p>A live timeline for the events of your system. An open source project by <a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a>.</p>
-          </div>
-          <div class="footerLinks">
-            <div><strong>Learn</strong><a href="/docs/">What streamview is</a><a href="/docs/tutorials/see-your-first-events/">See your first events</a><a href="/docs/tutorials/send-json-records/">Send JSON records</a><a href="/docs/tutorials/watch-a-kafka-system/">Watch a Kafka system</a><a href="/docs/tutorials/watch-a-nats-system/">Watch a NATS system</a></div>
-            <div><strong>Do</strong><a href="/docs/how-to/connect-to-kafka/">Connect to Kafka</a><a href="/docs/how-to/connect-to-nats/">Connect to NATS</a><a href="/docs/how-to/connect-to-rabbitmq/">Connect to RabbitMQ</a><a href="/docs/how-to/show-webhooks/">Show webhooks</a><a href="/docs/how-to/show-events-from-any-command/">Show events from any command</a><a href="/docs/how-to/host-a-public-demo/">Host a public demo</a></div>
-            <div><strong>Look up</strong><a href="/docs/reference/command-line/">Command line</a><a href="/docs/reference/event-format/">Event format</a><a href="/docs/reference/limits/">Limits</a></div>
-            <div><strong>Project</strong><a href={SITE.github}>GitHub</a><a href="/llms.txt">llms.txt</a><a href={SITE.github + '/blob/main/LICENSE'}>License</a><a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a></div>
-          </div>
-        </div>
-        <div class="rail footerBottom">
-          <span>© 2026 EventCatalog Ltd. streamview has the Apache License 2.0.</span>
-          <span>Kafka, NATS, RabbitMQ, and the other names are trademarks of their owners.</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
 
     <script>
@@ -602,12 +556,6 @@ const cards = [
           // The browser can refuse the clipboard. The installation page has the same commands.
           location.href = '/docs/how-to/install-streamview/';
         }
-      });
-
-      document.getElementById('theme-toggle')!.addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-        document.documentElement.dataset.theme = next;
-        localStorage.setItem('starlight-theme', next);
       });
 
       // Do not draw the demo when it is not on the screen.
