@@ -8,6 +8,8 @@ sidebar:
 A tool that shows messages must not change what your services get.
 streamview only reads. This page explains how that works for each broker, and where the limits are.
 
+import ExplainDiagram from '../../../../components/ExplainDiagram.astro';
+
 ## The problem
 
 Some brokers keep a log. A reader of a log does not remove a message, and many readers can read the same message.
@@ -15,12 +17,16 @@ Some brokers keep a log. A reader of a log does not remove a message, and many r
 Other brokers keep a queue. When one reader gets a message from a queue, the other readers do not get it.
 A tool that reads from such a queue takes messages from the service that owns the queue.
 
+<ExplainDiagram kind="problem" />
+
 Thus the answer is different for each broker.
 
 ## Kafka
 
 A Kafka topic is a log. Kafka does not delete a message when a consumer reads it.
 Kafka keeps one position, the offset, for each consumer group.
+
+<ExplainDiagram kind="kafka" />
 
 streamview reads as a new consumer group. Each start uses a new group name, unless you give `--group`.
 The offsets of your consumer groups do not change, and your services get all their messages.
@@ -37,6 +43,8 @@ To decrease the load, use `--topics` to read fewer topics, or `--latest` to read
 NATS sends each message to all subscriptions that match its subject.
 streamview makes a usual subscription, by default to `>`, which is all subjects.
 
+<ExplainDiagram kind="nats" />
+
 A usual subscription gets a copy. It does not take the message from other subscribers.
 This is also true for a queue group. NATS sends the message to one member of the group, and also to streamview.
 
@@ -45,6 +53,8 @@ A usual subscription has no history. streamview sees only the messages that come
 ## JetStream streams
 
 A JetStream stream stores messages. How streamview reads a stream depends on the retention of the stream.
+
+<ExplainDiagram kind="jetstream" />
 
 **Streams with limits retention.** The stream keeps a message until a limit removes it, for example an age limit.
 Readers do not remove messages. streamview reads these streams with an ordered consumer, from the first message.
@@ -65,6 +75,8 @@ You see their messages when a service publishes them, but you do not see their h
 
 In RabbitMQ, a program publishes a message to an exchange. The exchange puts a copy in each queue that is connected to it.
 When a consumer takes a message from a queue, the message is gone from that queue.
+
+<ExplainDiagram kind="rabbitmq" />
 
 Thus streamview must not read a queue of your services. It makes a queue of its own, and connects it to your exchanges.
 Each exchange then puts a copy of each message in the queue of streamview. Your queues get their copies as before.
@@ -88,6 +100,8 @@ The adapter asks the management API which routing keys your queues use. It then 
 In SQS, a reader that gets a message hides it from the other readers, and then deletes it.
 There is no method to read such a queue and not change it.
 
+<ExplainDiagram kind="sqs" />
+
 streamview has no adapter for SQS, SNS, or EventBridge.
 If your system sends a copy of each message to a different destination, you can send that copy to streamview with HTTP.
 See [Show events from a file, a program, or HTTP](/docs/how-to/show-your-own-events/).
@@ -95,5 +109,7 @@ See [Show events from a file, a program, or HTTP](/docs/how-to/show-your-own-eve
 ## What streamview writes
 
 streamview does not publish messages to Kafka, to NATS, or to RabbitMQ.
+
+<ExplainDiagram kind="writes" />
 On RabbitMQ, it makes one temporary queue and the connections of that queue to your exchanges.
 It writes only to its own SQLite file, and to its adapter directory in `~/.cache/streamview/`.

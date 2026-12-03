@@ -5,7 +5,8 @@ sidebar:
   order: 2
 ---
 
-streamview reads events in the CloudEvents JSON format. Each event is one JSON object.
+streamview keeps each event in the CloudEvents JSON format. Each event is one JSON object.
+If your data is not in this format, streamview makes the event. The last sections of this page tell you how, for each source.
 
 ## Necessary fields
 
@@ -15,15 +16,18 @@ streamview reads events in the CloudEvents JSON format. Each event is one JSON o
 | `source` | Text | Identifies the event, together with `id`. |
 | `type` | Text | Gives the channel, together with `broker` and `channel`. Events that have the same values for these three fields are in one lane. |
 
-streamview rejects an event that does not have these three fields.
-streamview does not examine the `specversion` field.
+If a JSON object does not have these three fields, `streamview serve` and `POST /events` make an event from it.
+See [Events from plain JSON records](#events-from-plain-json-records).
+
+An object that has a `specversion` field must have these three fields. If it does not, streamview rejects it.
+The value of `specversion` is not important to streamview.
 
 ## Optional fields
 
 | Field | What streamview does with it |
 |---|---|
 | `time` | Puts the event at this time. The format is RFC 3339. If there is no `time`, or streamview cannot read it, streamview uses the arrival time. If the time is more than 5 minutes after the current time, streamview also uses the arrival time. |
-| `broker` | Shows the icon for `kafka`, `nats`, `rabbitmq`, `sns`, `sqs`, or `eventbridge`. Other values get a general icon. |
+| `broker` | Shows the icon for `kafka`, `nats`, `rabbitmq`, `webhook`, `sns`, `sqs`, or `eventbridge`. Other values get a general icon. |
 | `channel` | Shows the name of the topic, queue, or bus. The same `type` on two topics gives two lanes. |
 | `correlationid` | Connects the event to the other events of the same order. |
 | `traceparent` | Connects events by trace ID, if there is no `correlationid`. |
@@ -137,4 +141,97 @@ If the message is not a CloudEvent, the adapter makes this event:
 | `data` | The body of the message. |
 
 The `timestamp` property of RabbitMQ has no parts of a second. The arrival time is more accurate for a message that came a moment before.
+
+## Events from webhooks
+
+The server makes these events itself, from the requests to `POST /webhooks/NAME`.
+
+If the body of a webhook is a CloudEvent, the server keeps it. This is structured mode.
+The server also reads binary mode: the headers `ce-specversion`, `ce-id`, `ce-source`, `ce-type`, and `ce-time`.
+The server adds `broker` and `channel`, if the event does not have them.
+
+If the webhook is not a CloudEvent, the server makes this event:
+
+| Field | Value |
+|---|---|
+| `specversion` | `1.0` |
+| `id` | See the list below. |
+| `source` | `/webhooks/` and the name. |
+| `type` | See the list below. |
+| `time` | The arrival time. |
+| `broker` | `webhook` |
+| `channel` | The name. |
+| `correlationid` | The value of the first correlation field that the body has. The fields come from the `correlation-field` query parameter, and then from `--correlation-field`. The value must be a text or a number. |
+| `traceparent` | The `traceparent` header, if the webhook has it. |
+| `datacontenttype` | `application/json`, or `text/plain` if the body is not JSON and not a form. |
+| `data` | The body of the webhook. |
+
+The type is the first of these that the webhook has:
+
+1. The value of the `type` query parameter. The server uses it as it is.
+2. The name, a period, and the kind of the event that the service gives.
+3. The name only.
+
+The server looks for the kind of the event in these places, in this sequence:
+
+1. The `X-GitHub-Event` header. If the body has an `action` text, the server adds a period and that text.
+2. One of these headers: `X-Gitlab-Event`, `X-Shopify-Topic`, `X-Event-Key`, `X-Event-Type`, `X-Webhook-Event`, `X-Webhook-Topic`, `X-Event-Name`.
+3. The `type` field of the `event` field of the body, if `event` is an object.
+4. One of these text fields of the body: `type`, `event_type`, `eventType`, `event`, `event_name`, `eventName`, `detail-type`, `topic`, `object_kind`, `action`.
+
+The server writes the kind in lowercase. It changes each space to `_`, and each `/` and `:` to a period.
+For example, `orders/create` at `/webhooks/shop` gives the type `shop.orders.create`.
+
+The ID is the first of these that the webhook has:
+
+1. One of these headers: `webhook-id`, `svix-id`, `X-GitHub-Delivery`, `X-Gitlab-Event-UUID`, `X-Shopify-Webhook-Id`, `X-Event-Id`, `Idempotency-Key`.
+2. The `id` field of the body, if the `object` field of the body is `event`. Stripe sends this.
+3. `wh-`, the arrival time, and a counter.
+
+When a service sends a webhook again with the same ID, the server keeps only the first copy.
+
+## Events from plain JSON records
+
+A plain JSON record is a JSON object that is not a CloudEvent.
+`streamview serve` makes an event from each plain JSON record in a file or in standard input.
+Each server that stores events does the same for `POST /events`.
+
+One line can have two or more records, one directly after the other.
+
+| Field | Value |
+|---|---|
+| `specversion` | `1.0` |
+| `id` | `rec-` and a number that the server calculates from the text of the record. If the record has no time, a second record with the same text gets `-1` at the end, and a third gets `-2`. |
+| `source` | `/` and the name of the file. For standard input: `/stdin`. For `POST /events`: `/events`. |
+| `type` | See the list below. |
+| `time` | See the list below. |
+| `correlationid` | The value of the first `--correlation-field` field that the record has. The value must be a text or a number. |
+| `traceparent` | The `traceparent` field of the record, if it is a text. |
+| `datacontenttype` | `application/json` |
+| `data` | The record. |
+
+The event has no `broker` field and no `channel` field.
+
+The type is the first of these that the record has:
+
+1. The text of `--type`.
+2. The value of the first `--type-field` field that the record has. The server uses it as it is.
+3. The kind of the event from the body fields that the server reads for a webhook. See [Events from webhooks](#events-from-webhooks).
+4. The name of the file, to its first period. For standard input and `POST /events`: `record`.
+
+The time is the first of these that the server can read:
+
+1. A `--time-field` field.
+2. One of these fields: `time`, `timestamp`, `@timestamp`, `ts`, `eventTime`, `event_time`, `occurred_at`, `occurredAt`.
+3. The arrival time.
+
+The server reads these time formats:
+
+- Text in the RFC 3339 format: `2026-12-01T10:00:00Z`.
+- The same text with no time zone. The server reads it as UTC.
+- A number of seconds, milliseconds, microseconds, or nanoseconds from 1970. The size of the number tells the server which unit it is.
+- The same number as text.
+
+A record that has a time always gets the same ID. If the server gets the same record again, it ignores the record as a duplicate event.
+A record that has no time gets the same ID only after the server starts again. Thus two equal lines of a log are two events.
 

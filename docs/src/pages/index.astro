@@ -13,7 +13,9 @@ import '../styles/landing.css';
 
 const firstTutorial = '/docs/tutorials/see-your-first-events/';
 const title = 'streamview: one timeline for every event in your system';
-const description = 'streamview puts every event in your system on one live timeline in your browser. See what was sent, when, and what came next. Open source, for Kafka, NATS, and RabbitMQ.';
+const description = 'See every event as it happens. streamview puts anything that emits JSON on one live timeline in your browser. Debug and visualize events, logs, and streams. Open source, for Kafka, NATS, RabbitMQ, webhooks, logs, and each command that prints JSON.';
+// The headline changes this word, to show what streamview reads. Each word is a source that works today.
+const kinds = ['event', 'message', 'webhook', 'log line', 'record'];
 
 // The five scenes of the demo at the top. The demo tells the page which scene it plays.
 const scenes = [
@@ -31,7 +33,7 @@ const pains = [
   },
   {
     question: 'What happened to this order?',
-    answer: 'Click one event. streamview finds all events with the same correlation ID, in all topics and brokers, and shows the time between them.',
+    answer: 'Click one event. streamview finds all events with the same correlation ID, in all channels and from all sources, and shows the time between them.',
   },
   {
     question: 'Did the release change the payload?',
@@ -69,6 +71,8 @@ const structured = {
       author: { '@id': SITE.eventcatalog + '/#organization' },
       featureList: [
         'A live timeline of the messages in Kafka topics, NATS subjects, and RabbitMQ exchanges',
+        'Webhooks from other services, with no adapter',
+        'Plain JSON records from a log file, a container, a database table, an HTTP API, or an archive in an S3 bucket',
         'All events of one order, found by the correlation ID',
         'Flags for events that have a different shape from the usual events of the channel',
         'Filters by broker, channel, source, or a field of the data',
@@ -85,7 +89,7 @@ const structured = {
 
 // The prompt that the button in the hero copies. A person pastes it into an AI coding agent.
 // Each command in it must be a real command.
-const agentPrompt = `Set up streamview for this project. streamview shows the messages of Kafka, NATS, and RabbitMQ on a live timeline in the browser. It only reads, so it does not take messages from our services.
+const agentPrompt = `Set up streamview for this project. streamview shows events on a live timeline in the browser: the messages of Kafka, NATS, and RabbitMQ, webhooks, and the JSON output of a command. It does not take messages from our services.
 
 The documentation is at ${SITE.url}/llms.txt
 
@@ -96,7 +100,9 @@ The documentation is at ${SITE.url}/llms.txt
    streamview kafka --brokers <host:port>
    streamview nats --servers <host:port>
    streamview rabbitmq --url amqp://<user>:<password>@<host>:5672
-   If no broker runs, start the demo: streamview demo
+   If the project has no broker, but it gets webhooks: streamview webhooks
+   If it writes JSON logs: tail -n +1 -f <file> | streamview serve - --type-field <field> --time-field <field>
+   If none of these applies, start the demo: streamview demo
 4. Tell me the address of the page, and which channels show on it.`;
 
 const icon = (kind: keyof typeof brokers) => brokers[kind];
@@ -104,7 +110,8 @@ const sources = [
   { name: 'Kafka', icon: icon('kafka'), command: 'streamview kafka --brokers localhost:9092', text: 'Each topic is one lane. streamview reads the stored messages first, then follows new ones.', href: '/docs/how-to/connect-to-kafka/' },
   { name: 'NATS and JetStream', icon: icon('nats'), command: 'streamview nats --servers localhost:4222', text: 'Each subject is one lane. Streams give their history. Other subjects show from the moment you start.', href: '/docs/how-to/connect-to-nats/' },
   { name: 'RabbitMQ', icon: icon('rabbitmq'), command: 'streamview rabbitmq --url amqp://localhost', text: 'Each routing key on each exchange is one lane. streamview uses a queue of its own, and shows messages from the moment you start.', href: '/docs/how-to/connect-to-rabbitmq/' },
-  { name: 'A file, a program, or HTTP', icon: icon('generic'), command: 'my-program | streamview serve -', text: 'One CloudEvent on each line, from a file or from a different program. Or send events with an HTTP POST request.', href: '/docs/how-to/show-your-own-events/' },
+  { name: 'Webhooks', icon: icon('webhook'), command: 'streamview webhooks', text: 'Give each service an address, for example /webhooks/stripe. streamview makes one event from each webhook, and no adapter is necessary.', href: '/docs/how-to/show-webhooks/' },
+  { name: 'Any command that prints JSON', icon: icon('generic'), command: 'tail -n +1 -f app.log | streamview serve - --type-field event', text: 'A log file, the logs of a container, a database table, an HTTP API, or an archive in an S3 bucket. You tell streamview which fields give the type and the time.', href: '/docs/how-to/show-events-from-any-command/' },
 ];
 
 const cards = [
@@ -189,10 +196,13 @@ const cards = [
               A new project by EventCatalog
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
             </a>
-            <h1>One timeline for every event in your system.</h1>
+            <h1 aria-label="See every event as it happens.">
+              <span aria-hidden="true">See every <span class="swap" id="swap" data-kinds={JSON.stringify(kinds)}><span class="swapWord">event</span></span><br class="headBreak" /> as it happens.</span>
+            </h1>
             <p class="lede">
-              See what your services sent, when they sent it, and what came next, live in your browser.
-              streamview only reads. Your services do not know that it is there.
+              streamview puts anything that emits JSON on one live timeline in your browser.
+              Debug and visualize events, logs, and streams.
+              Built in Rust.
             </p>
             <div class="heroActions">
               <a class="btn btnInk btnLarge" href={firstTutorial}>Get started</a>
@@ -245,11 +255,12 @@ const cards = [
             <div class="splitHead">
               <div>
                 <p class="label">The problem</p>
-                <h2>You cannot see your events until something breaks.</h2>
+                <h2>Find the gap before you read the logs.</h2>
               </div>
               <p>
-                A broker moves thousands of messages each second. To look at them, you read one message at a time in a terminal.
-                A dashboard gives you a count. It does not show you the message, or what came before it.
+                Payments stop for 80 seconds. In a terminal, that is thousands of lines with nothing wrong in them.
+                On a dashboard, it is a dip in a count.
+                On a timeline, it is a hole in three lanes and a tall bar when the events come back. You see it before you read a line.
               </p>
             </div>
             <div class="painGrid">
@@ -282,8 +293,8 @@ const cards = [
               </div>
             </div>
             <div class="facts">
-              <div><strong>From any broker</strong><p>A trace can start in a Kafka topic and end in a NATS subject. The correlation ID joins them.</p></div>
-              <div><strong>From plain JSON</strong><p>If a message is not a CloudEvent, tell streamview which field connects it, for example <code>orderId</code>.</p></div>
+              <div><strong>From any source</strong><p>A trace can start in a Kafka topic and end in a webhook. The correlation ID joins them.</p></div>
+              <div><strong>From plain JSON</strong><p>Your data does not need a special format. Tell streamview which field connects it, for example <code>orderId</code>.</p></div>
               <div><strong>One link for the team</strong><p>The address of the page contains the time range, the filters, and the open event. Send it.</p></div>
             </div>
           </div>
@@ -396,7 +407,7 @@ const cards = [
                 <p class="label">Sources</p>
                 <h2>Connect it to what you have.</h2>
               </div>
-              <p>streamview reads CloudEvents. If a message from a broker is not a CloudEvent, streamview puts it in one. The topic, the subject, or the routing key becomes the event type.</p>
+              <p>Your data does not need a special format. streamview makes an event from each message, webhook, or JSON record. A topic, a webhook header, or a field that you name gives the event type.</p>
             </div>
             <div class="sourceGrid">
               {sources.map((source) => (
@@ -421,7 +432,7 @@ const cards = [
                 <p class="label">Start</p>
                 <h2>Two commands to a live timeline.</h2>
               </div>
-              <p>streamview is one program. It contains the server, the page, and the adapters for Kafka, NATS, and RabbitMQ. The install command downloads it for macOS or Linux.</p>
+              <p>streamview is one program. It contains the server, the page, and the adapters for Kafka, NATS, and RabbitMQ. Webhooks and JSON records need no adapter. The install command downloads it for macOS or Linux.</p>
             </div>
             <div class="startGrid">
               <div class="terminal">
@@ -483,8 +494,8 @@ const cards = [
             <p>A live timeline for the events of your system. An open source project by <a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a>.</p>
           </div>
           <div class="footerLinks">
-            <div><strong>Learn</strong><a href="/docs/">What streamview is</a><a href="/docs/tutorials/see-your-first-events/">See your first events</a><a href="/docs/tutorials/watch-a-kafka-system/">Watch a Kafka system</a><a href="/docs/tutorials/watch-a-nats-system/">Watch a NATS system</a></div>
-            <div><strong>Do</strong><a href="/docs/how-to/connect-to-kafka/">Connect to Kafka</a><a href="/docs/how-to/connect-to-nats/">Connect to NATS</a><a href="/docs/how-to/connect-to-rabbitmq/">Connect to RabbitMQ</a><a href="/docs/how-to/show-your-own-events/">Show your own events</a><a href="/docs/how-to/host-a-public-demo/">Host a public demo</a></div>
+            <div><strong>Learn</strong><a href="/docs/">What streamview is</a><a href="/docs/tutorials/see-your-first-events/">See your first events</a><a href="/docs/tutorials/send-json-records/">Send JSON records</a><a href="/docs/tutorials/watch-a-kafka-system/">Watch a Kafka system</a><a href="/docs/tutorials/watch-a-nats-system/">Watch a NATS system</a></div>
+            <div><strong>Do</strong><a href="/docs/how-to/connect-to-kafka/">Connect to Kafka</a><a href="/docs/how-to/connect-to-nats/">Connect to NATS</a><a href="/docs/how-to/connect-to-rabbitmq/">Connect to RabbitMQ</a><a href="/docs/how-to/show-webhooks/">Show webhooks</a><a href="/docs/how-to/show-events-from-any-command/">Show events from any command</a><a href="/docs/how-to/host-a-public-demo/">Host a public demo</a></div>
             <div><strong>Look up</strong><a href="/docs/reference/command-line/">Command line</a><a href="/docs/reference/event-format/">Event format</a><a href="/docs/reference/limits/">Limits</a></div>
             <div><strong>Project</strong><a href={SITE.github}>GitHub</a><a href="/llms.txt">llms.txt</a><a href={SITE.github + '/blob/main/LICENSE'}>License</a><a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a></div>
           </div>
@@ -603,6 +614,30 @@ const cards = [
       new IntersectionObserver(([entry]) => {
         frame.contentWindow?.postMessage({ type: 'streamview-demo-visible', visible: entry.isIntersecting }, '*');
       }).observe(box);
+    </script>
+    <script is:inline>
+      // The headline names one kind of data after the other. The width of the word changes
+      // slowly, so that the words after it move and do not jump.
+      (() => {
+        const box = document.getElementById('swap');
+        if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const kinds = JSON.parse(box.dataset.kinds), word = box.firstElementChild;
+        let at = 0;
+        const fit = () => { box.style.width = word.getBoundingClientRect().width + 'px'; };
+        document.fonts.ready.then(fit);
+        addEventListener('resize', fit);
+        setInterval(() => {
+          if (document.hidden) return;
+          word.classList.add('out');
+          setTimeout(() => {
+            at = (at + 1) % kinds.length;
+            word.textContent = kinds[at];
+            word.classList.remove('out'); word.classList.add('in');
+            fit();
+            requestAnimationFrame(() => requestAnimationFrame(() => word.classList.remove('in')));
+          }, 240);
+        }, 2600);
+      })();
     </script>
   </body>
 </html>

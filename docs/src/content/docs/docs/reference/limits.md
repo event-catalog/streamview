@@ -24,12 +24,31 @@ sidebar:
 - We did not test the RabbitMQ adapter with TLS (`amqps://`).
 - There are no adapters for SNS, SQS, or EventBridge. streamview shows their icons if an event has that `broker` value.
 
+## Webhooks
+
+- The server does not check the signature of a webhook. It accepts each request that arrives at `/webhooks/NAME`.
+- The time of a webhook event is the arrival time, not the time in the body.
+- The server reads the type and the ID from the headers and the fields in [Events from webhooks](/docs/reference/event-format/#events-from-webhooks). For a different service, use the `type` query parameter.
+- We tested the webhook formats of Stripe, GitHub, GitLab, Shopify, and Slack with requests that we made. We did not test with webhooks that these services sent.
+- The server gives no HTTPS. A service that needs an HTTPS address needs a tunnel or a proxy.
+
+## Archives and plain JSON records
+
+- streamview does not connect to S3 or to a different object store. A command such as `aws s3 cp` gives it the objects.
+- streamview reads JSON records. It does not read Parquet, Avro, or CSV files.
+- One input can have gzip files or text files, but not the two kinds together.
+- With `--sort`, the server keeps the full input in memory until the input ends.
+- Without `--sort`, an event that is more than 1.5 seconds out of time sequence goes to an incorrect time. See [Time and sequence of events](/docs/explanation/time-and-sequence/).
+- We tested the S3 steps with MinIO and the `aws` command. We did not test them with Amazon S3.
+- `streamview serve` reads one file or one command. A second source must use `POST /events` or a webhook address.
+- Each different value of the type field is one lane. A field that has hundreds of values, such as a log message, gives hundreds of lanes.
+
 ## Size
 
 - Without `--keep`, the server never deletes events. The memory and the SQLite file become larger with time.
 - The browser keeps all events in memory.
 - **Export events** saves a maximum of 100,000 events to one file.
-- **Export events** does not show in the mock day, which is `streamview` without a command.
+- **Export events** does not show in the mock day, which is `streamview day`.
 - With many stored Kafka messages, the first read takes some minutes.
 - The adapters hold a maximum of 2 million old messages while they sort them by time.
 

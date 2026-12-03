@@ -7,8 +7,9 @@ sidebar:
 
 Use `streamview serve` when your events do not come from Kafka, NATS, or RabbitMQ.
 
-Each event must be a JSON object that has the fields `id`, `source`, and `type`.
-See [Event format](/docs/reference/event-format/) for all fields.
+Each line of the input is one JSON object: a CloudEvent, or a plain JSON record.
+A CloudEvent has the fields `id`, `source`, and `type`. See [Event format](/docs/reference/event-format/) for all fields.
+streamview makes an event from a plain JSON record. See [Show plain JSON records](#show-plain-json-records).
 
 ## Send events from a file
 
@@ -28,6 +29,7 @@ my-program | streamview serve - --open
 ```
 
 The program must print one event on each line.
+See [Show events from any command](/docs/how-to/show-events-from-any-command/) for a log file, a container, a database table, and an HTTP API.
 
 ## Send events with HTTP
 
@@ -47,6 +49,28 @@ The answer gives the number of events that streamview accepted and rejected:
 {"accepted":1,"rejected":0}
 ```
 
+## Show plain JSON records
+
+A plain JSON record is a JSON object that is not a CloudEvent, for example a line of a log or of an archive.
+Tell streamview which fields of the record to use:
+
+```
+streamview serve records.jsonl --type-field eventType --time-field occurredAt --correlation-field orderId --open
+```
+
+| Option | The field that it gives |
+|---|---|
+| `--type-field` | The kind of event. Each kind is one lane. |
+| `--time-field` | The time of the event. |
+| `--correlation-field` | The ID that connects the events of one order. |
+
+- Use a period to go into an object, as in `metadata.timestamp`.
+- Use `--type TEXT` to give one type to all records.
+- The file can be a gzip file.
+- If the records are not in time sequence, add `--sort`. The page then shows the events when streamview reaches the end of the file.
+
+The same options apply to the records that you send to `POST /events`.
+
 ## Keep the events in a different file
 
 streamview stores each event in a SQLite file. The default file is `streamview.db` in the current directory.
@@ -57,6 +81,9 @@ Open pages connect again automatically.
 
 ## Related
 
+- [Show events from any command](/docs/how-to/show-events-from-any-command/)
+- [Show events from an S3 bucket](/docs/how-to/show-events-from-s3/)
+- [Show webhooks](/docs/how-to/show-webhooks/)
 - [Event format](/docs/reference/event-format/)
 - [HTTP endpoints](/docs/reference/http-endpoints/)
 - [Make test events](/docs/how-to/make-test-events/)

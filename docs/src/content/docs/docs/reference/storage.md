@@ -7,7 +7,7 @@ sidebar:
 
 ## Where the data is
 
-| Data | `kafka`, `nats`, `serve` | With `--read-only` | `demo` | `streamview` with no command |
+| Data | `kafka`, `nats`, `serve` | With `--read-only` | `demo` | `streamview day` |
 |---|---|---|---|---|
 | Events | In the SQLite file | In the SQLite file | In a temporary file | Not stored |
 | Sets, colors, pins, the lane sequence, and notes | In the SQLite file. All users of the server see them. | In the browser of each user | In the temporary file. With `--public`, in the browser of each user. | In the browser of each user |

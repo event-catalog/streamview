@@ -6,27 +6,28 @@ sidebar:
 ---
 
 ```
-streamview [COMMAND] [OPTIONS]
+streamview COMMAND [OPTIONS]
 ```
 
 | Command | What it shows |
 |---|---|
-| [`streamview`](#streamview) | One full day of mock data. This view is not live. |
 | [`streamview demo`](#streamview-demo) | A mock order system that makes events continuously. |
+| [`streamview day`](#streamview-day) | One full day of mock data. This view is not live. |
 | [`streamview kafka`](#streamview-kafka) | Kafka topics. |
 | [`streamview nats`](#streamview-nats) | NATS subjects and JetStream streams. |
 | [`streamview rabbitmq`](#streamview-rabbitmq) | RabbitMQ exchanges. |
+| [`streamview webhooks`](#streamview-webhooks) | The webhooks that other services send to the server. |
 | [`streamview serve`](#streamview-serve) | Events from a file, from standard input, or from HTTP. |
 | [`streamview mock`](#streamview-mock) | Nothing. It prints mock events. |
 | [`streamview update`](#streamview-update) | Nothing. It gets the latest version. |
 
-`streamview --help` and `streamview -h` print a summary. An unknown command prints the same summary.
+`streamview` with no command prints a summary of the commands. `streamview --help`, `streamview -h`, and an unknown command print the same summary.
 
 `streamview --version` and `streamview -V` print the version.
 
 ## Options for all commands that show a page
 
-These options work with `streamview`, `demo`, `kafka`, `nats`, `rabbitmq`, and `serve`.
+These options work with `day`, `demo`, `kafka`, `nats`, `rabbitmq`, `webhooks`, and `serve`.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -37,18 +38,18 @@ These options work with `streamview`, `demo`, `kafka`, `nats`, `rabbitmq`, and `
 
 If there is no `--host` option, the server uses the `STREAMVIEW_HOST` environment variable.
 
-`demo`, `kafka`, and `nats` open the browser automatically, if the host is `127.0.0.1`.
+`demo`, `kafka`, `nats`, `rabbitmq`, and `webhooks` open the browser automatically, if the host is `127.0.0.1`.
 `streamview` and `serve` open the browser only with `--open`.
 The server opens the browser with `open` on macOS, and with `xdg-open` on other systems.
 
-## Options for demo, kafka, nats, and serve
+## Options for demo, kafka, nats, rabbitmq, webhooks, and serve
 
 | Option | Default | What it does |
 |---|---|---|
 | `--keep SECONDS` | `0` | Deletes events that are older than this number of seconds, by event time. With `0`, the server keeps all events. |
 | `--read-only` | | Refuses new events from HTTP, and refuses changes to sets, colors, pins, and notes. The page keeps those in the browser. |
 
-## streamview
+## streamview day
 
 Shows one full day of mock data, approximately 5 million events. The browser makes the data. The view is not live.
 
@@ -162,6 +163,25 @@ The queue of the adapter keeps a maximum of 100,000 messages. If the adapter is 
 The adapter looks for new exchanges and routing keys at intervals of 10 seconds.
 If the connection closes, the adapter connects again.
 
+## streamview webhooks
+
+```
+streamview webhooks [OPTIONS]
+```
+
+Starts a server that accepts webhooks at `POST /webhooks/NAME`, and makes one event from each webhook.
+See [POST /webhooks/NAME](/docs/reference/http-endpoints/#post-webhooksname) and [Events from webhooks](/docs/reference/event-format/#events-from-webhooks).
+
+This command does not need Node.js. It also accepts events at `POST /events`.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--correlation-field NAME[,NAME]` | | Gives the fields of the body that have the correlation ID. A period goes into an object: `data.object.id`. The server uses the first field that the body has. |
+| `--db PATH` | `streamview.db` | Gives the SQLite file. |
+
+The other commands that store events also accept webhooks: `demo`, `kafka`, `nats`, `rabbitmq`, and `serve`.
+With these commands, `--correlation-field` applies to the webhooks also.
+
 ## streamview serve
 
 ```
@@ -169,11 +189,25 @@ streamview serve [FILE|-] [OPTIONS]
 ```
 
 Reads events from `FILE`, with one JSON object on each line. With `-`, it reads from standard input.
-With or without a file, it also accepts events at `POST /events`.
+With or without a file, it also accepts events at `POST /events` and webhooks at `POST /webhooks/NAME`.
+
+A JSON object can be a CloudEvent or a plain JSON record. The server makes an event from each plain JSON record.
+See [Events from plain JSON records](/docs/reference/event-format/#events-from-plain-json-records).
+The input can be a gzip file, or two or more gzip files one after the other.
 
 | Option | Default | What it does |
 |---|---|---|
+| `--type-field NAME[,NAME]` | | Gives the fields of a plain JSON record that have the event type. The server uses the first field that the record has. |
+| `--type TEXT` | | Gives one event type to all plain JSON records. |
+| `--time-field NAME[,NAME]` | | Gives the fields of a plain JSON record that have the time. The server uses the first field that it can read. |
+| `--correlation-field NAME[,NAME]` | | Gives the fields of a plain JSON record that have the correlation ID. It applies to webhooks also. |
+| `--sort` | | Holds all events until the end of the input, and then puts them in time sequence. Use it for an input that is not in time sequence. |
 | `--db PATH` | `streamview.db` | Gives the SQLite file. |
+
+In a field name, a period goes into an object: `metadata.timestamp`.
+The field options apply to `FILE`, to standard input, and to `POST /events`.
+
+With `--sort`, the page shows no events until the input ends. Do not use it with a program that does not stop.
 
 ## streamview mock
 

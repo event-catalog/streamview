@@ -24,6 +24,9 @@ If two channels have the same name, each lane also shows the topic, the subject,
 If the view contains no events, the timeline shows **No events in this range**, or **No events match these filters**.
 The button **Zoom out to all events** does the same as **All** in the menu of the time range button.
 
+**All** goes from the first event to the current time. If the events are old, as from an archive, **All** ends at the last event.
+Events are old when two conditions are true. The last event is more than 1 hour before now. The time from the last event to now is longer than the time from the first event to the last.
+
 ## Colors
 
 | Color | Meaning |
@@ -66,6 +69,8 @@ Below these parts, at the right, are four controls:
 | Open an event | Click a thin mark. |
 | Go to a different event of the order | Click a step in the trace. |
 | Go to the next event or the previous event of the order | Click an arrow above the trace. |
+| Copy all events of the order | Click **Copy** above the trace. The clipboard gets one JSON array, with the events in time sequence. |
+| Copy a link to the order | Click **Share** above the trace. The link opens the page with the full trace in view and the same event open. The link has no set and no filters. |
 | Add a filter from an event | Click an underlined value in the JSON. |
 | Copy the event | Click **Copy JSON**. |
 | Change the width of the panel | Drag the left edge of the panel. |
@@ -114,7 +119,7 @@ For a flagged event, the panel lists each difference from the usual shape, one o
 The JSON shows a mark at each field that is different, with a warning icon at the end of the line.
 Move the pointer over the icon to read the difference. A missing field is only in the list.
 
-With the mock day (`streamview` with no command), the labels are **Conforms to schema** and **Schema violation**.
+With the mock day (`streamview day`), the labels are **Conforms to schema** and **Schema violation**.
 
 ## Filter names
 

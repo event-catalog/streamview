@@ -22,6 +22,7 @@ It gives the two rules for all documentation text: ASD-STE100 and Diátaxis.
 | `src/llms.ts` | The text of `/llms.txt` and `/llms-full.txt`, for AI assistants. The pages come from the documentation. Keep the summary at the top true. |
 | `src/components/ReadDiagram.astro` | The diagram at the top of each "Connect to ..." page. Its labels must be true for the current code. |
 | `src/site.ts` | The project name and the links that all pages use. |
+| `src/example-orders.ts`, `src/pages/examples/orders.jsonl.ts` | The example file of the tutorial "Send JSON records to streamview". The server makes it for each request, so its times are current. It is the one route that is not a static file, and it is why the site has the Vercel adapter. |
 
 ## Commands
 
@@ -38,3 +39,12 @@ Manage it with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 ## Astro
 
 Full documentation: https://docs.astro.build and https://starlight.astro.build
+
+## The prompt button for AI coding agents
+
+Each how-to guide shows a button below its title: "Copy a prompt for your agent".
+The prompt tells the agent to read the Markdown of the page and to do its steps. `src/components/PageTitle.astro` makes it.
+
+- Each page is also available as Markdown, at its address with `.md` at the end. `src/pages/docs/[...slug].md.ts` makes these files.
+- Put `agent: false` in the frontmatter of a how-to guide for a task that a person does in the browser, for example to write a note.
+- Put `agent: true` in the frontmatter to add the button to a page of a different kind.

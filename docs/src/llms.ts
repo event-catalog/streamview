@@ -13,7 +13,7 @@ const KINDS = [
 export const SUMMARY = [
   `# ${SITE.name}`,
   '',
-  '> streamview shows the messages of Kafka topics, NATS subjects, and RabbitMQ exchanges on a live timeline in the browser. It is open source (Apache-2.0), it is made by EventCatalog, and it only reads.',
+  '> streamview shows the events of a system on a live timeline in the browser: the messages of Kafka topics, NATS subjects, and RabbitMQ exchanges, webhooks, and the JSON output of each command. The data does not need a special format. It is open source (Apache-2.0), and it is made by EventCatalog.',
   '',
   '- streamview is one program for macOS and Linux. There is also a container image. The Kafka, NATS, and RabbitMQ commands need Node.js.',
   `- Install: \`${SITE.install}\``,
@@ -21,7 +21,10 @@ export const SUMMARY = [
   '- Kafka: `streamview kafka --brokers localhost:9092`',
   '- NATS: `streamview nats --servers localhost:4222`',
   '- RabbitMQ: `streamview rabbitmq --url amqp://localhost`',
-  '- A file or a different program: `my-program | streamview serve -`, with one CloudEvent on each line.',
+  '- Webhooks: `streamview webhooks`. Give each service the address `/webhooks/NAME`. streamview makes one event from each webhook.',
+  '- A file or a different program: `my-program | streamview serve -`, with one CloudEvent or one plain JSON record on each line.',
+  '- The output of a command that prints JSON objects, for example a log file: `tail -n +1 -f app.log | streamview serve - --type-field event --time-field ts`',
+  '- An archive in an S3 bucket: `aws s3 cp s3://my-bucket/events.json.gz - | streamview serve - --type-field eventType --time-field occurredAt --sort`',
   '- streamview does not change the offsets of Kafka consumers, and it does not take messages from the queues of other services.',
   `- Source code: ${SITE.github}`,
 ].join('\n');

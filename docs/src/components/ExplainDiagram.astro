@@ -1,0 +1,43 @@
+---
+// One diagram for a section of the page "How streamview reads without taking messages".
+// src/explain-diagrams.ts makes the drawings.
+import { diagram, type ExplainKind } from '../explain-diagrams';
+
+interface Props { kind: ExplainKind }
+const { alt, viewBox, svg } = diagram(Astro.props.kind);
+---
+<figure class="explainDiagram not-content">
+  <svg viewBox={viewBox} role="img" aria-label={alt} set:html={svg} />
+</figure>
+
+<style is:global>
+  .explainDiagram { margin: 1.5rem 0 2rem; padding: 0; border: 1px solid var(--sl-color-gray-5); border-radius: 12px; background: var(--sl-color-black); overflow-x: auto; }
+  .explainDiagram svg { display: block; width: 100%; min-width: 640px; height: auto; font-family: var(--sl-font); }
+  .explainDiagram .wire { fill: none; stroke: var(--sl-color-gray-4); stroke-width: 1.25; }
+  .explainDiagram .wire.own { stroke: #3291ff; stroke-dasharray: 4 4; }
+  .explainDiagram .wire.warn { stroke: #f5a623; stroke-dasharray: 2 4; }
+  .explainDiagram .head { fill: none; stroke: var(--sl-color-gray-4); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+  .explainDiagram .head.own { stroke: #3291ff; }
+  .explainDiagram .head.warn { stroke: #f5a623; }
+  .explainDiagram .cross { fill: none; stroke: #f5a623; stroke-width: 1.75; stroke-linecap: round; }
+  .explainDiagram .rule { stroke: var(--sl-color-gray-5); stroke-width: 1; }
+  .explainDiagram .dot { fill: var(--sl-color-gray-2); }
+  .explainDiagram .dot.own { fill: #3291ff; }
+  .explainDiagram .node > rect { fill: var(--sl-color-gray-6); stroke: var(--sl-color-gray-5); }
+  .explainDiagram .node.own > rect { stroke: #3291ff; }
+  .explainDiagram .node.dashed > rect { fill: none; stroke-dasharray: 4 4; }
+  .explainDiagram .name { fill: var(--sl-color-white); font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+  .explainDiagram .sub { fill: var(--sl-color-gray-3); font-size: 12px; }
+  .explainDiagram .label { fill: var(--sl-color-gray-2); font-size: 12px; font-weight: 500; }
+  .explainDiagram .label.warn { fill: #f5a623; }
+  .explainDiagram .cell rect { fill: var(--sl-color-gray-6); stroke: var(--sl-color-gray-5); }
+  .explainDiagram .cell text { fill: var(--sl-color-gray-2); font-size: 12.5px; font-family: var(--sl-font-mono); }
+  .explainDiagram .cell.gone rect { fill: none; stroke: #f5a623; stroke-dasharray: 3 3; }
+  .explainDiagram .cell.gone text { fill: #f5a623; }
+  .explainDiagram .pill rect { fill: var(--sl-color-black); stroke: var(--sl-color-gray-4); }
+  .explainDiagram .pill.own rect { stroke: #3291ff; }
+  .explainDiagram .pill text { fill: var(--sl-color-white); font-size: 12px; font-weight: 500; }
+  .explainDiagram .notes rect { fill: var(--sl-color-gray-4); }
+  .explainDiagram .notes text, .explainDiagram .notePlain { fill: var(--sl-color-gray-2); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { .explainDiagram .dots, .explainDiagram circle.dot { display: none; } }
+</style>

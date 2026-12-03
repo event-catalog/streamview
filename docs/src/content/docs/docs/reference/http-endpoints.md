@@ -8,13 +8,14 @@ sidebar:
 The server listens on `http://localhost:4747` by default.
 There is no login and no HTTPS.
 
-All endpoints other than `/api/mode` exist only with `demo`, `kafka`, `nats`, and `serve`.
+All endpoints other than `/api/mode` exist only with `demo`, `kafka`, `nats`, `rabbitmq`, `webhooks`, and `serve`.
 
 ## Send events
 
 ### POST /events
 
 Accepts events. The body can be one event, a JSON array of events, or one event on each line.
+An event can be a CloudEvent or a plain JSON record. See [Events from plain JSON records](/docs/reference/event-format/#events-from-plain-json-records).
 
 The answer has the status `202` and this body:
 
@@ -23,6 +24,49 @@ The answer has the status `202` and this body:
 ```
 
 If the body is not UTF-8 text, the answer has the status `400`.
+
+### POST /webhooks/NAME
+
+Accepts one webhook, and makes one event from it. The body does not have to be a CloudEvent.
+`NAME` has 1 to 64 characters: letters, digits, `.`, `_`, and `-`.
+[Events from webhooks](/docs/reference/event-format/#events-from-webhooks) gives the fields of the event.
+
+| Body | The `data` of the event |
+|---|---|
+| JSON | The JSON. |
+| A form (`application/x-www-form-urlencoded`) | An object that has one text for each field. If the form has only a `payload` field with a JSON object, that object. |
+| Other text | The text. |
+| Empty | The event has no `data`. |
+
+| Query parameter | What it does |
+|---|---|
+| `type=TEXT` | Gives the type of the event. |
+| `correlation-field=NAME[,NAME]` | Gives the fields of the body that have the correlation ID. The server looks at these fields before the fields of `--correlation-field`. |
+
+The server reads a body that has a `Content-Length` header, and a body with `Transfer-Encoding: chunked`.
+
+The answer has the status `200` and this body:
+
+```
+{"accepted":true,"type":"stripe.payment_intent.succeeded","id":"evt_1"}
+```
+
+| Status | Condition |
+|---|---|
+| `400` | The body is not UTF-8 text. |
+| `403` | The server is read-only. |
+| `404` | The name is not valid, or there is no name. |
+| `405` | The request is a `GET` request that is not a verification request. |
+
+The server does not check signatures, and it does not send a webhook again.
+
+Some services send a verification request before they send webhooks. The server answers these requests, and makes no event:
+
+| Request | Answer |
+|---|---|
+| `GET /webhooks/NAME?hub.challenge=TEXT` | `TEXT` |
+| `GET /webhooks/NAME?challenge=TEXT` | `TEXT` |
+| `POST` with the JSON body `{"type":"url_verification","challenge":"TEXT"}` | `TEXT` |
 
 ## Read status
 
@@ -34,7 +78,7 @@ If the body is not UTF-8 text, the answer has the status `400`.
 
 | Field | Meaning |
 |---|---|
-| `mode` | `live` with `demo`, `kafka`, `nats`, and `serve`. `mock` with no command. |
+| `mode` | `live` with `demo`, `kafka`, `nats`, and `serve`. `mock` with `day`. |
 | `readOnly` | `true` if the server started with `--read-only` or `--public`. |
 | `demo` | `true` if the server started with `demo`. |
 | `latest` | The time of the latest event on the server, in milliseconds. `0` if there are no events. |

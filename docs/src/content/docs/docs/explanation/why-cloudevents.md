@@ -5,7 +5,8 @@ sidebar:
   order: 5
 ---
 
-streamview reads messages from different brokers. Each broker has its own form for a message.
+streamview reads messages from different brokers, webhooks from different services, and records from files. Each source has its own form.
+You do not have to send CloudEvents: streamview makes them.
 The server needs one form, so that the timeline works the same for all sources.
 
 ## What the server needs to know
@@ -35,7 +36,18 @@ Thus, when you start streamview again with the same SQLite file, the server igno
 The one fact that the adapter cannot find is the order.
 The `--correlation-field` option gives the name of the field that has it, for example `orderId`.
 
+## Webhooks and plain JSON records
+
+A webhook and a plain JSON record have no topic. The server looks for the four facts in the data.
+
+For a webhook, the name in the address and a header or a field of the body give the `type`.
+For a record, a field that you name gives the `type`, and a second field gives the `time`.
+If you name no fields, the server looks at the field names that most services use.
+
+A record has no position in a broker. Thus the server calculates the `id` from the text of the record.
+The same record always gets the same `id`, and the server ignores it when it comes again.
+
 ## What streamview does not use
 
-streamview does not examine `specversion`, and it does not validate an event against the specification.
+streamview does not use the value of `specversion`, and it does not validate an event against the specification.
 It needs only `id`, `source`, and `type`. See [Event format](/docs/reference/event-format/).

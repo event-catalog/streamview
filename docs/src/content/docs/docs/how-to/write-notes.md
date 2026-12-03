@@ -2,7 +2,8 @@
 title: Write notes for your team
 description: Put a note at one time on the timeline, so that a different person can find what you saw.
 sidebar:
-  order: 9
+  order: 12
+agent: false
 ---
 
 A note marks one time on the timeline. It shows as a small flag at the top, and a ring on its lane.

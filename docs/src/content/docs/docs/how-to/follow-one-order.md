@@ -2,7 +2,8 @@
 title: Follow one order
 description: See all events that have the same correlation ID, from an event on the timeline or from the ID.
 sidebar:
-  order: 7
+  order: 10
+agent: false
 ---
 
 An order is a group of events that have the same correlation ID.
@@ -36,6 +37,22 @@ The second item in the list is a `correlationid` filter. It shows only the event
 2. Click the underlined value of `correlationid` in the JSON.
 
 The timeline now shows only this order. Click the value again to remove the filter.
+
+## Copy the events of the order
+
+1. Open an event of the order.
+2. Click **Copy** above the trace.
+
+The clipboard now contains one JSON array with all events of the order, in time sequence.
+
+## Send the order to a different person
+
+1. Open an event of the order.
+2. Click **Share** above the trace. The clipboard now contains a link.
+3. Send the link to a different person.
+
+The link opens the page with the full trace in view and the same event open.
+That person must be able to connect to your server. See [Share a view](/docs/how-to/share-a-view/).
 
 ## Related
 

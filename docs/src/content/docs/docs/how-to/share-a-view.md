@@ -2,7 +2,8 @@
 title: Share a view
 description: Send a link that opens the same set, time range, filters, event, and note for a different person.
 sidebar:
-  order: 10
+  order: 13
+agent: false
 ---
 
 The address of the page always describes the current view.
@@ -16,6 +17,9 @@ It contains the set, the time range, the filters, the selected event, and the op
 4. Send the link to a different person.
 
 That person sees the same view, if they can connect to your server.
+
+To send only one order, open an event of the order and click **Share** above the trace.
+See [Follow one order](/docs/how-to/follow-one-order/#send-the-order-to-a-different-person).
 
 ## Let other computers connect
 

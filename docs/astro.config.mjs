@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import vercel from '@astrojs/vercel';
 
 // The same address is in src/site.ts.
 const github = 'https://github.com/event-catalog/streamview';
@@ -8,11 +9,14 @@ const github = 'https://github.com/event-catalog/streamview';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://streamview-app.vercel.app',
+	// All pages are static files. The adapter is for /examples/orders.jsonl only, which the
+	// server makes for each request.
+	adapter: vercel(),
 	devToolbar: { enabled: false },
 	integrations: [
 		starlight({
 			title: 'streamview',
-			description: 'streamview shows the events of your Kafka topics, NATS subjects, and RabbitMQ exchanges on a live timeline in the browser.',
+			description: 'streamview shows the events of your system on a live timeline in the browser: Kafka, NATS, RabbitMQ, webhooks, and each command that prints JSON.',
 			logo: { src: './src/assets/mark.svg', alt: '' },
 			favicon: '/favicon.svg',
 			// The image that a link to a documentation page shows. `npm run og` makes it.
@@ -28,6 +32,8 @@ export default defineConfig({
 			customCss: ['./src/styles/docs.css'],
 			components: {
 				SiteTitle: './src/components/DocsSiteTitle.astro',
+				// The title, and the button that copies a prompt for an AI coding agent.
+				PageTitle: './src/components/PageTitle.astro',
 				// Dark is the default theme, with one button for light.
 				ThemeProvider: './src/components/ThemeProvider.astro',
 				ThemeSelect: './src/components/ThemeSelect.astro',

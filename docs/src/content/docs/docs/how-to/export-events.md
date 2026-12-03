@@ -2,7 +2,7 @@
 title: Export events to a file
 description: Save the events that the page shows to a file, and send them to a different streamview or to your service.
 sidebar:
-  order: 11
+  order: 14
 ---
 
 You need a streamview page that shows events from a broker, a file, HTTP, or `streamview demo`.

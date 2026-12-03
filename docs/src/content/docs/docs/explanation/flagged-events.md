@@ -48,5 +48,5 @@ Thus use a flag as a sign of where to look. To validate events against a schema,
 
 ## The mock day is different
 
-`streamview` with no command shows one day of mock data.
+`streamview day` shows one day of mock data.
 In that mode, a flagged event does not agree with the schema of the mock data, and the page uses the words "schema violation".

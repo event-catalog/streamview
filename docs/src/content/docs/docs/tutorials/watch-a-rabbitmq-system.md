@@ -2,7 +2,7 @@
 title: Watch a RabbitMQ system
 description: Start a small bike-rental system on a real RabbitMQ server, follow one booking, and see the messages that go directly to a queue.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 In this tutorial, you start a small bike-rental system that uses a real RabbitMQ server.

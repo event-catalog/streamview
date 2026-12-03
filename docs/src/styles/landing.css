@@ -125,6 +125,12 @@ body { margin: 0; background: var(--bg); }
 .eyebrow > span { white-space: nowrap; padding: 2px 8px; border-radius: 999px; color: var(--bg); background: var(--ink); font-size: 11px; font-weight: 600; letter-spacing: 0.01em; }
 .eyebrow svg { color: var(--soft); }
 .hero h1 { max-width: 900px; margin-top: 24px; font-size: 64px; font-weight: 560; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; }
+/* The word of the headline that changes: event, message, webhook, and more. It has a line
+   below it, so that the eye sees which word it is. */
+.swap { display: inline-block; vertical-align: bottom; white-space: nowrap; transition: width 320ms cubic-bezier(0.215, 0.61, 0.355, 1); }
+.swapWord { display: inline-block; padding-bottom: 0.04em; background: linear-gradient(var(--soft), var(--soft)) 0 100% / 100% 2px no-repeat; transition: opacity 220ms ease, transform 220ms ease; }
+.swapWord.out { opacity: 0; transform: translateY(-0.18em); }
+.swapWord.in { opacity: 0; transform: translateY(0.18em); transition: none; }
 .lede { max-width: 680px; margin-top: 22px; color: var(--muted); font-size: 18px; line-height: 1.55; text-wrap: pretty; }
 .heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 30px; }
 /* The button that copies a prompt for an AI coding agent, as on the EventCatalog website. */
@@ -238,6 +244,9 @@ a:hover .textLink span, .textLink:hover span { transform: translateX(2px); }
 .source { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 28px 28px 30px; border-bottom: 1px solid var(--line); transition: background-color 150ms ease; }
 .source:nth-child(odd) { border-right: 1px solid var(--line); }
 .source:nth-last-child(-n + 2) { border-bottom: 0; }
+/* With an odd number of sources, the last one uses the full width, and only it has no line below. */
+.source:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+.source:nth-last-child(2):nth-child(even) { border-bottom: 1px solid var(--line); }
 .source:hover { background: var(--surface); }
 .sourceHead { display: flex; align-items: center; gap: 12px; }
 .source p { color: var(--muted); font-size: 15px; line-height: 1.55; }
@@ -294,6 +303,9 @@ a:hover .textLink span, .textLink:hover span { transform: translateX(2px); }
   .nav, .btnGhost { display: none; }
   .heroRail { padding: 64px 20px 40px; }
   .hero h1 { font-size: 40px; }
+  /* On a small screen the word has a line of its own, so that the lines do not change. */
+  .headBreak { display: none; }
+  .swap { display: block; }
   .lede { font-size: 17px; }
   .sceneTabs { grid-template-columns: 1fr; }
   .sceneTab { display: none; border-left: 0 !important; }

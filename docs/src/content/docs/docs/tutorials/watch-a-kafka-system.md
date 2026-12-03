@@ -2,7 +2,7 @@
 title: Watch a Kafka system
 description: Start an example order system on a real broker, follow one order across its topics, and start a fault.
 sidebar:
-  order: 2
+  order: 3
 ---
 
 In this tutorial, you start a small order system that uses a real broker.

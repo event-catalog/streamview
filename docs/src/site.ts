@@ -1,7 +1,7 @@
 // The names and links that all pages use. Change them here only.
 export const SITE = {
   name: 'streamview',
-  tagline: 'One timeline for every event in your system.',
+  tagline: 'See every event as it happens.',
   url: 'https://streamview-app.vercel.app',
   github: 'https://github.com/event-catalog/streamview',
   eventcatalog: 'https://www.eventcatalog.dev',

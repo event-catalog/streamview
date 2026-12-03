@@ -55,6 +55,9 @@ The server puts a late event at the time of the last released event.
 The event panel shows the JSON with the original `time` field.
 `GET /api/stats` gives the number of late events.
 
+For the same reason, an archive of old events needs a store of its own. In a store that already has newer events, all events of the archive are late.
+A file is possibly not in time sequence. Then `streamview serve --sort` holds all events until the end of the file, and releases them in time sequence.
+
 ## Events from the future
 
 An event can have a time that is after the current time. A small difference is usual, because clocks are not equal.

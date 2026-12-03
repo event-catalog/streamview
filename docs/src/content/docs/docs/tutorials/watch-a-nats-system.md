@@ -2,7 +2,7 @@
 title: Watch a NATS system
 description: Start an example food-delivery system on a real NATS server with JetStream, and follow one order.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 In this tutorial, you start a small food-delivery system that uses a real NATS server with JetStream.
