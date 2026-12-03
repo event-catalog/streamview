@@ -4,7 +4,7 @@ Guidance for AI coding agents that work in this repository.
 
 ## The project
 
-streamview shows events from Kafka, NATS, RabbitMQ, a file, or HTTP on a timeline in the browser.
+streamview shows events from Kafka, NATS, RabbitMQ, webhooks, a file, or HTTP on a timeline in the browser.
 
 | Directory | What it contains |
 | --- | --- |

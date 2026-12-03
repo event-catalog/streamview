@@ -23,6 +23,10 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Later
 
+- [ ] **A command that reads an S3 bucket itself** (`streamview s3`): the objects below a prefix, in sequence, and new objects when they arrive.
+- [ ] **Archives: test with Amazon S3**, and with the files of Amazon Data Firehose and a Kafka Connect S3 sink.
+- [ ] **Webhooks: check signatures.** Give streamview the secret of a service, and it refuses a webhook that has a bad signature.
+- [ ] **Webhooks: test with real deliveries** from Stripe, GitHub, GitLab, Shopify, and Slack.
 - [ ] **RabbitMQ: history from streams.** A RabbitMQ stream keeps its messages. streamview can read them from the start, as it does for Kafka.
 - [ ] **A program for Windows.** Today there are programs for macOS and Linux, and a container image.
 - [ ] **Installation with Homebrew.**
@@ -30,6 +34,8 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Done
 
+- Not released yet: plain JSON records for `streamview serve` (`--type-field`, `--time-field`, `--correlation-field`, `--sort`, and gzip files), with the steps for an archive in an S3 bucket, a log file, a container, a database table, and an HTTP API. A tutorial uses an example file from the website.
+- Not released yet: webhooks (`streamview webhooks`, and `POST /webhooks/NAME` on each server that stores events).
 - 0.1.5: TLS and a login for Kafka, the export of events to a file, a light theme, lanes that you can move, and a simpler toolbar.
 - 0.1.4: RabbitMQ (`streamview rabbitmq`).
 - 0.1.3: CloudEvents in binary mode for Kafka and NATS, and `--correlation-key` for Kafka.

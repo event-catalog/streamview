@@ -11,8 +11,10 @@
 
 mod ingest;
 mod producer;
+mod record;
 mod time;
 mod update;
+mod webhook;
 
 use ingest::{Ingest, Released, Stored};
 use rusqlite::{params, Connection, OpenFlags};
@@ -22,7 +24,7 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 
@@ -106,13 +108,26 @@ START HERE
                --management URL  --no-management
                --correlation-field NAME  --type-prefix TEXT  --db PATH
 
+  streamview webhooks
+      Show the webhooks that other services send to you. Opens the browser.
+      Give each service its own address:  POST /webhooks/NAME  (for example /webhooks/stripe).
+      streamview makes one event of each webhook, with the type from its headers or body.
+      Options: --correlation-field NAME[,NAME]  --db PATH
+      A service on the internet needs a public address: use a tunnel, or --host 0.0.0.0.
+      streamview does not check signatures. Each server that stores events takes webhooks.
+
 OTHER COMMANDS
-  streamview
+  streamview day
       One full mock day (about 5 million events), not live.
 
   streamview serve [FILE|-] [--db PATH]
-      Ingest CloudEvents (one JSON object per line) from FILE or standard input (-),
+      Ingest events (one JSON object per line) from FILE or standard input (-),
       and from HTTP:  POST /events  with one event, a JSON array, or one per line.
+      A line can be a CloudEvent or a plain JSON record, as in an archive from an S3
+      bucket. FILE can be a gzip file. For plain records, name the fields:
+      Options: --type-field NAME  --type TEXT  --time-field NAME
+               --correlation-field NAME   (NAME can be a.b.c, or a list: one,two)
+               --sort   hold all events to the end of the input, then put them in time order
       Events are stored in SQLite (default ./streamview.db) and reloaded on restart.
 
   streamview mock [--rate ORDERS_PER_SECOND] [--backfill SECONDS] [--once]
@@ -129,7 +144,7 @@ FOR ALL COMMANDS THAT SHOW A PAGE
   --host ADDR   default 127.0.0.1 (this computer only)
   --open        open the browser      --no-open   do not open the browser
 
-FOR demo, kafka, nats AND serve
+FOR demo, kafka, nats, rabbitmq, webhooks AND serve
   --keep SECONDS   delete events older than this (by event time). Default: keep all.
   --read-only      visitors cannot send events, or save sets, colours, pins or notes;
                    the page keeps those in each visitor's own browser instead.
@@ -146,6 +161,8 @@ struct Request {
     method: String,
     path: String,
     query: String,
+    /// All headers, with the names in lower case. A webhook says what it is in them.
+    headers: Vec<(String, String)>,
     body: Vec<u8>,
     /// Does the browser accept a gzip answer?
     gzip: bool,
@@ -159,6 +176,29 @@ const MAX_BODY: usize = 64 << 20;
 static READ_ONLY: AtomicBool = AtomicBool::new(false);
 /// Set by `demo`, so the page can say that the data is made up.
 static DEMO: AtomicBool = AtomicBool::new(false);
+/// From `--type-field`, `--time-field` and `--correlation-field`: where a plain JSON record
+/// or the body of a webhook says what it is. See record.rs and webhook.rs.
+static MAPPING: OnceLock<record::Mapping> = OnceLock::new();
+
+/// Reads a body that comes in pieces, each with its length before it (`Transfer-Encoding:
+/// chunked`). Some programs send a webhook this way.
+fn read_chunked(reader: &mut impl BufRead) -> Option<Vec<u8>> {
+    let mut body = Vec::new();
+    loop {
+        let mut line = String::new();
+        reader.read_line(&mut line).ok()?;
+        let size = usize::from_str_radix(line.trim().split(';').next()?.trim(), 16).ok()?;
+        if body.len() + size > MAX_BODY {
+            return None;
+        }
+        let mut piece = vec![0; size + 2];   // the piece, and the line end after it
+        reader.read_exact(&mut piece).ok()?;
+        if size == 0 {
+            return Some(body);
+        }
+        body.extend_from_slice(&piece[..size]);
+    }
+}
 
 fn read_request(stream: &TcpStream) -> Option<Request> {
     let mut reader = BufReader::new(stream.try_clone().ok()?);
@@ -168,6 +208,7 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
     let (method, target) = (parts.next()?.to_string(), parts.next()?.to_string());
 
     let (mut length, mut gzip, mut if_none_match) = (0, false, None);
+    let (mut headers, mut chunked, mut waits) = (Vec::new(), false, false);
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header).ok()? <= 2 {
@@ -180,7 +221,12 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
                 gzip = value.split(',').any(|part| part.trim().split(';').next() == Some("gzip"));
             } else if name.eq_ignore_ascii_case("if-none-match") {
                 if_none_match = Some(value.trim().to_string());
+            } else if name.eq_ignore_ascii_case("transfer-encoding") {
+                chunked = value.to_ascii_lowercase().contains("chunked");
+            } else if name.eq_ignore_ascii_case("expect") {
+                waits = value.trim().eq_ignore_ascii_case("100-continue");
             }
+            headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
         }
     }
     if length > MAX_BODY {
@@ -190,10 +236,22 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
     // A read-only server refuses every request that has a body, so it does not read one.
     // The one exception is an export: its body is a list of numbers, of a limited length.
     let export = path == "/api/export" && length <= EXPORT_MAX * 12;
-    let mut body = vec![0; if READ_ONLY.load(Ordering::Relaxed) && !export { 0 } else { length }];
-    reader.read_exact(&mut body).ok()?;
+    let refuses = READ_ONLY.load(Ordering::Relaxed) && !export;
+    if waits && !refuses && (length > 0 || chunked) {
+        // The sender waits for a sign before it sends a large body.
+        let _ = (&*stream).write_all(b"HTTP/1.1 100 Continue\r\n\r\n");
+    }
+    let body = if refuses {
+        Vec::new()
+    } else if chunked {
+        read_chunked(&mut reader)?
+    } else {
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).ok()?;
+        body
+    };
 
-    Some(Request { method, path: path.to_string(), query: query.to_string(), body, gzip, if_none_match })
+    Some(Request { method, path: path.to_string(), query: query.to_string(), headers, body, gzip, if_none_match })
 }
 
 fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
@@ -272,6 +330,8 @@ struct Live {
     /// One connection for all requests that only read. To open a connection for each
     /// request costs more than the read itself.
     reader: Mutex<Connection>,
+    /// How many times each plain record was seen, by a hash of its text. See record.rs.
+    records: Mutex<std::collections::HashMap<u64, u32>>,
 }
 
 /// The frames, and how many times old events were dropped from them. After a drop the
@@ -297,12 +357,35 @@ impl Live {
     /// Takes one event, a JSON array of events, or one event per line.
     /// Returns (accepted, rejected).
     fn take(&self, text: &str) -> (u32, u32) {
+        self.take_from(text, None)
+    }
+
+    /// As `take`. With an `origin` (a file name, `stdin` or `events`), a line that is JSON
+    /// but not a CloudEvent is a plain record, and becomes an event: see record.rs.
+    fn take_from(&self, text: &str, origin: Option<&str>) -> (u32, u32) {
         let text = text.trim();
         let mut ingest = self.ingest.lock().unwrap();
         let (mut accepted, mut rejected) = (0, 0);
-        let mut accept = |ingest: &mut Ingest, event: &str| match ingest.accept(event) {
-            Ok(()) => accepted += 1,
-            Err(_) => rejected += 1,
+        let mut accept = |ingest: &mut Ingest, event: &str| {
+            if ingest.accept(event).is_ok() {
+                accepted += 1;
+                return;
+            }
+            let wrapped = origin.and_then(|origin| record::wrap(event, origin, MAPPING.get_or_init(record::Mapping::default), &mut self.records.lock().unwrap()));
+            match wrapped {
+                Some(events) => {
+                    // The line was counted as one event that was refused. It is neither.
+                    ingest.stats.received -= 1;
+                    ingest.stats.rejected -= 1;
+                    for event in &events {
+                        match ingest.accept(event) {
+                            Ok(()) => accepted += 1,
+                            Err(_) => rejected += 1,
+                        }
+                    }
+                }
+                None => rejected += 1,
+            }
         };
         match serde_json::from_str::<Vec<serde_json::Value>>(text) {
             Ok(events) if text.starts_with('[') => events.iter().for_each(|event| accept(&mut ingest, &event.to_string())),
@@ -593,12 +676,37 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
         },
         ("POST", "/events") => match std::str::from_utf8(&request.body) {
             Ok(text) => {
-                let (accepted, rejected) = live.take(text);
+                let (accepted, rejected) = live.take_from(text, Some("events"));
                 json(stream, "202 Accepted", format!("{{\"accepted\":{accepted},\"rejected\":{rejected}}}"));
             }
             Err(_) => json(stream, "400 Bad Request", "{\"error\":\"body is not UTF-8\"}".into()),
         },
+        ("GET" | "POST", path) if path.starts_with("/webhooks/") => handle_webhook(live, request, &path["/webhooks/".len()..], stream),
         _ => respond(stream, "404 Not Found", "text/plain", b"not found"),
+    }
+}
+
+/// `POST /webhooks/NAME`: makes an event of what a service sends. See webhook.rs.
+fn handle_webhook(live: &Live, request: &Request, name: &str, stream: &mut TcpStream) {
+    let name = name.trim_end_matches('/');
+    if !webhook::valid_name(name) {
+        return json(stream, "404 Not Found", "{\"error\":\"the address of a webhook is /webhooks/NAME, where NAME has letters, digits, and . _ -\"}".into());
+    }
+    // A service that asks the address to prove itself gets its text back, and makes no event.
+    if let Some(answer) = webhook::challenge(&request.method, &request.query, &request.body) {
+        return respond(stream, "200 OK", "text/plain", answer.as_bytes());
+    }
+    if request.method != "POST" {
+        return json(stream, "405 Method Not Allowed", "{\"error\":\"send a webhook with POST\"}".into());
+    }
+    let delivery = webhook::Delivery { name, query: &request.query, headers: &request.headers, body: &request.body, correlation_fields: MAPPING.get().map_or(&[], |mapping| mapping.correlation_fields.as_slice()) };
+    match webhook::to_cloudevent(&delivery) {
+        Ok(event) => {
+            let (accepted, _) = live.take(&event);
+            let made: serde_json::Value = serde_json::from_str(&event).unwrap_or_default();
+            json(stream, "200 OK", serde_json::json!({ "accepted": accepted == 1, "type": made["type"], "id": made["id"] }).to_string());
+        }
+        Err(error) => json(stream, "400 Bad Request", serde_json::json!({ "error": error }).to_string()),
     }
 }
 
@@ -642,7 +750,7 @@ fn start_live(db_path: &str, input: Option<Input>, keep: Option<f64>) -> Result<
     let (sender, receiver) = mpsc::channel();
     let reader = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| format!("{db_path}: {error}"))?;
     let _ = reader.busy_timeout(Duration::from_secs(3));
-    let live = Arc::new(Live { ingest: Mutex::new(ingest), log: Mutex::new(Log { bytes: log, epoch: 0 }), grew: Condvar::new(), rows: Mutex::new(sender), db_path: db_path.to_string(), reader: Mutex::new(reader) });
+    let live = Arc::new(Live { ingest: Mutex::new(ingest), log: Mutex::new(Log { bytes: log, epoch: 0 }), grew: Condvar::new(), rows: Mutex::new(sender), db_path: db_path.to_string(), reader: Mutex::new(reader), records: Mutex::default() });
     let writer = live.clone();
     thread::spawn(move || store_writer(connection, receiver, writer, keep));
 
@@ -655,15 +763,20 @@ fn start_live(db_path: &str, input: Option<Input>, keep: Option<f64>) -> Result<
         }
     });
 
-    if let Some((path, reader)) = input {
+    if let Some(Input { name: path, reader, origin, sort }) = input {
         let source = live.clone();
+        // With --sort, no event comes out before the end of the input. Then all come out in
+        // time order, however the input had them.
+        source.ingest.lock().unwrap().hold = sort;
         thread::spawn(move || {
             let (mut accepted, mut rejected) = (0u64, 0u64);
+            let reader = if origin.is_some() { unzip(reader) } else { reader };
             for line in reader.lines().map_while(Result::ok) {
-                let (ok, bad) = source.take(&line);
+                let (ok, bad) = source.take_from(&line, origin.as_deref());
                 accepted += ok as u64;
                 rejected += bad as u64;
             }
+            source.ingest.lock().unwrap().hold = false;
             source.flush();
             println!("{path}: end of input, {accepted} events accepted, {rejected} rejected");
         });
@@ -672,15 +785,34 @@ fn start_live(db_path: &str, input: Option<Input>, keep: Option<f64>) -> Result<
 }
 
 /// Where events come from: a name for messages, and the lines to read.
-type Input = (String, Box<dyn BufRead + Send>);
+struct Input {
+    name: String,
+    reader: Box<dyn BufRead + Send>,
+    /// Set for a file or standard input: a line that is not a CloudEvent is then a plain
+    /// record, and this is where it says it came from.
+    origin: Option<String>,
+    /// Hold all events until the end of the input, then release them in time order.
+    sort: bool,
+}
 
-fn file_input(path: &str) -> Result<Input, String> {
+fn file_input(path: &str, sort: bool) -> Result<Input, String> {
     let reader: Box<dyn BufRead + Send> = if path == "-" {
         Box::new(BufReader::new(io::stdin()))
     } else {
         Box::new(BufReader::new(std::fs::File::open(path).map_err(|error| format!("{path}: {error}"))?))
     };
-    Ok((path.to_string(), reader))
+    let origin = if path == "-" { "stdin".to_string() } else { path.rsplit(['/', '\\']).next().unwrap_or(path).to_string() };
+    Ok(Input { name: path.to_string(), reader, origin: Some(origin), sort })
+}
+
+/// A gzip file starts with two known bytes. Archives are often compressed, and one input
+/// can be many gzip files one after the other. This waits for the first bytes of the
+/// input, so it runs on the thread that reads, not at the start.
+fn unzip(mut reader: Box<dyn BufRead + Send>) -> Box<dyn BufRead + Send> {
+    if reader.fill_buf().map_or(false, |start| start.starts_with(&[0x1f, 0x8b])) {
+        return Box::new(BufReader::new(flate2::bufread::MultiGzDecoder::new(reader)));
+    }
+    reader
 }
 
 /// Runs a program and reads events from its standard output. Its messages go to our stderr.
@@ -691,7 +823,7 @@ fn child_input(name: &str, command: &mut Command) -> Result<Input, String> {
     let mut child = command.env("STREAMVIEW_CHILD", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(|error| format!("cannot start {name}: {error}"))?;
     std::mem::forget(child.stdin.take());
     let output = child.stdout.take().expect("the child has a piped stdout");
-    Ok((name.to_string(), Box::new(BufReader::new(output))))
+    Ok(Input { name: name.to_string(), reader: Box::new(BufReader::new(output)), origin: None, sort: false })
 }
 
 /// The made-up order system, from this same binary.
@@ -758,7 +890,7 @@ fn run(args: &[String]) -> Result<(), String> {
         producer::run(number(args, "--rate", 5.0)?, number(args, "--backfill", 600.0)?, args.iter().any(|arg| arg == "--once"));
         return Ok(());
     }
-    if args.iter().any(|arg| arg == "--help" || arg == "-h") || !matches!(command, None | Some("serve" | "demo" | "kafka" | "nats" | "rabbitmq")) {
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") || !matches!(command, Some("serve" | "webhooks" | "demo" | "day" | "kafka" | "nats" | "rabbitmq")) {
         print!("{USAGE}");
         return Ok(());
     }
@@ -773,6 +905,12 @@ fn run(args: &[String]) -> Result<(), String> {
     let public = command == Some("demo") && has("--public");
     READ_ONLY.store(public || has("--read-only"), Ordering::Relaxed);
     DEMO.store(command == Some("demo"), Ordering::Relaxed);
+    let _ = MAPPING.set(record::Mapping {
+        fixed_type: flag(args, "--type").map(String::from),
+        type_fields: record::list(flag(args, "--type-field")),
+        time_fields: record::list(flag(args, "--time-field")),
+        correlation_fields: record::list(flag(args, "--correlation-field")),
+    });
     let keep_seconds: f64 = number(args, "--keep", if public { 3600.0 } else { 0.0 })?;
     let keep = (keep_seconds > 0.0).then_some(keep_seconds * 1000.0);
 
@@ -785,9 +923,11 @@ fn run(args: &[String]) -> Result<(), String> {
     let live = match command {
         Some("serve") => {
             // The input is the argument after `serve`, unless that is a flag or a flag's value.
-            let input = args.get(1).filter(|arg| !arg.starts_with("--")).map(|path| file_input(path)).transpose()?;
+            let input = args.get(1).filter(|arg| !arg.starts_with("--")).map(|path| file_input(path, has("--sort"))).transpose()?;
             Some(start_live(flag(args, "--db").unwrap_or("streamview.db"), input, keep)?)
         }
+        // Webhooks come in over HTTP, so there is nothing to read at the start.
+        Some("webhooks") => Some(start_live(flag(args, "--db").unwrap_or("streamview.db"), None, keep)?),
         Some("demo") => {
             // The demo starts clean each time: its events are made up, so there is nothing to keep.
             let db = std::env::temp_dir().join(format!("streamview-demo-{}.db", std::process::id()));
@@ -805,13 +945,14 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("kafka") => println!("streamview is live at {url}, reading Kafka  (Ctrl-C to stop)"),
         Some("nats") => println!("streamview is live at {url}, listening to NATS  (Ctrl-C to stop)"),
         Some("rabbitmq") => println!("streamview is live at {url}, listening to RabbitMQ  (Ctrl-C to stop)"),
-        Some(_) => println!("streamview is live at {url}  ·  send CloudEvents to POST {url}/events  (Ctrl-C to stop)"),
-        None => println!("streamview is running at {url} with mock data  ·  for live data, try: streamview demo  (Ctrl-C to stop)"),
+        Some("webhooks") => println!("streamview is live at {url}  ·  send webhooks to POST {url}/webhooks/NAME  (Ctrl-C to stop)"),
+        Some("serve") => println!("streamview is live at {url}  ·  send events to POST {url}/events  (Ctrl-C to stop)"),
+        _ => println!("streamview is running at {url} with mock data  ·  for live data, try: streamview demo  (Ctrl-C to stop)"),
     }
     // One line if a newer version exists. See update.rs for what it asks, and how to turn it off.
     update::notice_in_background();
     // The two start-here commands open the browser unless told not to.
-    let opens = has("--open") || (matches!(command, Some("demo" | "kafka" | "nats" | "rabbitmq")) && !has("--no-open") && host == "127.0.0.1");
+    let opens = has("--open") || (matches!(command, Some("demo" | "webhooks" | "kafka" | "nats" | "rabbitmq")) && !has("--no-open") && host == "127.0.0.1");
     if opens {
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         let _ = Command::new(opener).arg(&url).spawn();

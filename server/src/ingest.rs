@@ -156,6 +156,9 @@ pub struct Ingest {
     order: u64,
     next_seq: u32,
     pub stats: Stats,
+    /// While set, no event is released: an input that is not in time order is read to its
+    /// end first, and then all its events come out in order.
+    pub hold: bool,
 }
 
 /// What a release produced: frames for the browsers and rows for the store.
@@ -224,13 +227,16 @@ impl Ingest {
 
     /// True when events have been waiting with nothing new arriving to push them out.
     pub fn is_idle_with_backlog(&self) -> bool {
-        !self.buffer.is_empty() && self.arrived.map_or(false, |at| at.elapsed().as_secs_f64() * 1000.0 > REORDER_MS)
+        !self.hold && !self.buffer.is_empty() && self.arrived.map_or(false, |at| at.elapsed().as_secs_f64() * 1000.0 > REORDER_MS)
     }
 
     /// Releases events in time order. Without `all`, the newest are kept back in case
     /// earlier ones are still on their way.
     pub fn release(&mut self, all: bool) -> Released {
         let mut released = Released::default();
+        if self.hold && !all {
+            return released;
+        }
         while self.buffer.peek().map_or(false, |pending| all || pending.time <= self.newest - REORDER_MS) {
             let pending = self.buffer.pop().unwrap();
             let seq = self.next_seq;
@@ -244,7 +250,7 @@ impl Ingest {
     pub fn forget(&mut self) {
         let buffer = std::mem::take(&mut self.buffer);
         // `released` starts again at zero: the replay moves it back up to the last stored event.
-        *self = Ingest { buffer, newest: self.newest, latest: self.latest, arrived: self.arrived, order: self.order, next_seq: self.next_seq, stats: self.stats, ..Ingest::default() };
+        *self = Ingest { buffer, newest: self.newest, latest: self.latest, arrived: self.arrived, order: self.order, next_seq: self.next_seq, stats: self.stats, hold: self.hold, ..Ingest::default() };
     }
 
     /// Re-applies a stored event at startup. Returns its frames only.

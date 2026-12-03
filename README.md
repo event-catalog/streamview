@@ -19,8 +19,9 @@
 
 ## streamview
 
-streamview shows the events of your system on a timeline in your browser.
-It reads Kafka topics, NATS subjects, RabbitMQ exchanges, a file, or HTTP. Each channel is one row, and the timeline updates while events arrive.
+streamview shows your events on a live timeline in your browser.
+It reads messages from Kafka, NATS, and RabbitMQ, accepts webhooks, and reads anything that prints JSON: a log file, a container, a database table, or an API.
+Your data does not need a special format. Each channel is one row, and the timeline updates while events arrive.
 
 streamview only reads. It does not take messages from your services.
 
@@ -57,11 +58,13 @@ streamview tells you when there is one. To stop that check, set `STREAMVIEW_NO_U
 streamview kafka --brokers localhost:9092    # each topic is one row
 streamview nats --servers localhost:4222     # each subject is one row
 streamview rabbitmq --url amqp://localhost   # each routing key is one row
-my-program | streamview serve -              # one CloudEvent on each line
+streamview webhooks                          # webhooks, at /webhooks/NAME
+my-program | streamview serve -              # one JSON object on each line
 ```
 
 The `kafka`, `nats`, and `rabbitmq` commands need Node.js.
-If a message is not a CloudEvent, streamview puts it in one. The topic, the subject, or the routing key becomes the event type.
+Your data does not need a special format. streamview makes an event from each message, webhook, or JSON record.
+A topic, a webhook header, or a field that you name gives the event type.
 
 <p align="center">
   <img src=".github/assets/trace.png" alt="The streamview page with one event open. A blue line joins the events of one order across four rows. A panel shows the trace and the JSON of the event." width="100%">

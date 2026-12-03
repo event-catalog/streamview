@@ -205,6 +205,8 @@
   .meta dd { margin: 0; font: 13px var(--mono); overflow-wrap: anywhere; }
   .trace { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
   .trace li + li { border-top: 1px solid var(--border); }
+  .trace-tools { display: inline-flex; align-items: center; gap: 6px; }
+  .trace-tools .trace-walk { margin-left: 6px; }
   .trace-walk { display: inline-flex; align-items: center; gap: 4px; }
   .trace-walk .at { margin-right: 6px; font: 12px var(--mono); letter-spacing: 0; color: var(--faint); font-variant-numeric: tabular-nums; }
   .m-body h3 .trace-walk button { width: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
@@ -646,6 +648,8 @@ const BROKERS = {
   nats: { label: "NATS subject", viewBox: "0 0 24 24", scale: 0.58, path: "M12.004 0H.404v18.807h9.938l1.714 1.602v-.026L15.966 24v-5.193h7.63V0H12.003zm7.578 14.45H15.38L6.898 6.519v7.93H4.116V4.376h4.349l8.344 7.784V4.375h2.773V14.45z" },
   eventbridge: { label: "EventBridge bus", viewBox: "0 0 64 64", scale: 1.0, path: "M43.262 52c-1.566 0-2.84-1.264-2.84-2.818s1.274-2.818 2.84-2.818 2.839 1.264 2.839 2.818S44.827 52 43.26 52m-6.718-13H28.4l-4.072-7 4.072-7h8.144l4.072 7zM22.746 17.636c-1.566 0-2.84-1.264-2.84-2.818S21.18 12 22.746 12s2.84 1.264 2.84 2.818-1.275 2.818-2.84 2.818m20.516 26.728c-.542 0-1.055.109-1.543.272l-3.103-5.198 4.036-6.938c.18-.31.18-.69 0-1l-4.654-8c-.18-.31-.512-.5-.873-.5h-8.324l-2.777-4.651c.963-.881 1.576-2.132 1.576-3.531 0-2.656-2.177-4.818-4.854-4.818s-4.855 2.162-4.855 4.818c0 2.657 2.177 4.818 4.855 4.818.542 0 1.055-.109 1.542-.272l2.566 4.295-4.561 7.841c-.18.31-.18.69 0 1l4.653 8c.18.31.512.5.873.5h9.306c.026 0 .05-.008.075-.01l2.783 4.661c-.962.881-1.575 2.132-1.575 3.531 0 2.656 2.177 4.818 4.854 4.818s4.854-2.162 4.854-4.818c0-2.657-2.177-4.818-4.854-4.818m4.672-18.728c-1.566 0-2.84-1.264-2.84-2.818S46.367 20 47.933 20c1.564 0 2.839 1.264 2.839 2.818s-1.275 2.818-2.84 2.818m3.045.903c1.094-.884 1.809-2.214 1.809-3.721 0-2.656-2.177-4.818-4.854-4.818a4.8 4.8 0 0 0-1.8.353l-2.73-3.921c-.189-.27-.499-.432-.83-.432h-9.067v2h8.54l2.41 3.466a4.78 4.78 0 0 0-1.379 3.352c0 2.657 2.178 4.818 4.856 4.818.434 0 .848-.075 1.25-.182L51.83 32l-3.85 6.616 1.746 1 4.139-7.116c.18-.31.18-.69 0-1zM17.71 43.636c-1.566 0-2.84-1.264-2.84-2.818S16.142 38 17.708 38c1.564 0 2.839 1.264 2.839 2.818s-1.275 2.818-2.84 2.818m2.913 1.011c1.17-.88 1.94-2.261 1.94-3.829 0-2.656-2.177-4.818-4.854-4.818-.7 0-1.364.155-1.965.421L13.17 32l4.472-7.689-1.745-1-4.763 8.189c-.18.31-.18.69 0 1l2.974 5.114c-.771.854-1.256 1.969-1.256 3.204 0 2.657 2.178 4.818 4.855 4.818.368 0 .723-.048 1.066-.125l2.821 4.057c.189.27.498.432.83.432h9.067v-2h-8.537z" },
 };
+// A webhook: three points with a line from each to the next, as in the usual webhook mark.
+BROKERS.webhook = { label: 'Webhook', viewBox: '0 0 24 24', scale: 0.62, path: 'M12 2.5a3.5 3.5 0 0 0-1.9 6.44l-3.2 5.6A3.5 3.5 0 1 0 9.4 18.5h5.2a3.5 3.5 0 1 0 2.5-3.96l-3.2-5.6A3.5 3.5 0 0 0 12 2.5zm0 2a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm0 5c.1 0 .19 0 .29-.01l3.16 5.53a3.5 3.5 0 0 0-.85 1.48H9.4a3.5 3.5 0 0 0-.85-1.48l3.16-5.53c.1.01.19.01.29.01zM6 16a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm12 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z' };
 // For events that do not say which broker carried them.
 BROKERS.generic = { label: 'Channel', viewBox: '0 0 16 16', scale: 0.72, path: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zm0 1.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z' };
 const brokerOf = (kind) => BROKERS[kind] || BROKERS.generic;
@@ -659,7 +663,11 @@ let size = { w: 0, h: 0 };
 // The whole stretch of time there is to look at.
 function range() {
   if (mode === 'mock') return { t0: MOCK_START, t1: MOCK_START + DAY };
-  const now = Date.now(), first = total ? wasm.sv_first() : now - 5 * MINUTE, last = Math.max(now, total ? wasm.sv_last() : now);
+  const now = Date.now(), first = total ? wasm.sv_first() : now - 5 * MINUTE, newest = total ? wasm.sv_last() : now;
+  // Old events, as from an archive: the time from their end to now is longer than they
+  // are, and holds nothing. The range then ends at the last event, not at the clock.
+  const old = total && now - newest > HOUR && now - newest > newest - first;
+  const last = old ? newest : Math.max(now, newest);
   const room = Math.max(2000, (last - first) * 0.02);
   return { t0: first - room, t1: last + room };
 }
@@ -684,7 +692,7 @@ const PALETTE = [['Default', ''], ['Blue', '#3291ff'], ['Teal', '#0ac7b4'], ['Gr
 // red, and flagged events are amber. People can still give a channel a colour of its own.
 const FAILURE = /fail|reject|error|declin|timeout|dead.?letter|dlq/i;
 const automaticColour = (channel) => (FAILURE.test(channel.type) ? COLOR.failure : COLOR.neutral);
-const brokerShort = (kind) => ({ kafka: 'Kafka', nats: 'NATS', rabbitmq: 'RabbitMQ', sns: 'SNS', sqs: 'SQS', eventbridge: 'EventBridge' })[kind] || '';
+const brokerShort = (kind) => ({ kafka: 'Kafka', nats: 'NATS', rabbitmq: 'RabbitMQ', webhook: 'Webhook', sns: 'SNS', sqs: 'SQS', eventbridge: 'EventBridge' })[kind] || '';
 let colors = {};                // event type -> colour, only for channels given one
 let pins = new Set();           // event types pinned to the top
 let manualOrder = [];           // lane keys in the order that a person dragged them into; empty: automatic
@@ -1453,7 +1461,9 @@ function showModal(event) {
     + callout
     + (body ? '<dl class="meta">' + cell('Type', body.type) + cell('Source', body.source) + cell('Time', clock(event.time, 'milli')) + cell('ID', body.id)
         + cell('Correlation', event.correlationText) + cell('Size', new Blob([JSON.stringify(body)]).size + ' B') + '</dl>' : '')
-    + (event.chain.length > 1 ? '<h3><span>Trace · ' + event.chain.length + ' events · ' + duration(event.chain[event.chain.length - 1].time - first) + '</span>' + traceArrows + '</h3><ol class="trace">' + trace + '</ol>' : '')
+    + (event.chain.length > 1 ? '<h3><span>Trace · ' + event.chain.length + ' events · ' + duration(event.chain[event.chain.length - 1].time - first) + '</span><span class="trace-tools">'
+        + '<button type="button" id="trace-copy" title="Copy all events of this trace as JSON">Copy</button>'
+        + '<button type="button" id="trace-share" title="Copy a link that opens this trace">Share</button>' + traceArrows + '</span></h3><ol class="trace">' + trace + '</ol>' : '')
     + (body
       ? '<h3>CloudEvent · specversion ' + esc(body.specversion || '?') + ' <button type="button" id="m-copy">Copy JSON</button></h3>'
         + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
@@ -1470,6 +1480,19 @@ function showModal(event) {
     $('m-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(json); $('m-copy').textContent = 'Copied'; } catch (error) { $('m-copy').textContent = 'Copy failed'; }
       setTimeout(() => { if ($('m-copy')) $('m-copy').textContent = 'Copy JSON'; }, 1400);
+    };
+  }
+  if ($('trace-copy')) {
+    // The label of a button changes for a moment, to show what happened.
+    const say = (id, text, usual) => { $(id).textContent = text; setTimeout(() => { if ($(id)) $(id).textContent = usual; }, 1600); };
+    $('trace-copy').onclick = async () => {
+      $('trace-copy').textContent = 'Copying…';
+      try { await copyLater(traceJson(event)); say('trace-copy', 'Copied ' + event.chain.length + ' events', 'Copy'); }
+      catch (error) { say('trace-copy', 'Copy failed', 'Copy'); }
+    };
+    $('trace-share').onclick = async () => {
+      try { await navigator.clipboard.writeText(traceLink(event)); say('trace-share', 'Link copied', 'Share'); }
+      catch (error) { say('trace-share', 'Copy failed', 'Share'); }
     };
   }
   const openStep = (number) => {
@@ -1490,6 +1513,43 @@ function showModal(event) {
   }
   modal.classList.add('open'); $('resizer').classList.add('open');
   modal.querySelector('.m-body').scrollTop = scrolled;
+}
+
+// All events of the trace of `event` as one JSON array, in the sequence of the trace.
+async function traceJson(event) {
+  // Read the steps first. A later call to the engine uses the same memory.
+  const steps = [];
+  for (const step of event.chain) if (wasm.sv_event(step.channel, step.index)) steps.push(readEvent());
+  const bodies = new Array(steps.length);
+  const load = async (step) => {
+    if (mode === 'mock') return mockPayload(step).body;
+    const have = payloads.get(step.seq);
+    if (have && have.body) return have.body;
+    const response = await fetch('/api/event/' + step.seq);
+    if (!response.ok) throw new Error('event ' + step.seq);
+    return (await response.json()).event;
+  };
+  // Some requests at one time, so that a long trace does not make hundreds of connections.
+  let next = 0;
+  const worker = async () => { while (next < steps.length) { const at = next++; bodies[at] = await load(steps[at]); } };
+  await Promise.all(Array.from({ length: Math.min(8, steps.length) }, worker));
+  return JSON.stringify(bodies, null, 2);
+}
+// Puts text on the clipboard that is not ready at the time of the click. Safari permits this
+// only when the clipboard gets the promise in the click itself.
+async function copyLater(text) {
+  if (window.ClipboardItem && navigator.clipboard.write) {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((value) => new Blob([value], { type: 'text/plain' })) })]); return; }
+    catch (error) { /* an older browser: use the usual method */ }
+  }
+  await navigator.clipboard.writeText(await text);
+}
+// A link that opens the page on this trace: the full trace is in view, and this event is open.
+// The link has no set and no filters, because they can hide a part of the trace.
+function traceLink(event) {
+  const first = event.chain[0].time, last = event.chain[event.chain.length - 1].time, room = Math.max(1500, (last - first) * 0.15);
+  const query = new URLSearchParams({ from: Math.round(first - room), to: Math.round(last + room), event: event.seq });
+  return location.origin + location.pathname + '?' + query;
 }
 
 // ---- input ----------------------------------------------------------------------
