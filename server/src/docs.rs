@@ -6,7 +6,7 @@
 use std::io::Read;
 
 const PACKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/docs.txt.gz"));
-const WEBSITE: &str = "https://streamview-app.vercel.app/docs/";
+const WEBSITE: &str = "https://www.eventcatalog.dev/tools/streamview/docs";
 
 pub struct Page {
     pub kind: String,

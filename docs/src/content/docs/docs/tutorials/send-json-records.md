@@ -17,7 +17,7 @@ To install it, do step 1 of [See your first events](/docs/tutorials/see-your-fir
 The streamview website has an example file. Print its first three lines:
 
 ```
-curl -s https://streamview-app.vercel.app/examples/orders.jsonl | head -n 3
+curl -s https://www.eventcatalog.dev/tools/streamview/examples/orders.jsonl | head -n 3
 ```
 
 The terminal shows three records, such as these:
@@ -46,7 +46,7 @@ streamview needs three facts about each record. Find them in the lines on your s
 Run this command:
 
 ```
-curl -s https://streamview-app.vercel.app/examples/orders.jsonl | streamview serve - \
+curl -s https://www.eventcatalog.dev/tools/streamview/examples/orders.jsonl | streamview serve - \
   --db tutorial.db --type-field name --time-field at --correlation-field orderId --open
 ```
 
@@ -118,7 +118,7 @@ The command from step 3 read the file one time. Now read it again and again.
 
 ```
 while true; do
-  curl -s https://streamview-app.vercel.app/examples/orders.jsonl
+  curl -s https://www.eventcatalog.dev/tools/streamview/examples/orders.jsonl
   sleep 5
 done | streamview serve - \
   --db tutorial.db --type-field name --time-field at --correlation-field orderId --open

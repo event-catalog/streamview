@@ -54,13 +54,13 @@ const structured = {
   '@context': 'https://schema.org',
   '@graph': [
     { '@type': 'Organization', '@id': SITE.eventcatalog + '/#organization', name: 'EventCatalog', url: SITE.eventcatalog },
-    { '@type': 'WebSite', '@id': SITE.url + '/#website', url: SITE.url + '/', name: SITE.name, description, publisher: { '@id': SITE.eventcatalog + '/#organization' } },
+    { '@type': 'WebSite', '@id': SITE.url + '#website', url: SITE.url, name: SITE.name, description, publisher: { '@id': SITE.eventcatalog + '/#organization' } },
     {
       '@type': 'SoftwareApplication',
-      '@id': SITE.url + '/#software',
+      '@id': SITE.url + '#software',
       name: SITE.name,
       description,
-      url: SITE.url + '/',
+      url: SITE.url,
       image: ogImage,
       applicationCategory: 'DeveloperApplication',
       operatingSystem: 'macOS, Linux',
@@ -83,7 +83,7 @@ const structured = {
     },
     {
       '@type': 'FAQPage',
-      '@id': SITE.url + '/#faq',
+      '@id': SITE.url + '#faq',
       mainEntity: pains.map((pain) => ({ '@type': 'Question', name: pain.question, acceptedAnswer: { '@type': 'Answer', text: pain.answer } })),
     },
   ],
@@ -134,7 +134,7 @@ const cards = [
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content={SITE.url + '/'} />
+    <meta property="og:url" content={SITE.url} />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:image" content={ogImage} />
@@ -147,7 +147,7 @@ const cards = [
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={ogAlt} />
     <meta name="theme-color" content="#000000" />
-    <link rel="canonical" href={SITE.url + '/'} />
+    <link rel="canonical" href={SITE.url} />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="A summary of streamview for AI assistants" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(structured)} />
@@ -556,7 +556,7 @@ const cards = [
           setTimeout(() => { agentButton.dataset.copied = 'false'; document.getElementById('agent-prompt-status')!.textContent = ''; }, 2400);
         } catch {
           // The browser can refuse the clipboard. The installation page has the same commands.
-          location.href = '/docs/how-to/install-streamview/';
+          location.href = import.meta.env.BASE_URL.replace(/\/$/, '') + '/docs/how-to/install-streamview';
         }
       });
 

@@ -11,7 +11,7 @@ import '../../styles/guide.css';
 const guides = (await getCollection('guides')).sort((a, b) => b.data.updated.getTime() - a.data.updated.getTime());
 const title = 'Guides: see your events, messages, and logs | streamview';
 const description = 'Guides that show how to see the messages of Kafka and other systems on a live timeline with streamview, with screenshots and the commands to start.';
-const url = SITE.url + '/guides/';
+const url = SITE.url + '/guides';
 const structured = {
   '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description, url,
   hasPart: guides.map((guide) => ({ '@type': 'TechArticle', headline: guide.data.heading, url: `${url}${guide.id}/` })),

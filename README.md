@@ -1,14 +1,14 @@
 <p align="center">
-  <a href="https://streamview-app.vercel.app">
+  <a href="https://www.eventcatalog.dev/tools/streamview">
     <img src=".github/assets/banner.png" alt="streamview by EventCatalog. One timeline for every event in your system. See what was sent, when, and what came next." width="100%">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://streamview-app.vercel.app"><strong>Website</strong></a> ·
-  <a href="https://streamview-app.vercel.app/docs/"><strong>Documentation</strong></a> ·
-  <a href="https://streamview-app.vercel.app/docs/tutorials/see-your-first-events/"><strong>Tutorial</strong></a> ·
-  <a href="https://streamview-app.vercel.app/docs/reference/command-line/"><strong>Command line</strong></a> ·
+  <a href="https://www.eventcatalog.dev/tools/streamview"><strong>Website</strong></a> ·
+  <a href="https://www.eventcatalog.dev/tools/streamview/docs"><strong>Documentation</strong></a> ·
+  <a href="https://www.eventcatalog.dev/tools/streamview/docs/tutorials/see-your-first-events"><strong>Tutorial</strong></a> ·
+  <a href="https://www.eventcatalog.dev/tools/streamview/docs/reference/command-line"><strong>Command line</strong></a> ·
   <a href="https://www.eventcatalog.dev"><strong>EventCatalog</strong></a>
 </p>
 
@@ -86,12 +86,12 @@ Then open `http://localhost:4747`. For the NATS example, open `http://localhost:
 
 | Part | Start here |
 | --- | --- |
-| Tutorials | [See your first events](https://streamview-app.vercel.app/docs/tutorials/see-your-first-events/), [Watch a Kafka system](https://streamview-app.vercel.app/docs/tutorials/watch-a-kafka-system/), [Watch a NATS system](https://streamview-app.vercel.app/docs/tutorials/watch-a-nats-system/), [Watch a RabbitMQ system](https://streamview-app.vercel.app/docs/tutorials/watch-a-rabbitmq-system/) |
-| How-to guides | [Install](https://streamview-app.vercel.app/docs/how-to/install-streamview/), [Connect to Kafka](https://streamview-app.vercel.app/docs/how-to/connect-to-kafka/), [Connect to NATS](https://streamview-app.vercel.app/docs/how-to/connect-to-nats/), [Connect to RabbitMQ](https://streamview-app.vercel.app/docs/how-to/connect-to-rabbitmq/), [Show your own events](https://streamview-app.vercel.app/docs/how-to/show-your-own-events/), [Host a public demo](https://streamview-app.vercel.app/docs/how-to/host-a-public-demo/) |
-| Reference | [Command line](https://streamview-app.vercel.app/docs/reference/command-line/), [Event format](https://streamview-app.vercel.app/docs/reference/event-format/), [The page](https://streamview-app.vercel.app/docs/reference/the-page/), [Limits](https://streamview-app.vercel.app/docs/reference/limits/) |
-| Explanation | [How streamview reads without taking messages](https://streamview-app.vercel.app/docs/explanation/how-streamview-reads/), [How streamview works](https://streamview-app.vercel.app/docs/explanation/how-streamview-works/) |
+| Tutorials | [See your first events](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/see-your-first-events), [Watch a Kafka system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-kafka-system), [Watch a NATS system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-nats-system), [Watch a RabbitMQ system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-rabbitmq-system) |
+| How-to guides | [Install](https://www.eventcatalog.dev/tools/streamview/docs/how-to/install-streamview), [Connect to Kafka](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-kafka), [Connect to NATS](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-nats), [Connect to RabbitMQ](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-rabbitmq), [Show your own events](https://www.eventcatalog.dev/tools/streamview/docs/how-to/show-your-own-events), [Host a public demo](https://www.eventcatalog.dev/tools/streamview/docs/how-to/host-a-public-demo) |
+| Reference | [Command line](https://www.eventcatalog.dev/tools/streamview/docs/reference/command-line), [Event format](https://www.eventcatalog.dev/tools/streamview/docs/reference/event-format), [The page](https://www.eventcatalog.dev/tools/streamview/docs/reference/the-page), [Limits](https://www.eventcatalog.dev/tools/streamview/docs/reference/limits) |
+| Explanation | [How streamview reads without taking messages](https://www.eventcatalog.dev/tools/streamview/docs/explanation/how-streamview-reads), [How streamview works](https://www.eventcatalog.dev/tools/streamview/docs/explanation/how-streamview-works) |
 
-The documentation is at [streamview-app.vercel.app/docs](https://streamview-app.vercel.app/docs/). Its source is in the `docs` directory.
+The documentation is at [eventcatalog.dev/tools/streamview/docs](https://www.eventcatalog.dev/tools/streamview/docs). Its source is in the `docs` directory.
 To run the website on your computer:
 
 ```sh
@@ -111,7 +111,7 @@ streamview is new. These are the most important limits:
 - There is no program for Windows. Use Docker.
 - The browser keeps all events in memory. Use `--keep` to delete old events.
 
-The page [Limits](https://streamview-app.vercel.app/docs/reference/limits/) gives the full list.
+The page [Limits](https://www.eventcatalog.dev/tools/streamview/docs/reference/limits) gives the full list.
 
 ## Build from the source code
 

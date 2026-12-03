@@ -14,7 +14,7 @@ import '../styles/guide.css';
 interface Props { entry: CollectionEntry<'guides'>; headings: MarkdownHeading[]; others: CollectionEntry<'guides'>[] }
 const { entry, headings, others } = Astro.props;
 const guide = entry.data;
-const url = `${SITE.url}/guides/${entry.id}/`;
+const url = `${SITE.url}/guides/${entry.id}`;
 const social = await getImage({ src: guide.hero, width: 1200, height: 750, format: 'png' });
 const image = new URL(social.src, SITE.url).href;
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -33,12 +33,12 @@ const structured = {
       '@type': 'TechArticle', '@id': url + '#article', headline: guide.heading, description: guide.description, image, url,
       datePublished: day(guide.published), dateModified: day(guide.updated), inLanguage: 'en',
       author: organization, publisher: organization, mainEntityOfPage: url,
-      about: { '@type': 'SoftwareApplication', name: SITE.name, applicationCategory: 'DeveloperApplication', operatingSystem: 'macOS, Linux', url: SITE.url + '/', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, license: 'https://www.apache.org/licenses/LICENSE-2.0' },
+      about: { '@type': 'SoftwareApplication', name: SITE.name, applicationCategory: 'DeveloperApplication', operatingSystem: 'macOS, Linux', url: SITE.url, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, license: 'https://www.apache.org/licenses/LICENSE-2.0' },
     },
     {
       '@type': 'BreadcrumbList', itemListElement: [
-        { '@type': 'ListItem', position: 1, name: SITE.name, item: SITE.url + '/' },
-        { '@type': 'ListItem', position: 2, name: 'Guides', item: SITE.url + '/guides/' },
+        { '@type': 'ListItem', position: 1, name: SITE.name, item: SITE.url },
+        { '@type': 'ListItem', position: 2, name: 'Guides', item: SITE.url + '/guides' },
         { '@type': 'ListItem', position: 3, name: guide.topic, item: url },
       ],
     },

@@ -3,12 +3,18 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import vercel from '@astrojs/vercel';
 
-// The same address is in src/site.ts.
+// The same addresses are in src/site.ts.
+const origin = 'https://www.eventcatalog.dev';
+const base = '/tools/streamview';
 const github = 'https://github.com/event-catalog/streamview';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://streamview-app.vercel.app',
+	// The website is a part of eventcatalog.dev, which sends each address below `base` to this project.
+	// That site has no `/` at the end of an address, so this one has none also.
+	site: origin,
+	base,
+	trailingSlash: 'never',
 	// All pages are static files. The adapter is for /examples/orders.jsonl only, which the
 	// server makes for each request.
 	adapter: vercel(),
@@ -21,11 +27,11 @@ export default defineConfig({
 			favicon: '/favicon.svg',
 			// The image that a link to a documentation page shows. `npm run og` makes it.
 			head: [
-				{ tag: 'meta', attrs: { property: 'og:image', content: 'https://streamview-app.vercel.app/og.png' } },
+				{ tag: 'meta', attrs: { property: 'og:image', content: origin + base + '/og.png' } },
 				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
 				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
 				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'The streamview page: one lane for each channel, with events on a timeline.' } },
-				{ tag: 'meta', attrs: { name: 'twitter:image', content: 'https://streamview-app.vercel.app/og.png' } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: origin + base + '/og.png' } },
 				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', href: '/llms.txt', title: 'A summary of streamview for AI assistants' } },
 			],
 			social: [{ icon: 'github', label: 'GitHub', href: github }],

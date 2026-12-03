@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://streamview-app.vercel.app/sitemap-index.xml
+Sitemap: https://www.eventcatalog.dev/tools/streamview/sitemap-index.xml

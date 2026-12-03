@@ -14,7 +14,7 @@ export const GET: APIRoute = ({ props }) => {
   // Remove the lines that are only for the website: imports and components.
   const body = (entry.body ?? '').replace(/^import .*$|^<[A-Z].*\/>$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
   // Make the links to other pages full addresses, so that they work from a file.
-  const linked = body.replace(/\]\(\/(?!\/)/g, `](${SITE.url}/`);
-  const text = [`# ${entry.data.title}`, '', entry.data.description ?? '', '', `Source: ${SITE.url}/${entry.id}/`, '', linked, ''].join('\n');
+  const linked = body.replace(/\]\(\/(?!\/)([^)#]*?)\/?([)#])/g, (_, path, end) => `](${SITE.url}/${path}${end}`);
+  const text = [`# ${entry.data.title}`, '', entry.data.description ?? '', '', `Source: ${SITE.url}/${entry.id}`, '', linked, ''].join('\n');
   return new Response(text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
 };

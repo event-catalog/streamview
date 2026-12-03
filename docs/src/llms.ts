@@ -34,7 +34,7 @@ export const SUMMARY = [
 export async function pages() {
   const all = (await getCollection('docs')).filter((entry) => !entry.data.draft);
   const order = (entry: (typeof all)[number]) => entry.data.sidebar?.order ?? 99;
-  const url = (id: string) => SITE.url + '/' + id.replace(/\/index$/, '') + '/';
+  const url = (id: string) => SITE.url + '/' + id.replace(/\/index$/, '');
   return KINDS.map((kind) => ({
     ...kind,
     entries: all
@@ -46,5 +46,5 @@ export async function pages() {
 
 // The guides: one page for one search. /llms.txt lists them after the documentation.
 export async function guides() {
-  return (await getCollection('guides')).map((entry) => ({ title: entry.data.heading, description: entry.data.answer.replace(/`/g, ''), url: `${SITE.url}/guides/${entry.id}/` }));
+  return (await getCollection('guides')).map((entry) => ({ title: entry.data.heading, description: entry.data.answer.replace(/`/g, ''), url: `${SITE.url}/guides/${entry.id}` }));
 }

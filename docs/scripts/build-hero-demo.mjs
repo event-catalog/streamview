@@ -10,7 +10,8 @@ const css = page.slice(page.indexOf('<style>') + '<style>'.length, page.indexOf(
 const start = page.indexOf('const BROKERS = {'), end = page.indexOf('\nlet view', start);
 if (start < 0 || end < 0) throw new Error('cannot find the broker icons in server/ui/index.html');
 
-const result = template.replace('/*__CSS__*/', () => css.trim()).replace('/*__BROKERS__*/', () => page.slice(start, end).trim());
+// The demo is in a directory below the root of eventcatalog.dev, so the fonts have relative addresses.
+const result = template.replace('/*__CSS__*/', () => css.trim().replaceAll('url("/fonts/', 'url("fonts/')).replace('/*__BROKERS__*/', () => page.slice(start, end).trim());
 writeFileSync(here('../public/hero-demo.html'), result);
 console.log('wrote public/hero-demo.html', (result.length / 1024).toFixed(0) + ' KB');
 
