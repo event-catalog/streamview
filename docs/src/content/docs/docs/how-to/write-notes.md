@@ -17,7 +17,7 @@ A note marks one time on the timeline. It shows as a small flag at the top, and 
 3. Type the note and your name.
 4. Click **Save note**.
 
-You can also click the button with three dots, click **Add note**, and then click the timeline. To stop before you click the timeline, press Escape.
+You can also click **Add note** at the top of the **Notes** list, and then click the timeline. The menu of the button with three dots also has **Add note**. To stop before you click the timeline, press Escape.
 
 ## Use a note
 
