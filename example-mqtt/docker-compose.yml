@@ -1,0 +1,34 @@
+# A small factory on a real MQTT broker (Mosquitto), to watch with streamview.
+# streamview has no MQTT adapter: mosquitto_sub prints each message as JSON, and streamview reads that.
+#
+#   docker compose up -d                start the broker and the factory
+#   docker compose exec -T mosquitto mosquitto_sub -t '#' -F '%J' -R \
+#     | streamview serve - --type-field topic --correlation-field payload.batchId
+#   open http://localhost:4747          watch them
+#   docker compose down                 stop and delete everything
+#
+# Two faults come round on the clock (see factory.sh): the temperature sensor of line 2 goes offline
+# for 60 seconds in every five minutes, and a firmware update on line 1 sends `celsius` as text for 45 seconds.
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "127.0.0.1:1883:1883"   # for a mosquitto_sub that runs on this machine
+    configs:
+      - source: mosquitto
+        target: /mosquitto/config/mosquitto.conf
+
+  factory:
+    image: eclipse-mosquitto:2
+    command: ["sh", "/factory.sh"]
+    environment: { BROKER: mosquitto }
+    volumes: ["./factory.sh:/factory.sh:ro"]
+    depends_on: [mosquitto]
+    restart: unless-stopped
+
+configs:
+  mosquitto:
+    content: |
+      listener 1883
+      allow_anonymous true
