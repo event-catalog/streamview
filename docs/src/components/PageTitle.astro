@@ -9,11 +9,19 @@ const { entry } = Astro.locals.starlightRoute;
 const id = entry.id.replace(/\/index$/, '');
 const show = entry.data.agent ?? id.startsWith('docs/how-to/');
 const markdown = '/' + id + '.md';
-const install = id.endsWith('/install-streamview') ? [] : [`If streamview is not installed, install it first: ${SITE.install}`];
+const name = id.split('/').pop();
+// The documentation is in the program also: `streamview docs NAME`. That text is for the
+// version that the person has, so the agent reads it first. For the installation, there is
+// no program yet.
+const installs = id.endsWith('/install-streamview');
+const install = installs ? [] : [`If streamview is not installed, install it first: ${SITE.install}`];
+const read = installs
+  ? `Read the guide: ${SITE.url}${markdown}`
+  : `Read the guide from the program, because that text is for the installed version: streamview docs ${name}\n   If that command prints the general help and not the guide, the installed version is too old for it. Then read ${SITE.url}${markdown}`;
 const steps = [
-  `Read the guide: ${SITE.url}${markdown}`,
-  'Do the steps of the guide for this project. Find the real values in this project, for example an address or a topic name. Ask me if a value is unclear.',
   ...install,
+  read,
+  'Do the steps of the guide for this project. Find the real values in this project, for example an address or a topic name. Ask me if a value is unclear.',
   'Tell me which commands you ran and what each command printed.',
 ];
 const prompt = `Do this task with streamview: ${entry.data.title}.
@@ -22,7 +30,8 @@ streamview shows events on a live timeline in the browser. It only reads. It doe
 
 ${steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}
 
-The list of all documentation pages is at ${SITE.url}/llms.txt`;
+For the list of all documentation pages: streamview docs
+The website has the same list for the latest version: ${SITE.url}/llms.txt`;
 ---
 <Default />
 {show && (

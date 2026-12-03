@@ -132,6 +132,30 @@ tail -n +1 -f app.txt \
 
 Without `--unbuffered`, `jq` holds its output, and the page stays empty.
 
+## Give the lanes an icon
+
+Each lane shows a general icon. An icon of your own helps you to find a lane quickly.
+
+For one icon for all lanes, add `--icon`. The value can be an emoji, an image file, or the address of an image:
+
+```
+tail -n +1 -f app.log | streamview serve - --type-field event --icon 🪵
+```
+
+```
+tail -n +1 -f app.log | streamview serve - --type-field event --icon logo.svg
+```
+
+For a different icon for each lane, put the icon in the records, and add `--icon-field` with the name of that field.
+`jq` can add the field:
+
+```
+tail -n +1 -f app.log | jq -c --unbuffered '.icon = (if .service == "db" then "🗄️" else "🪵" end)' | streamview serve - --type-field event --icon-field icon
+```
+
+If you send CloudEvents, put the `icon` attribute in the event. You do not need an option.
+[The icon of a lane](/docs/reference/event-format/#the-icon-of-a-lane) gives the values that an icon can have.
+
 ## Select between a live view and an archive
 
 | Your command | Use `--sort` | What you see |

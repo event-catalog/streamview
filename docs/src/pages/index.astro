@@ -93,19 +93,21 @@ const structured = {
 // Each command in it must be a real command.
 const agentPrompt = `Set up streamview for this project. streamview shows events on a live timeline in the browser: the messages of Kafka, NATS, and RabbitMQ, webhooks, and the JSON output of a command. It does not take messages from our services.
 
-The documentation is at ${SITE.url}/llms.txt
-
 1. Install streamview:
    ${SITE.install}
-2. Look at this project to find which broker it uses (Kafka, NATS, or RabbitMQ) and its address. Ask me if it is unclear.
-3. Start streamview with the command for that broker:
+2. Read the documentation from the program before you read the website. It is the documentation of the installed version, and it needs no network:
+   streamview docs            the list of pages
+   streamview docs <name>     one page, for example: streamview docs connect-to-kafka
+   If "streamview docs" prints the general help and no list of pages, the installed version is too old for it. Then read ${SITE.url}/llms.txt
+3. Look at this project to find which broker it uses (Kafka, NATS, or RabbitMQ) and its address. Ask me if it is unclear.
+4. Start streamview with the command for that broker:
    streamview kafka --brokers <host:port>
    streamview nats --servers <host:port>
    streamview rabbitmq --url amqp://<user>:<password>@<host>:5672
    If the project has no broker, but it gets webhooks: streamview webhooks
    If it writes JSON logs: tail -n +1 -f <file> | streamview serve - --type-field <field> --time-field <field>
    If none of these applies, start the demo: streamview demo
-4. Tell me the address of the page, and which channels show on it.`;
+5. Tell me the address of the page, and which channels show on it.`;
 
 const icon = (kind: keyof typeof brokers) => brokers[kind];
 const sources = [

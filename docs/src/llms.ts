@@ -17,6 +17,7 @@ export const SUMMARY = [
   '',
   '- streamview is one program for macOS and Linux. There is also a container image. The Kafka, NATS, and RabbitMQ commands need Node.js.',
   `- Install: \`${SITE.install}\``,
+  '- The documentation is in the program also, for the version that is installed: `streamview docs` gives the list of pages, `streamview docs NAME` gives one page, and `streamview docs --search TEXT` finds a word. Read it before this website, which has the documentation of the latest version.',
   '- Start with made-up events: `streamview demo`',
   '- Kafka: `streamview kafka --brokers localhost:9092`',
   '- NATS: `streamview nats --servers localhost:4222`',
@@ -25,6 +26,7 @@ export const SUMMARY = [
   '- A file or a different program: `my-program | streamview serve -`, with one CloudEvent or one plain JSON record on each line.',
   '- The output of a command that prints JSON objects, for example a log file: `tail -n +1 -f app.log | streamview serve - --type-field event --time-field ts`',
   '- An archive in an S3 bucket: `aws s3 cp s3://my-bucket/events.json.gz - | streamview serve - --type-field eventType --time-field occurredAt --sort`',
+  '- A lane can have an icon of your own. Put an `icon` attribute in the event: an emoji, the address of an image, or a `data:image/` address. For plain JSON records, use `--icon VALUE` for all lanes, or `--icon-field NAME` for a field of the record. `--icon` also takes an image file.',
   '- streamview does not change the offsets of Kafka consumers, and it does not take messages from the queues of other services.',
   `- Source code: ${SITE.github}`,
 ].join('\n');

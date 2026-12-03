@@ -43,6 +43,17 @@ Manage it with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
 Full documentation: https://docs.astro.build and https://starlight.astro.build
 
+## The documentation in the program
+
+`streamview docs` prints the documentation, and a server gives it at `/llms.txt`, `/llms-full.txt`, and `/docs/NAME.md`.
+`../server/build.rs` makes that text from the pages in `src/content/docs/docs/` when the program is built.
+
+- The name of a page in the program is the name of its file, for example `connect-to-kafka`. Do not give two pages the same file name.
+- The build removes the lines that are only for the website: an `import`, and a component such as `<ReadDiagram kind="kafka" />`. Put each of these on a line of its own.
+- A link to `/docs/...` becomes the command that prints that page. A picture becomes its description.
+- A note (`:::note` or `:::caution`) becomes a line in bold.
+- The prompts for AI agents on the website tell the agent to read `streamview docs` first.
+
 ## The prompt button for AI coding agents
 
 Each how-to guide shows a button below its title: "Copy a prompt for your agent".

@@ -77,6 +77,16 @@ The public address can need some seconds before it works.
 If the server runs on a computer that the service can connect to, you do not need a tunnel.
 Start streamview with `--host 0.0.0.0`. See [Share a view](/docs/how-to/share-a-view/).
 
+## Give a webhook an icon
+
+Add `icon` to the address that you give to the service. An emoji is the simplest icon:
+
+```
+http://localhost:4747/webhooks/stripe?icon=💳
+```
+
+The value can also be the address of an image. See [The icon of a lane](/docs/reference/event-format/#the-icon-of-a-lane).
+
 ## Set the type yourself
 
 If a service does not say what kind of event it sends, the type is only the name.

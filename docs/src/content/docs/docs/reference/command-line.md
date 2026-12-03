@@ -19,6 +19,7 @@ streamview COMMAND [OPTIONS]
 | [`streamview webhooks`](#streamview-webhooks) | The webhooks that other services send to the server. |
 | [`streamview serve`](#streamview-serve) | Events from a file, from standard input, or from HTTP. |
 | [`streamview mock`](#streamview-mock) | Nothing. It prints mock events. |
+| [`streamview docs`](#streamview-docs) | Nothing. It prints this documentation. |
 | [`streamview update`](#streamview-update) | Nothing. It gets the latest version. |
 
 `streamview` with no command prints a summary of the commands. `streamview --help`, `streamview -h`, and an unknown command print the same summary.
@@ -48,6 +49,8 @@ The server opens the browser with `open` on macOS, and with `xdg-open` on other 
 |---|---|---|
 | `--keep SECONDS` | `0` | Deletes events that are older than this number of seconds, by event time. With `0`, the server keeps all events. |
 | `--read-only` | | Refuses new events from HTTP, and refuses changes to sets, colors, pins, and notes. The page keeps those in the browser. |
+| `--icon VALUE` | | Gives an icon to each lane whose events do not ask for one. The value is an emoji, an image file, the address of an image, or the name of an icon of the page. An image file is `svg`, `png`, `jpg`, `gif`, `webp`, or `ico`, and approximately 44 KB or smaller. See [The icon of a lane](/docs/reference/event-format/#the-icon-of-a-lane). |
+| `--no-index` | | Does not keep the index of all values. The page can then filter only on the fields that have few different values. See [Limits](/docs/reference/limits/#filters-on-each-value). |
 
 ## streamview day
 
@@ -201,6 +204,7 @@ The input can be a gzip file, or two or more gzip files one after the other.
 | `--type TEXT` | | Gives one event type to all plain JSON records. |
 | `--time-field NAME[,NAME]` | | Gives the fields of a plain JSON record that have the time. The server uses the first field that it can read. |
 | `--correlation-field NAME[,NAME]` | | Gives the fields of a plain JSON record that have the correlation ID. It applies to webhooks also. |
+| `--icon-field NAME[,NAME]` | | Gives the fields of a plain JSON record that have the icon of its lane. See [The icon of a lane](/docs/reference/event-format/#the-icon-of-a-lane). |
 | `--sort` | | Holds all events until the end of the input, and then puts them in time sequence. Use it for an input that is not in time sequence. |
 | `--db PATH` | `streamview.db` | Gives the SQLite file. |
 
@@ -225,6 +229,28 @@ It does not start a server.
 | `--once` | | Stops the command after it prints the old events. |
 
 The mock order system makes two faults in each interval of ten minutes: a bad release and a payment outage.
+
+## streamview docs
+
+```
+streamview docs [NAME | --all | --search TEXT]
+```
+
+Prints the documentation as Markdown. The documentation is in the program, so the command needs no network.
+It is the documentation of the version that you have. The website has the documentation of the latest version.
+
+| Command | What it prints |
+|---|---|
+| `streamview docs` | The list of all pages, with the name of each page. |
+| `streamview docs NAME` | One page. A part of the name is sufficient if only one page has it, for example `streamview docs kafka-system`. |
+| `streamview docs --all` | All pages, one after the other. |
+| `streamview docs --search TEXT` | The lines that contain the text, with the name of their page. It shows a maximum of 8 lines for each page. |
+
+The pages do not have the pictures and the diagrams of the website.
+A link to a different page shows as the command that prints that page.
+
+An AI agent can read the documentation with these commands, and does not need the website.
+A server in operation gives the same text over HTTP. See [HTTP endpoints](/docs/reference/http-endpoints/#the-documentation).
 
 ## streamview update
 

@@ -8,7 +8,7 @@ sidebar:
 The server listens on `http://localhost:4747` by default.
 There is no login and no HTTPS.
 
-All endpoints other than `/api/mode` exist only with `demo`, `kafka`, `nats`, `rabbitmq`, `webhooks`, and `serve`.
+All endpoints other than `/api/mode` and the documentation exist only with `demo`, `kafka`, `nats`, `rabbitmq`, `webhooks`, and `serve`.
 
 ## Send events
 
@@ -42,6 +42,7 @@ Accepts one webhook, and makes one event from it. The body does not have to be a
 |---|---|
 | `type=TEXT` | Gives the type of the event. |
 | `correlation-field=NAME[,NAME]` | Gives the fields of the body that have the correlation ID. The server looks at these fields before the fields of `--correlation-field`. |
+| `icon=VALUE` | Gives the lanes of this webhook an icon, for example `icon=💳`. See [The icon of a lane](/docs/reference/event-format/#the-icon-of-a-lane). |
 
 The server reads a body that has a `Content-Length` header, and a body with `Transfer-Encoding: chunked`.
 
@@ -73,12 +74,13 @@ Some services send a verification request before they send webhooks. The server 
 ### GET /api/mode
 
 ```
-{"mode":"live","readOnly":false,"demo":false,"latest":1796230000000}
+{"mode":"live","index":true,"readOnly":false,"demo":false,"latest":1796230000000}
 ```
 
 | Field | Meaning |
 |---|---|
 | `mode` | `live` with `demo`, `kafka`, `nats`, and `serve`. `mock` with `day`. |
+| `index` | `true` if the server keeps the index of all values. `false` with `--no-index`, and with `day`. |
 | `readOnly` | `true` if the server started with `--read-only` or `--public`. |
 | `demo` | `true` if the server started with `demo`. |
 | `latest` | The time of the latest event on the server, in milliseconds. `0` if there are no events. |
@@ -86,7 +88,7 @@ Some services send a verification request before they send webhooks. The server 
 ### GET /api/stats
 
 ```
-{"received":1200,"stored":1180,"rejected":2,"late":0,"future":0,"duplicates":18}
+{"received":1200,"stored":1180,"rejected":2,"late":0,"future":0,"duplicates":18,"indexBytes":36864}
 ```
 
 | Field | Meaning |
@@ -97,6 +99,7 @@ Some services send a verification request before they send webhooks. The server 
 | `late` | The number of events that came too late for their correct position. See [Time and sequence of events](/docs/explanation/time-and-sequence/). |
 | `future` | The number of events that had a time more than 5 minutes after the current time. These events got their arrival time. |
 | `duplicates` | The number of events that the server ignored, because it had the same `source` and `id`. |
+| `indexBytes` | The memory that the index of all values uses, in bytes. This is an estimate. |
 
 ### GET /api/event/SEQ
 
@@ -141,6 +144,19 @@ The page writes these values. Their content is not a stable format.
 | `GET /engine.wasm` | The engine. |
 | `GET /fonts/Geist.woff2`, `GET /fonts/GeistMono.woff2` | The fonts. |
 | `GET /api/stream` | All events, in a binary format for the engine. The answer stays open, and new events come in continuously. |
+| `GET /api/paths` | The fields of all events that the index has, as a JSON list of `{"path": [...], "lanes": N}`. |
+| `GET /api/find?value=TEXT&path=JSON` | The fields that have the value `TEXT`, with the number of events for each: a JSON list of `{"path": [...], "value": ..., "events": N}`. With `path`, only that field. |
+| `GET /api/match?q=JSON&since=SEQ` | The events that agree with filters on paths, in a binary format for the engine. `q` is a JSON list of `{"path": [...], "value": ...}`. With `since`, only the events with that sequence number or a higher one. |
+
+## The documentation
+
+The server gives the documentation that is in the program, as Markdown. It is the same text as [`streamview docs`](/docs/reference/command-line/#streamview-docs).
+
+| Endpoint | What it gives |
+|---|---|
+| `GET /llms.txt` | The list of all pages, with the address of each page. |
+| `GET /llms-full.txt` | All pages, one after the other. |
+| `GET /docs/NAME.md` | One page, for example `/docs/connect-to-kafka.md`. |
 
 ## Read-only servers
 

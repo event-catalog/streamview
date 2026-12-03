@@ -71,7 +71,7 @@ Below these parts, at the right, are four controls:
 | Go to the next event or the previous event of the order | Click an arrow above the trace. |
 | Copy all events of the order | Click **Copy** above the trace. The clipboard gets one JSON array, with the events in time sequence. |
 | Copy a link to the order | Click **Share** above the trace. The link opens the page with the full trace in view and the same event open. The link has no set and no filters. |
-| Add a filter from an event | Click an underlined value in the JSON. |
+| Add a filter from an event | Click an underlined value in the JSON. Each text, number, and `true` or `false` value is underlined, at each depth. |
 | Copy the event | Click **Copy JSON**. |
 | Change the width of the panel | Drag the left edge of the panel. |
 | Add a note | Right-click the timeline. Then click **Add note here**. |
@@ -132,6 +132,7 @@ With the mock day (`streamview day`), the labels are **Conforms to schema** and 
 | `is` | `violation`: shows only flagged events. |
 | `correlationid` | One correlation ID: shows only one order. |
 | A field in `data` | A value of that field. See [Event format](/docs/reference/event-format/#fields-in-data). |
+| A path, for example `data.customer.id` | A value at that path. Type or paste the full value. You can also paste a value with no name: the list shows each field that has it. See [Limits](/docs/reference/limits/#filters-on-each-value). |
 
 streamview shows only the events that agree with all the filters.
 If you add a filter that hides the selected event, the event panel closes.
@@ -146,6 +147,7 @@ The address of the page always describes the current view.
 | `live` | The time range in milliseconds, if **Live** is on. |
 | `from` and `to` | The start and the end of the view in milliseconds, if **Live** is off. |
 | `filter` | One filter, as `name:value`. There is one parameter for each filter. |
+| `match` | One filter on a path, as a JSON list of the path and the value: `[["data","customer","id"],"c_17"]`. There is one parameter for each filter. |
 | `event` | The number of the selected event. |
 | `note` | The open note. |
 

@@ -52,6 +52,30 @@ sidebar:
 - With many stored Kafka messages, the first read takes some minutes.
 - The adapters hold a maximum of 2 million old messages while they sort them by time.
 
+## Filters on each value
+
+The server keeps an index of the values of all events, so that the page can filter on each value.
+
+- The index is in memory. It uses approximately 4 bytes for each value of each event. In a test with 2.3 million events of a mock order system, it used 64 MB.
+- The server makes the index again at each start, while it loads the stored events.
+- `--no-index` turns the index off. The page can then filter only on the fields that have few different values.
+- The index has text, numbers, and `true` or `false`. It does not have `null`, and an object or a list is not a value.
+- You cannot filter on these attributes of an event: `specversion`, `id`, `time`, and `datacontenttype`.
+- The index has a maximum of 128 values for one event, and a maximum of 8 levels of depth.
+- The index has a maximum of 512 different fields for one lane. A payload that uses IDs as the names of fields gets to this number, and the page cannot filter on the fields after it.
+- For a long text, the index uses the first 256 bytes and the length.
+- The index keeps a 32-bit number for each value, not the value. Thus, in rare cases, a filter can show one event that does not agree with it.
+- The mock day, which is `streamview day`, has no index.
+- In the search box, a filter on a path needs the full value. The server keeps no list of the values, so the search box cannot complete a value or find a part of it.
+- The list of the search box shows a maximum of 12 fields for one value.
+
+## Icons of lanes
+
+- An icon that is the address of an image comes from that address. Each browser that opens the page asks that server for the image. The server of the image sees the address of the browser, but not the address of the page.
+- Each program that can send events can give a lane an icon. On a server that other persons use, an event can thus make each browser load an image from an address of its choice.
+- An image is shown as an image only. A script in an SVG file does not run.
+- The mock day, which is `streamview day`, has no icons of your own.
+
 ## The page
 
 - Open a maximum of five pages for one server address in one browser. With more pages, the page cannot save or load data.

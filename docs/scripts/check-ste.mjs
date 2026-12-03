@@ -19,7 +19,8 @@ const BRITISH = /\b(?:colours?|coloured|behaviours?|licence|centre|favour\w*|gre
 const BANNED = [
   [/\be\.g\./i, 'write "for example", not "e.g."'],
   [/\bi\.e\./i, 'write "that is", not "i.e."'],
-  [/\bdocs\b/i, 'write "documentation", not "docs"'],
+  // `streamview docs` is the name of a command.
+  [/(?<!streamview )\bdocs\b/i, 'write "documentation", not "docs"'],
   [/\bpeople\b/i, 'write "persons", not "people"'],
   [/\bsimply\b/i, 'do not use "simply"'],
   [/\bjust\b/i, 'do not use "just"'],

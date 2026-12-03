@@ -28,6 +28,7 @@ The value of `specversion` is not important to streamview.
 |---|---|
 | `time` | Puts the event at this time. The format is RFC 3339. If there is no `time`, or streamview cannot read it, streamview uses the arrival time. If the time is more than 5 minutes after the current time, streamview also uses the arrival time. |
 | `broker` | Shows the icon for `kafka`, `nats`, `rabbitmq`, `webhook`, `sns`, `sqs`, or `eventbridge`. Other values get a general icon. |
+| `icon` | Gives the lane of the event an icon of your own. See [The icon of a lane](#the-icon-of-a-lane). |
 | `channel` | Shows the name of the topic, queue, or bus. The same `type` on two topics gives two lanes. |
 | `correlationid` | Connects the event to the other events of the same order. |
 | `traceparent` | Connects events by trace ID, if there is no `correlationid`. |
@@ -35,18 +36,48 @@ The value of `specversion` is not important to streamview.
 
 streamview keeps all other fields. The event panel shows the full event.
 
+## The icon of a lane
+
+A lane shows the icon of its broker. An event can ask for a different icon with the `icon` attribute.
+The value is one of these:
+
+| Value | Example | What the lane shows |
+|---|---|---|
+| One or two characters | `"🪵"` or `"DB"` | The characters. An emoji is the simplest icon. The maximum is 12 characters. |
+| The name of an icon of the page | `"kafka"` | The icon for `kafka`, `nats`, `rabbitmq`, `webhook`, `sns`, `sqs`, or `eventbridge`. |
+| The address of an image | `"https://example.com/logo.svg"` | The image. The address starts with `https://` or `http://`. |
+| An image in the value itself | `"data:image/svg+xml,..."` | The image. The value starts with `data:image/`, and the maximum is 60,000 characters. |
+
+```
+{"specversion":"1.0","id":"1","source":"/agent","type":"agent.log","icon":"🪵","data":{"line":"started"}}
+```
+
+- The icon is for the lane, not for one event. It is sufficient that the first event of a lane has the attribute.
+- If a later event of the lane asks for a different icon, the lane gets that icon.
+- streamview ignores a value that is not in the table. The lane then keeps the icon that it had.
+- If an image does not load, the lane shows the general icon.
+
+There are three more ways to give an icon:
+
+- `--icon VALUE` gives an icon to each lane whose events do not ask for one. The value can also be an image file on your computer. See [Command line](/docs/reference/command-line/#options-for-demo-kafka-nats-rabbitmq-webhooks-and-serve).
+- `--icon-field NAME` gives the field of a plain JSON record that has the icon.
+- `?icon=VALUE` in the address of a webhook gives an icon to the lanes of that webhook.
+
 ## Duplicate events
 
 streamview ignores an event if it already has an event with the same `source` and `id`.
 
 ## Fields in data
 
-streamview makes a filter from a field in `data` if all these conditions are true:
+The search box has a filter for a field in `data` if all these conditions are true:
 
 - The value is text or a boolean.
 - The text is 48 characters or shorter.
 - The field has 24 different values or fewer in its channel.
 - The channel has fewer than 16 such fields.
+
+For all other values, add a filter from the JSON of an event. The server has an index for them.
+See [Limits](/docs/reference/limits/#filters-on-each-value).
 
 streamview learns the usual shape of `data` from the first 20 events of each channel.
 See [Flagged events](/docs/explanation/flagged-events/).
