@@ -14,6 +14,9 @@ import SiteFooter from '../components/SiteFooter.astro';
 import '../styles/landing.css';
 
 const firstTutorial = '/docs/tutorials/see-your-first-events/';
+// eventcatalog.dev removes `.html` from an address, so the built website has the demo at `/hero-demo` also
+// (scripts/vercel-routes.mjs). The development server has only the file.
+const heroDemo = import.meta.env.DEV ? '/hero-demo.html' : '/hero-demo';
 const title = 'streamview: one timeline for every event in your system';
 const description = 'See every event as it happens. streamview puts anything that emits JSON on one live timeline in your browser. Debug and visualize events, logs, and streams. Open source, for Kafka, NATS, RabbitMQ, webhooks, logs, and each command that prints JSON.';
 // The headline changes this word, to show what streamview reads. Each word is a source that works today.
@@ -216,7 +219,7 @@ const cards = [
                     <em>localhost:4747</em>
                   </div>
                   <div class="demo" id="demo">
-                    <iframe src="/hero-demo.html" title="A scripted demo of streamview. It plays without input." width="1440" height="900" tabindex="-1" loading="eager" scrolling="no"></iframe>
+                    <iframe src={heroDemo} title="A scripted demo of streamview. It plays without input." width="1440" height="900" tabindex="-1" loading="eager" scrolling="no"></iframe>
                   </div>
                 </div>
               </div>

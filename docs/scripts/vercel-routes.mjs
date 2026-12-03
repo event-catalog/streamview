@@ -4,7 +4,7 @@
 // - It puts the files and the routes of the build below the base path.
 // - All other addresses are the old addresses of the website. They go to eventcatalog.dev.
 // `npm run build` runs it after `astro build`.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url);
 const base = /const base = '([^']+)'/.exec(readFileSync(new URL('astro.config.mjs', root), 'utf8'))?.[1];
@@ -38,6 +38,11 @@ if (!done) {
   );
   writeFileSync(file, JSON.stringify(config, null, '\t'));
 }
+// eventcatalog.dev removes `.html` from an address. Give the demo of the first page an address without it.
+const demo = new URL(`.vercel/output/static${base}/hero-demo/`, root);
+mkdirSync(demo, { recursive: true });
+copyFileSync(new URL(`.vercel/output/static${base}/hero-demo.html`, root), new URL('index.html', demo));
+
 // The sitemap gives the first page with a `/` at the end. eventcatalog.dev has no such address.
 const sitemap = new URL(`.vercel/output/static${base}/sitemap-0.xml`, root);
 writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace(`${base}/</loc>`, `${base}</loc>`));
