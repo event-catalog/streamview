@@ -34,9 +34,7 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Done
 
-- Not released yet: the documentation is in the program. `streamview docs` prints it, and a server gives it at `/llms.txt` and `/docs/NAME.md`.
-- Not released yet: an icon of your own for a lane: the `icon` attribute of an event, `--icon`, `--icon-field`, and `?icon=` for a webhook.
-- Not released yet: a filter on each value of an event. The server keeps an index of all values in memory, and a click on a value in the JSON of an event shows the events that have this value, at each depth. A value that you paste in the search box finds its fields. `--no-index` turns it off.
+- 0.1.7: a filter on each value of an event, from the JSON of an event or from the search box (an index of all values in memory, `--no-index` turns it off), an icon of your own for a lane (the `icon` attribute, `--icon`, `--icon-field`, and `?icon=` for a webhook), and the documentation in the program (`streamview docs`, and `/llms.txt` on a server).
 - 0.1.6: webhooks (`streamview webhooks`, and `POST /webhooks/NAME`), plain JSON records for `streamview serve` (`--type-field`, `--time-field`, `--correlation-field`, `--sort`, and gzip files), **Copy** and **Share** above the trace, and `streamview day` for the mock day. `streamview` with no command now prints the help.
 - 0.1.5: TLS and a login for Kafka, the export of events to a file, a light theme, lanes that you can move, and a simpler toolbar.
 - 0.1.4: RabbitMQ (`streamview rabbitmq`).
