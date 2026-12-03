@@ -88,23 +88,26 @@ START HERE
       Add --public to host it for other people: read-only, the last hour only,
       and reachable from other computers.
 
-  streamview kafka --brokers HOST:PORT
+  streamview kafka [--brokers HOST:PORT[,...]]
       Read your Kafka topics and show them live. Needs Node.js. Opens the browser.
-      Options: --topics REGEX  --latest  --group NAME
-               --correlation-field NAME  --type-prefix TEXT  --db PATH
+      Without --brokers: localhost:9092.
+      Options: --topics REGEX  --include-internal  --latest  --group NAME
+               --correlation-field NAME  --correlation-key  --type-prefix TEXT  --db PATH
       For a broker that needs TLS or a login:
                --tls  --ca FILE  --cert FILE --key FILE
                --user NAME --password TEXT  --mechanism plain|scram-sha-256|scram-sha-512
                The password can also be in STREAMVIEW_KAFKA_PASSWORD.
 
-  streamview nats --servers HOST:PORT
+  streamview nats [--servers HOST:PORT[,...]]
       Listen to your NATS subjects and JetStream streams. Needs Node.js. Opens the browser.
+      Without --servers: localhost:4222.
       Options: --subjects SUBJECT[,...]  --depth N  --latest  --no-jetstream
                --correlation-field NAME  --type-prefix TEXT  --db PATH
                --user NAME --password TEXT, or --token TEXT, or --creds FILE
 
-  streamview rabbitmq --url amqp://USER:PASSWORD@HOST:5672
+  streamview rabbitmq [--url amqp://USER:PASSWORD@HOST:5672]
       Listen to your RabbitMQ exchanges. Needs Node.js. Opens the browser.
+      Without --url: amqp://localhost.
       It makes a queue of its own, so your consumers still get every message.
       Options: --exchanges NAME[,...]  --routing-keys KEY[,...]  --trace  --depth N
                --management URL  --no-management
@@ -131,6 +134,7 @@ OTHER COMMANDS
                --correlation-field NAME   (NAME can be a.b.c, or a list: one,two)
                --sort   hold all events to the end of the input, then put them in time order
       Events are stored in SQLite (default ./streamview.db) and reloaded on restart.
+      kafka, nats, rabbitmq and webhooks store their events in the same way.
 
   streamview mock [--rate ORDERS_PER_SECOND] [--backfill SECONDS] [--once]
       Print a made-up order system as CloudEvents.
@@ -144,6 +148,9 @@ OTHER COMMANDS
 
   streamview --version
       Print the version.
+
+  streamview COMMAND --help, or streamview help COMMAND
+      What one command does, and all of its options.
 
 FOR ALL COMMANDS THAT SHOW A PAGE
   --port N      default 4747
@@ -978,12 +985,119 @@ fn number<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> Resu
     }
 }
 
+// ---- help ------------------------------------------------------------------------
+
+/// Every command. A first argument that is not one of these is an error.
+const COMMANDS: [&str; 11] = ["demo", "kafka", "nats", "rabbitmq", "webhooks", "day", "serve", "mock", "docs", "update", "help"];
+/// The commands that show a page, and the commands that also store events.
+const PAGE_COMMANDS: [&str; 7] = ["demo", "kafka", "nats", "rabbitmq", "webhooks", "day", "serve"];
+const LIVE_COMMANDS: [&str; 6] = ["demo", "kafka", "nats", "rabbitmq", "webhooks", "serve"];
+
+/// The part of USAGE about one command: its first line and the lines under it.
+fn usage_block(command: &str) -> Option<String> {
+    let head = format!("  streamview {command}");
+    let mut lines = USAGE.lines().skip_while(|line| !(line.starts_with(&head) && matches!(line[head.len()..].chars().next(), None | Some(' '))));
+    let mut block = format!("{}\n", lines.next()?);
+    for line in lines.take_while(|line| line.starts_with("      ")) {
+        block.push_str(line);
+        block.push('\n');
+    }
+    Some(block)
+}
+
+/// One section of USAGE: its heading, and the lines up to the next heading.
+fn usage_section(heading: &str) -> String {
+    let mut lines = USAGE.lines().skip_while(|line| *line != heading);
+    let mut section = lines.next().map(|line| format!("{line}\n")).unwrap_or_default();
+    for line in lines.take_while(|line| line.is_empty() || line.starts_with(' ')) {
+        section.push_str(line);
+        section.push('\n');
+    }
+    format!("{}\n", section.trim_end())
+}
+
+/// All the options of an adapter: the text that its own --help prints, taken from its source,
+/// so that this help needs no Node.js and cannot become different from the adapter.
+fn adapter_options(adapter: &Adapter) -> Option<&'static str> {
+    let source = adapter.files[0].1;
+    let start = source.find("console.error(`")? + "console.error(`".len();
+    let text = &source[start..start + source[start..].find("`);")?];
+    // The first line is the name of the adapter program.
+    Some(text.split_once('\n').map_or("", |(_, options)| options).trim_start_matches('\n'))
+}
+
+/// `streamview COMMAND --help`: what one command does, and all of its options.
+fn command_help(command: &str) -> String {
+    let Some(block) = usage_block(command) else { return USAGE.to_string() };
+    let mut help = block;
+    if let Some(options) = ADAPTERS.iter().find(|adapter| adapter.name == command).and_then(adapter_options) {
+        help.push_str(&format!("\nALL OPTIONS OF THE {} ADAPTER\n{}\n", command.to_uppercase(), options.trim_end()));
+    }
+    if PAGE_COMMANDS.contains(&command) {
+        help.push('\n');
+        help.push_str(&usage_section("FOR ALL COMMANDS THAT SHOW A PAGE"));
+    }
+    if LIVE_COMMANDS.contains(&command) {
+        help.push('\n');
+        help.push_str(&usage_section("FOR demo, kafka, nats, rabbitmq, webhooks AND serve"));
+    }
+    help
+}
+
+/// The number of single-letter changes that make `a` into `b`.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let next = (row[j + 1] + 1).min(row[j] + 1).min(diagonal + usize::from(ca != *cb));
+            diagonal = row[j + 1];
+            row[j + 1] = next;
+        }
+    }
+    row[b.len()]
+}
+
+/// The choice that is nearest to a word that is not correct, if one is near enough.
+fn closest<'a>(word: &str, choices: &[&'a str]) -> Option<&'a str> {
+    choices.iter().map(|choice| (edit_distance(word, choice), *choice)).filter(|(distance, choice)| *distance <= 2 && *distance < choice.len()).min_by_key(|(distance, _)| *distance).map(|(_, choice)| choice)
+}
+
+fn unknown_command(name: &str) -> String {
+    match closest(name, &COMMANDS) {
+        Some(near) => format!("unknown command `{name}`. Did you mean `streamview {near}`? Run `streamview --help` for all commands"),
+        None => format!("unknown command `{name}`. Run `streamview --help` for all commands"),
+    }
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     if args.iter().any(|arg| arg == "--version" || arg == "-V") {
         println!("streamview {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
-    let command = args.first().map(String::as_str).filter(|arg| !arg.starts_with("--"));
+    let command = args.first().map(String::as_str).filter(|arg| !arg.starts_with('-'));
+    let Some(name) = command else {
+        // No command: the list of all commands.
+        print!("{USAGE}");
+        return Ok(());
+    };
+    if !COMMANDS.contains(&name) {
+        return Err(unknown_command(name));
+    }
+    // `streamview help` and `streamview help kafka`
+    if name == "help" {
+        return match args.get(1) {
+            None => Ok(print!("{USAGE}")),
+            Some(topic) if COMMANDS.contains(&topic.as_str()) => Ok(print!("{}", command_help(topic))),
+            Some(topic) => Err(unknown_command(topic)),
+        };
+    }
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        print!("{}", command_help(name));
+        return Ok(());
+    }
     if command == Some("update") {
         return update::run();
     }
@@ -992,10 +1106,6 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     if command == Some("mock") {
         producer::run(number(args, "--rate", 5.0)?, number(args, "--backfill", 600.0)?, args.iter().any(|arg| arg == "--once"));
-        return Ok(());
-    }
-    if args.iter().any(|arg| arg == "--help" || arg == "-h") || !matches!(command, Some("serve" | "webhooks" | "demo" | "day" | "kafka" | "nats" | "rabbitmq")) {
-        print!("{USAGE}");
         return Ok(());
     }
     let has = |name: &str| args.iter().any(|arg| arg == name);
@@ -1029,21 +1139,23 @@ fn run(args: &[String]) -> Result<(), String> {
     let listener = TcpListener::bind((host.as_str(), port))
         .map_err(|error| format!("cannot listen on {host}:{port}: {error}. If streamview already runs there, stop it or add --port with a different number"))?;
 
+    // Where serve, webhooks and the adapters keep their events. The demo keeps none.
+    let db = flag(args, "--db").unwrap_or("streamview.db");
     let live = match command {
         Some("serve") => {
             // The input is the argument after `serve`, unless that is a flag or a flag's value.
             let input = args.get(1).filter(|arg| !arg.starts_with("--")).map(|path| file_input(path, has("--sort"))).transpose()?;
-            Some(start_live(flag(args, "--db").unwrap_or("streamview.db"), input, keep)?)
+            Some(start_live(db, input, keep)?)
         }
         // Webhooks come in over HTTP, so there is nothing to read at the start.
-        Some("webhooks") => Some(start_live(flag(args, "--db").unwrap_or("streamview.db"), None, keep)?),
+        Some("webhooks") => Some(start_live(db, None, keep)?),
         Some("demo") => {
             // The demo starts clean each time: its events are made up, so there is nothing to keep.
             let db = std::env::temp_dir().join(format!("streamview-demo-{}.db", std::process::id()));
             Some(start_live(&db.to_string_lossy(), Some(demo_input(args)?), keep)?)
         }
         _ => match adapter {
-            Some(adapter) => Some(start_live(flag(args, "--db").unwrap_or("streamview.db"), Some(adapter_input(adapter, args)?), keep)?),
+            Some(adapter) => Some(start_live(db, Some(adapter_input(adapter, args)?), keep)?),
             None => None,
         },
     };
@@ -1058,13 +1170,28 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("serve") => println!("streamview is live at {url}  ·  send events to POST {url}/events  (Ctrl-C to stop)"),
         _ => println!("streamview is running at {url} with mock data  ·  for live data, try: streamview demo  (Ctrl-C to stop)"),
     }
+    if live.is_some() && command != Some("demo") {
+        let path = std::fs::canonicalize(db).unwrap_or_else(|_| PathBuf::from(db));
+        println!("events are stored in {}  ·  a different file: --db PATH", path.display());
+    }
     // One line if a newer version exists. See update.rs for what it asks, and how to turn it off.
     update::notice_in_background();
     // The two start-here commands open the browser unless told not to.
     let opens = has("--open") || (matches!(command, Some("demo" | "webhooks" | "kafka" | "nats" | "rabbitmq")) && !has("--no-open") && host == "127.0.0.1");
     if opens {
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        let _ = Command::new(opener).arg(&url).spawn();
+        // On a server or in a container there is often no browser. Then say what to open.
+        let no_browser = format!("cannot open a browser here. Open {url} in a browser, or add --no-open");
+        match Command::new(opener).arg(&url).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+            Ok(mut child) => {
+                thread::spawn(move || {
+                    if !child.wait().is_ok_and(|status| status.success()) {
+                        eprintln!("{no_browser}");
+                    }
+                });
+            }
+            Err(_) => eprintln!("{no_browser}"),
+        }
     }
 
     for stream in listener.incoming().flatten() {
@@ -1082,5 +1209,46 @@ fn main() -> ExitCode {
             eprintln!("error: {error}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_command_has_its_own_help() {
+        for command in COMMANDS.iter().filter(|command| **command != "help") {
+            let help = command_help(command);
+            assert!(help.starts_with(&format!("  streamview {command}")), "{command}: {help}");
+            assert_ne!(help, USAGE, "{command}");
+        }
+    }
+
+    #[test]
+    fn adapter_help_has_all_options_of_the_adapter() {
+        let kafka = command_help("kafka");
+        for option in ["--include-internal", "--correlation-key", "--tls-no-verify", "default localhost:9092", "--keep SECONDS", "--port N"] {
+            assert!(kafka.contains(option), "{option}");
+        }
+        assert!(!kafka.contains("streamview-source-kafka"));
+        assert!(command_help("nats").contains("--no-jetstream"));
+        assert!(command_help("rabbitmq").contains("--no-management"));
+    }
+
+    #[test]
+    fn help_of_a_command_without_a_page_has_no_page_options() {
+        assert!(!command_help("mock").contains("--port"));
+        assert!(command_help("day").contains("--port"));
+        assert!(!command_help("day").contains("--keep"));
+    }
+
+    #[test]
+    fn a_wrong_name_gets_the_nearest_command() {
+        assert_eq!(closest("sreve", &COMMANDS), Some("serve"));
+        assert_eq!(closest("kafak", &COMMANDS), Some("kafka"));
+        assert_eq!(closest("bogus", &COMMANDS), None);
+        assert!(run(&["bogus".to_string()]).unwrap_err().contains("unknown command `bogus`"));
+        assert!(run(&["nast".to_string()]).unwrap_err().contains("streamview nats"));
     }
 }

@@ -94,7 +94,7 @@ While the pointer is on the timeline, the view does not move, and the button sho
 You can then click an event. New events continue to come in, and the numbers continue to change.
 When you move the pointer off the timeline, the view follows the current time again.
 
-After you click **Add note** in the menu, the timeline shows the text **Click the timeline to place the note**. Press Escape to stop.
+After you click **Add note** in the menu or in the **Notes** list, the timeline shows the text **Click the timeline to place the note**. Press Escape to stop.
 
 ## Keyboard actions
 

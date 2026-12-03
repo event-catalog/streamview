@@ -408,14 +408,17 @@
   @media (prefers-reduced-motion: reduce) { .notes-panel, .notes-panel.open { transition: none; } }
   .notes-panel ul { list-style: none; margin: 0; padding: 0; }
   .notes-panel li + li { border-top: 1px solid var(--grid); }
-  .notes-panel button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 12px 24px; }
-  .notes-panel button:hover { background: var(--raised); }
-  .notes-panel button:focus-visible { outline: 2px solid var(--ok); outline-offset: -2px; }
-  .notes-panel button.current { background: var(--grid); }
-  .notes-panel button.current .when { color: var(--ok); }
+  .notes-panel ul button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 12px 24px; }
+  .notes-panel ul button:hover { background: var(--raised); }
+  .notes-panel ul button:focus-visible { outline: 2px solid var(--ok); outline-offset: -2px; }
+  .notes-panel ul button.current { background: var(--grid); }
+  .notes-panel ul button.current .when { color: var(--ok); }
   .notes-panel .when { font: 11.5px var(--mono); color: var(--faint); }
   .notes-panel .text { font-size: 13px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .notes-panel .by { font-size: 12px; color: var(--muted); }
+  .notes-panel .notes-head { position: sticky; top: 0; z-index: 1; padding: 10px 16px 10px 24px; background: var(--bg); border-bottom: 1px solid var(--grid); }
+  .notes-panel .notes-head button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; }
+  .notes-panel .notes-head button[aria-pressed="true"] { background: var(--text); color: var(--on-solid); border-color: var(--text); }
   .notes-panel .empty { padding: 16px 24px; color: var(--faint); font-size: 12.5px; line-height: 1.5; }
 
   /* right-click menu on the timeline */
@@ -521,7 +524,7 @@
       <button type="button" id="tab-notes" aria-pressed="false">Notes <span id="notes-count" class="count">0</span></button>
       <button type="button" id="order-reset" class="order-reset" title="Put the channels back in their automatic order" hidden>Reset order</button>
     </div>
-    <div id="notes-panel" class="notes-panel" inert><ul id="notes-list"></ul></div>
+    <div id="notes-panel" class="notes-panel" inert><div class="notes-head"><button id="notes-add" type="button" aria-pressed="false" title="Leave a note at a point in time: click here, then click the timeline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button></div><ul id="notes-list"></ul></div>
     <div id="pinned" class="lanes-pinned"></div>
     <div id="scroller" class="lanes-scroll"></div>
   </div>
@@ -2536,6 +2539,7 @@ function drawNotes(lh) {
 function setPlacing(on) {
   placingNote = on;
   $('note-add').setAttribute('aria-pressed', String(on));
+  $('notes-add').setAttribute('aria-pressed', String(on));
   canvas.classList.toggle('placing', on);
   $('place-hint').hidden = !on;   // the button alone does not say that the next click places the note
 }
@@ -2570,7 +2574,7 @@ notePop.addEventListener('submit', (e) => {
 });
 $('note-cancel').onclick = closeNote;
 $('note-delete').onclick = () => { notes = notes.filter((note) => note.id !== editingNote.id); saveNotes(); closeNote(); };
-$('note-add').onclick = () => { closeNote(); setPlacing(!placingNote); };
+$('note-add').onclick = $('notes-add').onclick = () => { closeNote(); setPlacing(!placingNote); };
 // ---- right-click menu ---------------------------------------------------------------
 const contextMenu = $('context-menu');
 let contextTarget = null;       // what was right-clicked: { x, time, channel, note }
@@ -2619,7 +2623,7 @@ function renderNotes() {
           + '<span class="text">' + esc(note.text) + '</span>'
           + (note.author ? '<span class="by">' + esc(note.author) + '</span>' : '') + '</button></li>';
       }).join('')
-    : '<li class="empty">No notes yet. Click Add note, then click a point on the timeline.</li>';
+    : '<li class="empty">No notes yet. Click Add note, then click a point on the timeline. Or right-click the timeline.</li>';
 }
 // Moves the timeline to a note, keeping the zoom, and opens it.
 function goToNote(note) {

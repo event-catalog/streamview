@@ -22,7 +22,11 @@ streamview COMMAND [OPTIONS]
 | [`streamview docs`](#streamview-docs) | Nothing. It prints this documentation. |
 | [`streamview update`](#streamview-update) | Nothing. It gets the latest version. |
 
-`streamview` with no command prints a summary of the commands. `streamview --help`, `streamview -h`, and an unknown command print the same summary.
+`streamview` with no command prints a summary of the commands. `streamview --help` and `streamview -h` print the same summary.
+
+`streamview COMMAND --help` and `streamview help COMMAND` print the help for one command. For `kafka`, `nats`, and `rabbitmq`, the help shows all options of the adapter. `streamview mock --help` does not print events.
+
+An unknown command stops with an error and the exit code 2. If the name is near the name of a command, the error gives that command. For example, `streamview sreve` gives `streamview serve`.
 
 `streamview --version` and `streamview -V` print the version.
 
@@ -42,6 +46,7 @@ If there is no `--host` option, the server uses the `STREAMVIEW_HOST` environmen
 `demo`, `kafka`, `nats`, `rabbitmq`, and `webhooks` open the browser automatically, if the host is `127.0.0.1`.
 `streamview` and `serve` open the browser only with `--open`.
 The server opens the browser with `open` on macOS, and with `xdg-open` on other systems.
+If the server cannot open a browser, it prints `cannot open a browser here` and the address of the page.
 
 ## Options for demo, kafka, nats, rabbitmq, webhooks, and serve
 

@@ -15,6 +15,7 @@ sidebar:
 ## The SQLite file
 
 The default file is `streamview.db` in the current directory. The `--db` option gives a different path.
+At the start, `serve`, `kafka`, `nats`, `rabbitmq`, and `webhooks` print the full path of the file.
 
 - The server writes each accepted event to the file.
 - When the server starts with a file that has events, it loads them.
