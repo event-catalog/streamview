@@ -191,6 +191,10 @@ pub fn to_cloudevent(delivery: &Delivery) -> Result<String, String> {
     if let Some(correlation) = correlation {
         event.insert("correlationid".into(), json!(correlation));
     }
+    // `?icon=` in the address gives the lane of this webhook an icon.
+    if let Some(icon) = query_value(delivery.query, "icon") {
+        event.insert("icon".into(), json!(icon));
+    }
     if let Some(trace) = header(delivery, "traceparent").or_else(|| header(delivery, "ce-traceparent")) {
         event.insert("traceparent".into(), json!(trace));
     }

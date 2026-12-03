@@ -12,6 +12,8 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY engine engine
 COPY server server
+# The documentation goes into the program, for `streamview docs`.
+COPY docs/src/content/docs/docs docs/src/content/docs/docs
 COPY adapters/kafka/index.mjs adapters/kafka/package.json adapters/kafka/package-lock.json adapters/kafka/
 COPY adapters/nats/index.mjs adapters/nats/package.json adapters/nats/package-lock.json adapters/nats/
 COPY adapters/rabbitmq/index.mjs adapters/rabbitmq/package.json adapters/rabbitmq/package-lock.json adapters/rabbitmq/

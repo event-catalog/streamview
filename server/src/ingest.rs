@@ -5,6 +5,7 @@
 //! from what that type normally looks like. The result is a frame for the browser's
 //! engine and a row for the store.
 
+use crate::index::Index;
 use crate::time;
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
@@ -25,6 +26,20 @@ const MAX_FIELDS: usize = 16;
 /// A field with more distinct values than this is an identifier, not a category.
 const MAX_VALUES: usize = 24;
 const MAX_VALUE_LENGTH: usize = 48;
+
+/// `--icon`: the icon of each lane whose events do not ask for one.
+pub static DEFAULT_ICON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// The icon that an event asks for with its `icon` attribute, if the page can show it:
+/// the address of an image (`https:`, `http:`, or a `data:image/` address), the name of
+/// one of the icons of the page, or one or two characters, such as an emoji.
+pub fn icon_value(text: &str) -> Option<&str> {
+    let text = text.trim();
+    let image = (text.starts_with("https://") || text.starts_with("http://")) && text.len() <= 2000 || text.starts_with("data:image/") && text.len() <= 60_000;
+    // An emoji can be many code points: a flag, or a person with a skin tone.
+    let short = !text.is_empty() && text.len() <= 40 && text.chars().count() <= 12 && !text.contains(|c: char| c.is_control() || c == '<' || c == ':' || c == '/');
+    (image || short).then_some(text)
+}
 
 /// A row for the store.
 pub struct Stored {
@@ -88,6 +103,8 @@ struct ChannelState {
     fields: Vec<FieldState>,
     field_index: HashMap<String, usize>,
     events: u32,
+    /// The icon that the page has for this lane.
+    icon: String,
     /// What `data` normally contains for this type, learned from its first events.
     shape: BTreeMap<String, Shape>,
 }
@@ -159,6 +176,8 @@ pub struct Ingest {
     /// While set, no event is released: an input that is not in time order is read to its
     /// end first, and then all its events come out in order.
     pub hold: bool,
+    /// Every value of every event, for the filters on fields that have many values.
+    pub index: Index,
 }
 
 /// What a release produced: frames for the browsers and rows for the store.
@@ -298,9 +317,18 @@ impl Ingest {
                 self.channels.push(ChannelState::default());
                 self.by_type.insert(key, index);
                 out.frames.extend(frame::channel(index, kind, broker, address, text(event, "source").unwrap_or("")));
+                if let Some(icon) = DEFAULT_ICON.get() {
+                    self.channels[index as usize].icon = icon.clone();
+                    out.frames.extend(frame::icon(index, icon));
+                }
                 index
             }
         };
+        // An event can ask for an icon for its lane. The last one that asks gets it.
+        if let Some(icon) = text(event, "icon").and_then(icon_value).filter(|&icon| icon != self.channels[channel as usize].icon) {
+            self.channels[channel as usize].icon = icon.to_string();
+            out.frames.extend(frame::icon(channel, icon));
+        }
 
         // The official tracing extension carries a trace id; many producers add their own id.
         let correlation = text(event, "correlationid")
@@ -309,6 +337,8 @@ impl Ingest {
                 let next = self.correlations.len() as u32;
                 *self.correlations.entry(hash_text(value)).or_insert(next)
             });
+
+        self.index.add(channel as usize, seq, event);
 
         let state = &mut self.channels[channel as usize];
         let mut violation = None;
@@ -380,6 +410,40 @@ mod tests {
             r#"{{"specversion":"1.0","id":"e{id}","source":"/orders","type":"{kind}","time":"2026-11-30T13:00:{second:02}Z","broker":"kafka","channel":"orders","correlationid":"ord_{}","data":{data}}}"#,
             id / 2
         )
+    }
+
+    #[test]
+    fn an_event_can_ask_for_the_icon_of_its_lane() {
+        assert_eq!(icon_value("https://example.com/logo.svg"), Some("https://example.com/logo.svg"));
+        assert_eq!(icon_value("data:image/svg+xml,%3Csvg/%3E"), Some("data:image/svg+xml,%3Csvg/%3E"));
+        assert_eq!(icon_value(" 🪵 "), Some("🪵"));
+        assert_eq!(icon_value("kafka"), Some("kafka"));
+        assert_eq!(icon_value("DB"), Some("DB"));
+        // Not an image, and not short text.
+        for bad in ["javascript:alert(1)", "data:text/html,<p>", "<svg/>", "file:///etc/passwd", "", "a text that is much too long for an icon in a small box"] {
+            assert_eq!(icon_value(bad), None, "{bad}");
+        }
+
+        let mut ingest = Ingest::default();
+        let mut engine = Engine::default();
+        let send = |ingest: &mut Ingest, id: u32, kind: &str, icon: &str| {
+            let icon = if icon.is_empty() { String::new() } else { format!(r#","icon":"{icon}""#) };
+            ingest.accept(&format!(r#"{{"specversion":"1.0","id":"i{id}","source":"/app","type":"{kind}","time":"2026-11-30T13:00:{id:02}Z"{icon},"data":{{}}}}"#)).unwrap();
+        };
+        send(&mut ingest, 0, "app.log", "🪵");
+        send(&mut ingest, 1, "app.log", "");
+        send(&mut ingest, 2, "db.query", "https://example.com/db.png");
+        send(&mut ingest, 3, "plain", "");
+        send(&mut ingest, 4, "bad", "javascript:alert(1)");
+        engine.ingest(&ingest.release(true).frames);
+        let meta: serde_json::Value = serde_json::from_str(&engine.meta_json()).unwrap();
+        let icons: Vec<&str> = meta.as_array().unwrap().iter().map(|lane| lane["icon"].as_str().unwrap()).collect();
+        assert_eq!(icons, ["🪵", "https://example.com/db.png", "", ""]);
+        // A later event changes the icon of its lane.
+        send(&mut ingest, 5, "app.log", "📜");
+        engine.ingest(&ingest.release(true).frames);
+        let meta: serde_json::Value = serde_json::from_str(&engine.meta_json()).unwrap();
+        assert_eq!(meta[0]["icon"], "📜");
     }
 
     #[test]

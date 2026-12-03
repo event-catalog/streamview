@@ -154,6 +154,9 @@
   .lane { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--grid); overflow: hidden; }
   .lane-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .broker { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .broker.custom { overflow: hidden; }
+  .broker.custom img { display: block; object-fit: contain; border-radius: 2px; }
+  .broker.custom .glyph { line-height: 1; white-space: nowrap; font-family: var(--sans); font-weight: 600; letter-spacing: -0.02em; }
   .lane:last-child { border-bottom: 0; }
   .lane .name { font: 500 12.5px/1.2 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lane .rate { font: 11.5px/1.2 var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -559,7 +562,7 @@
     <span class="scale" title="Bar height uses a square-root scale within each channel, so a burst does not flatten ordinary traffic. Each lane shows the rate a full-height bar stands for">bar height: sqrt of rate, per channel</span>
   </span>
   <span class="hints"><kbd>drag</kbd> zoom to a range <kbd>shift</kbd> <kbd>drag</kbd> pan <kbd>scroll</kbd> zoom <kbd>click</kbd> inspect <kbd>/</kbd> filter</span>
-  <span class="perf">query <b id="s-query">–</b> frame <b id="s-frame">–</b></span>
+  <span class="perf"><span id="s-filter-box" hidden title="The time from the filter to the picture, for the last filter that used the index of the server">filter <b id="s-filter">–</b> </span>query <b id="s-query">–</b> frame <b id="s-frame">–</b></span>
 </footer>
 <div id="colour-menu" class="colour-menu" role="dialog" aria-label="Channel colour" hidden></div>
 <dialog id="set-editor" class="editor" aria-labelledby="se-title">
@@ -658,6 +661,24 @@ function brokerIcon(kind, size = 24) {
   return '<span class="broker" style="width: ' + size + 'px; height: ' + size + 'px" role="img" aria-label="' + broker.label + '">'
     + '<svg width="' + inner + '" height="' + inner + '" viewBox="' + broker.viewBox + '" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="' + broker.path + '"/></svg></span>';
 }
+// The icon of a lane. The events of the lane can ask for one with their `icon` attribute:
+// the name of a broker icon, the address of an image, or one or two characters such as an
+// emoji. With no such attribute, the lane has the icon of its broker.
+function laneIcon(channel, size = 24) {
+  const icon = channel.icon || '';
+  if (!icon) return brokerIcon(channel.broker, size);
+  if (BROKERS[icon.toLowerCase()]) return brokerIcon(icon.toLowerCase(), size);
+  const box = '<span class="broker custom" style="width: ' + size + 'px; height: ' + size + 'px" role="img" aria-label="' + esc(brokerOf(channel.broker).label) + '" data-size="' + size + '">';
+  // An image is always an <img>: a script in an SVG file does not run there. The server of
+  // the image does not get the address of this page.
+  if (/^(https?:\/\/|data:image\/)/.test(icon)) return box + '<img src="' + esc(icon) + '" alt="" width="' + Math.round(size * 0.66) + '" height="' + Math.round(size * 0.66) + '" referrerpolicy="no-referrer" decoding="async"></span>';
+  return box + '<span class="glyph" style="font-size: ' + Math.round(size * 0.56) + 'px">' + esc(icon) + '</span></span>';
+}
+// An image that does not load: show the usual icon.
+document.addEventListener('error', (e) => {
+  const box = e.target instanceof HTMLImageElement && e.target.closest('.broker.custom');
+  if (box) box.outerHTML = brokerIcon('generic', Number(box.dataset.size) || 24);
+}, true);
 let view = { t0: MOCK_START, t1: MOCK_START + DAY };
 let size = { w: 0, h: 0 };
 // The whole stretch of time there is to look at.
@@ -1140,7 +1161,116 @@ function updateTip() {
 // Filtering runs in the engine, on what it stores: the order (correlation), the channel an
 // event travels on, whether it violates its schema, and one property per event type.
 // Criteria combine with AND. There is one value per key: choosing another replaces it.
-let criteria = [];              // [{ key, value }]
+let criteria = [];              // [{ key, value }], and for a field with many values also { path, json }
+
+// ---- filters on fields with many values ---------------------------------------------
+// The engine filters on the fields that have few different values. For each other value,
+// such as a user ID, the server has an index. The page asks the server which events agree,
+// and gives the answer to the engine. A criterion of this kind has a `path`: the names from
+// the top of the event to the field, and `json`: the value with its type.
+let indexOn = false;            // does the server have the index?
+// `key`: the question that `blocks` answers. `upto`: the sequence number to ask from the next time.
+const found = { key: '', epoch: 0, upto: 0, blocks: [], token: 0, asking: false, again: false, timer: 0, zoom: false };
+// Attributes that have their own filter, or that are different for each event. The server does not index them.
+const NOT_INDEXED = new Set(['specversion', 'id', 'time', 'type', 'source', 'datacontenttype', 'dataschema', 'broker', 'channel', 'correlationid', 'traceparent', 'icon']);
+// For the search box: the names of all fields in the index, and what the server found for
+// a text that a person typed.
+let indexPaths = [], pathsAt = -1e9;   // pathsAt: when the page asked for the names the last time
+const lookups = new Map();      // the text, or the name of a field + '\u0000' + the text, to the fields that have it
+let lookupWaits = null;         // the question that is on its way to the server
+const pathName = (path) => path.filter((step) => typeof step === 'string').join('.');
+const foundQuery = () => { const wanted = criteria.filter((c) => c.path); return wanted.length ? JSON.stringify(wanted.map((c) => ({ path: c.path, value: c.json }))) : ''; };
+async function askMatches(query, since) {
+  const response = await fetch('/api/match?since=' + since + '&q=' + encodeURIComponent(query)).catch(() => null);
+  if (!response || !response.ok) return null;
+  const numbers = new Uint32Array(await response.arrayBuffer());
+  return { epoch: numbers[0], upto: numbers[1], blocks: numbers.subarray(2) };
+}
+function giveMatches(blocks) {
+  if (!blocks.length) return;
+  const bytes = new Uint8Array(blocks.buffer, blocks.byteOffset, blocks.byteLength), pointer = wasm.sv_input(bytes.length);
+  new Uint8Array(wasm.memory.buffer, pointer, bytes.length).set(bytes);
+  wasm.sv_matches_add(bytes.length);
+}
+function forgetMatches() { Object.assign(found, { key: '', upto: 0, blocks: [], again: false }); found.token++; }
+// Asks the server for all events that agree, then applies the filters.
+async function loadMatches(query) {
+  const token = ++found.token, began = performance.now();
+  const answer = await askMatches(query, 0);
+  if (token !== found.token) return;   // the filters changed again before the answer came
+  if (!answer) { criteria = criteria.filter((c) => !c.path); forgetMatches(); applyCriteria(); return; }   // the server cannot answer: remove these filters
+  Object.assign(found, { key: query, epoch: answer.epoch, upto: answer.upto, blocks: [answer.blocks] });
+  applyCriteria();
+  $('s-filter-box').hidden = false;
+  put($('s-filter'), (performance.now() - began).toFixed(1) + ' ms');
+}
+// A filter from the search box can have all its events out of view. Then go to them.
+function zoomToMatches() {
+  if (wasm.sv_bin(view.t0, view.t1, 1)) return;   // some events show already
+  let { t0, t1 } = range(); t1 += 1;
+  const WIDTH = 1024;
+  for (let pass = 0; pass < 2; pass++) {   // the second pass makes the range exact enough for a short order
+    if (!wasm.sv_bin(t0, t1, WIDTH)) return;
+    const counts = new Uint32Array(wasm.memory.buffer, wasm.sv_out_ptr(), channels.length * WIDTH * 2);
+    let first = WIDTH, last = -1;
+    for (let lane = 0; lane < channels.length; lane++) for (let column = 0; column < WIDTH; column++) if (counts[(lane * WIDTH + column) * 2]) { first = Math.min(first, column); last = Math.max(last, column); }
+    const step = (t1 - t0) / WIDTH;
+    [t0, t1] = [t0 + first * step, t0 + (last + 1) * step];
+  }
+  const room = Math.max(1500, (t1 - t0) * 0.15);
+  setLive(false); glide = null; remember(); setView(t0 - room, t1 + room);
+}
+// New events came: asks the server which of them agree. One question at a time.
+function moreMatches() {
+  if (!found.key || found.timer) return;
+  found.timer = setTimeout(async () => {
+    found.timer = 0;
+    if (found.asking) { found.again = true; return; }
+    const key = found.key;
+    found.asking = true;
+    const answer = await askMatches(key, found.upto);
+    found.asking = false;
+    if (!answer || key !== found.key) return;
+    // The server dropped old events: the positions of all events changed. Ask from the start.
+    if (answer.epoch !== found.epoch) { forgetMatches(); applyCriteria(); return; }
+    found.upto = answer.upto;
+    if (answer.blocks.length) {
+      found.blocks.push(answer.blocks);
+      if (found.blocks.length > 64) {   // keep one list, not thousands of small ones
+        const all = new Uint32Array(found.blocks.reduce((sum, blocks) => sum + blocks.length, 0));
+        found.blocks.reduce((at, blocks) => { all.set(blocks, at); return at + blocks.length; }, 0);
+        found.blocks = [all];
+      }
+      giveMatches(answer.blocks);
+      const hadNone = emptyLanes.size;
+      findEmptyLanes();
+      if (emptyLanes.size !== hadNone && laneOrder(laneChannels).join() !== laneChannels.join()) buildLanes(); else { markMuted(); invalidate(); }
+    }
+    if (found.again) { found.again = false; moreMatches(); }
+  }, 120);
+}
+// Does a JSON value have `json` at `path`? A number in the path is a position in a list, and each position agrees.
+function hasValue(node, path, json, at = 0) {
+  if (at === path.length) return node === json;
+  if (typeof path[at] === 'number') return Array.isArray(node) && node.some((item) => hasValue(item, path, json, at + 1));
+  return node !== null && typeof node === 'object' && !Array.isArray(node) && hasValue(node[path[at]], path, json, at + 1);
+}
+// The criterion that one value of an event stands for, or null if it cannot be a filter.
+function criterionAt(path, value, event) {
+  const own = channels[event.channel], last = path[path.length - 1];
+  if (path.length === 1) {
+    const known = criterionFor(last, event);
+    if (known || NOT_INDEXED.has(last)) return known;
+  }
+  if (path.length === 2 && path[0] === 'data') {
+    if (mode === 'mock' && orderKeys().includes(last)) return criterionFor(last, event);
+    const field = own.fields.find((candidate) => candidate.name === last);
+    const known = field && field.values[wasm.sv_value(event.channel, event.index, field.index)];
+    if (known !== undefined && known === String(value)) return { key: last, value: known };
+  }
+  if (!indexOn || value === null || typeof value === 'object') return null;
+  return { key: path.filter((step) => typeof step === 'string').join('.'), value: String(value), path, json: value };
+}
 // Payload keys that identify the order. Live events are only correlated by these two.
 const orderKeys = () => (mode === 'mock' ? ['subject', 'correlationid', 'traceparent', 'orderId'] : ['correlationid', 'traceparent']);
 const orderId = (correlation) => 'ord_' + pad(correlation, 7);
@@ -1157,21 +1287,14 @@ function criterionFor(key, event) {
   const value = field && field.values[wasm.sv_value(event.channel, event.index, field.index)];
   return value === undefined ? null : { key, value };
 }
-function filterableKeys(event) {
-  const keys = ['source', 'type', 'dataschema', 'broker', 'channel', ...orderKeys(), ...channels[event.channel].fields.map((field) => field.name)];
-  return new Set(keys.filter((key) => criterionFor(key, event)));
-}
-const hasCriterion = (wanted) => !!wanted && criteria.some((c) => c.key === wanted.key && c.value === wanted.value);
-function activeKeys(event) {
-  return new Set([...filterableKeys(event)].filter((key) => hasCriterion(criterionFor(key, event))));
-}
+const hasCriterion = (wanted) => !!wanted && criteria.some((c) => c.key === wanted.key && c.value === wanted.value && c.json === wanted.json);
 
 // What one channel shows under the criteria: null for nothing, otherwise the
 // [field, value] pairs its events must match (none means everything).
 function channelFilter(channel) {
   const requires = [];
-  for (const { key, value } of criteria) {
-    if (key === 'correlationid' || key === 'is') continue;
+  for (const { key, value, path } of criteria) {
+    if (path || key === 'correlationid' || key === 'is') continue;
     if (key === 'broker') { if (channel.broker !== value) return null; }
     else if (key === 'channel') { if (channel.address !== value) return null; }
     else if (key === 'source') { if (channel.source !== value) return null; }
@@ -1199,7 +1322,12 @@ function findEmptyLanes() {
   channels.forEach((_, index) => { if (channelLane[index] >= 0 && !counted[index * 3]) emptyLanes.add(index); });
 }
 function applyCriteria() {
+  // For a filter on a field with many values, get the answer of the server first. It comes
+  // in some milliseconds, and the old picture stays until then.
+  const query = foundQuery();
+  if (query !== found.key) { if (query) return loadMatches(query); forgetMatches(); }
   applyFilter();
+  if (found.zoom) { found.zoom = false; if (query) zoomToMatches(); }
   // A filter can leave a lane with nothing, or give a lane its events back: then the order changes.
   if (laneOrder(laneChannels).join() !== laneChannels.join()) return buildLanes();
   afterFilter();
@@ -1213,7 +1341,13 @@ function applyFilter() {
     else for (const [field, value] of requires) wasm.sv_filter_require(index, field, value);
   });
   if (criteria.some((c) => c.key === 'is' && c.value === 'violation')) wasm.sv_filter_violations();
+  const query = foundQuery();
+  if (query) wasm.sv_filter_matches();
   wasm.sv_filter_apply();
+  // Without the answer of the server, no event shows. This occurs when the page loads the
+  // events again, and the answer comes at once.
+  if (query && query === found.key) found.blocks.forEach(giveMatches);
+  else if (query) loadMatches(query);
   const order = criteria.find((c) => c.key === 'correlationid');
   if (order) {
     const id = mode === 'mock' ? Number(order.value.replace(/^ord_/, '')) : corrIds.get(order.value);
@@ -1233,7 +1367,9 @@ function matchesCriteria(event) {
   const requires = channelFilter(channels[event.channel]);
   if (!requires) return false;
   for (const [field, value] of requires) if (wasm.sv_value(event.channel, event.index, field) !== value) return false;
-  for (const { key, value } of criteria) {
+  for (const { key, value, path, json } of criteria) {
+    // For a field with many values, the page can only look in an event that it has open.
+    if (path) { const stored = payloads.get(event.seq); if (stored && stored.body && !hasValue(stored.body, path, json)) return false; continue; }
     if (key === 'is' && value === 'violation' && !event.violation) return false;
     if (key === 'correlationid' && event.correlation !== (mode === 'mock' ? Number(value.replace(/^ord_/, '')) : corrIds.get(value))) return false;
   }
@@ -1318,26 +1454,38 @@ function parseFindings(violation) {
 // `flagKeys`: the fields in `data` that are different, each with the text that says how.
 // A field that is missing has no line.
 const WHY_ICON = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.3 13.3H1.7z"/><path d="M8 6.7v3"/><path d="M8 11.5v.01"/></svg>';
-function highlight(json, flagKeys, clickable, active) {
-  let inData = false;
-  return json.split('\n').map((line) => {
-    // The differences are about the fields of `data`, which are indented by four spaces.
-    // An attribute of the event with the same name, such as `id`, must not be marked.
-    if (/^ {2}\S/.test(line)) inData = line.startsWith('  "data": {');
-    const match = line.match(/^(\s*)"([^"]+)": (.*?)(,?)$/);
-    if (!match) return '<span class="ln"><span class="p">' + esc(line) + '</span></span>';
-    const [, indent, key, value, comma] = match;
-    const kind = value.startsWith('"') ? 's' : /^(true|false|null)$/.test(value) ? 'b' : /^-?\d/.test(value) ? 'n' : 'p';
-    // Values the engine can filter on are buttons.
-    const shown = clickable.has(key)
-      ? '<button type="button" class="val' + (active.has(key) ? ' on' : '') + '" data-key="' + esc(key) + '" title="Filter the timeline by this value">' + esc(value) + '</button>'
-      : esc(value);
-    const flagged = inData && indent.length === 4 && flagKeys.has(key);
+// The JSON of an event as lines, the same lines that JSON.stringify(body, null, 2) gives.
+// Each value that can be a filter is a button.
+function highlight(body, flagKeys, event) {
+  const lines = [];
+  const line = (html, flagged) => lines.push('<span class="ln' + (flagged ? ' flag' : '') + '">' + html + '</span>');
+  const mark = (text) => '<span class="p">' + text + '</span>';
+  const walk = (value, path, indent, lead, comma) => {
+    const pad = ' '.repeat(indent);
+    if (value !== null && typeof value === 'object') {
+      const list = Array.isArray(value), entries = list ? value.map((item, index) => [index, item]) : Object.entries(value);
+      if (!entries.length) return line(pad + lead + mark((list ? '[]' : '{}') + comma));
+      line(pad + lead + mark(list ? '[' : '{'));
+      entries.forEach(([key, item], position) => walk(item, [...path, key], indent + 2, list ? '' : '<span class="k">' + esc(JSON.stringify(key)) + '</span>' + mark(': '), position < entries.length - 1 ? ',' : ''));
+      return line(pad + mark((list ? ']' : '}') + comma));
+    }
+    const kind = typeof value === 'string' ? 's' : typeof value === 'number' ? 'n' : 'b', text = esc(JSON.stringify(value)), key = path[path.length - 1];
+    const criterion = criterionAt(path, value, event);
+    const shown = criterion
+      ? '<button type="button" class="val' + (hasCriterion(criterion) ? ' on' : '') + '" data-key="' + esc(String(key)) + '" data-path="' + esc(JSON.stringify(path)) + '" title="Filter the timeline by this value">' + text + '</button>'
+      : text;
+    // The differences are about the fields of `data`. An attribute of the event with the
+    // same name, such as `id`, must not be marked.
+    const flagged = path.length === 2 && path[0] === 'data' && flagKeys.has(key);
     // The banner at the top says why the event is flagged. The icon says it again at the line.
     const why = flagged ? '<button type="button" class="why" data-key="' + esc(key) + '" data-why="' + esc(flagKeys.get(key)) + '" aria-label="' + esc(words().bad + ': ' + key + ' ' + flagKeys.get(key)) + '">' + WHY_ICON + '</button>' : '';
-    return '<span class="ln' + (flagged ? ' flag' : '') + '">' + indent + '<span class="k">"' + esc(key) + '"</span><span class="p">: </span><span class="' + kind + '">' + shown + '</span><span class="p">' + comma + '</span>' + why + '</span>';
-  }).join('');
+    line(pad + lead + '<span class="' + kind + '">' + shown + '</span>' + mark(comma) + why, flagged);
+  };
+  walk(body, [], 0, '', '');
+  return lines.join('');
 }
+// The value at a path in the JSON of an event.
+const valueAt = (body, path) => path.reduce((node, step) => (node === null || node === undefined ? undefined : node[step]), body);
 
 function select(event, open = true) {
   selected = event; invalidate();
@@ -1454,7 +1602,7 @@ function showModal(event) {
   const cell = (name, value) => '<div><dt>' + name + '</dt><dd>' + (value ? esc(value) : '<span class="p">none</span>') + '</dd></div>';
 
   modal.innerHTML =
-    '<div class="m-head">' + brokerIcon(channel.broker, 40) + '<div class="m-title"><h2 id="m-name">' + esc(channel.name) + '</h2>'
+    '<div class="m-head">' + laneIcon(channel, 40) + '<div class="m-title"><h2 id="m-name">' + esc(channel.name) + '</h2>'
     + '<div class="m-sub"><span class="badge ' + (event.violation ? 'warn">' + label.bad : 'good">' + label.good) + '</span><span>' + esc(where) + '</span></div></div>'
     + '<button class="icon-button" type="button" id="m-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>'
     + '<div class="m-body">'
@@ -1467,15 +1615,17 @@ function showModal(event) {
     + (body
       ? '<h3>CloudEvent · specversion ' + esc(body.specversion || '?') + ' <button type="button" id="m-copy">Copy JSON</button></h3>'
         + '<p class="hint">Click an underlined value to add it as a filter. Click it again to remove it.</p>'
-        + '<pre class="code">' + highlight(json, new Map(findings.map((finding) => [finding.key, finding.text])), filterableKeys(event), activeKeys(event)) + '</pre>'
+        + '<pre class="code">' + highlight(body, new Map(findings.map((finding) => [finding.key, finding.text])), event) + '</pre>'
       : '<p class="hint" style="margin-top: 20px">' + (pending ? 'Loading the event…' : failed ? 'This event could not be loaded from the store.' : '') + '</p>')
     + '</div>';
 
   $('m-close').onclick = closePanel;
   if (body) {
     modal.querySelector('pre.code').onclick = (e) => {
-      const value = e.target.closest('[data-key]');
-      if (value) toggleCriterion(criterionFor(value.dataset.key, event));
+      const value = e.target.closest('[data-path]');
+      if (!value) return;
+      const path = JSON.parse(value.dataset.path);
+      toggleCriterion(criterionAt(path, valueAt(body, path), event));
     };
     $('m-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(json); $('m-copy').textContent = 'Copied'; } catch (error) { $('m-copy').textContent = 'Copy failed'; }
@@ -1692,13 +1842,34 @@ function correlationSuggestions(text, withJump) {
 }
 function buildSuggestions(text) {
   const typed = text.trim(), lower = typed.toLowerCase(), colon = typed.indexOf(':');
+  const events = (n) => int(n) + (n === 1 ? ' event' : ' events');
+  const fromIndex = (one) => ({ kind: 'add', key: pathName(one.path), value: String(one.value), path: one.path, json: one.value, hint: events(one.events) });
   if (colon >= 0) {
-    const key = lower.slice(0, colon), partial = typed.slice(colon + 1).trim();
+    const partial = typed.slice(colon + 1).trim(), typedKey = lower.slice(0, colon);
+    // A person can type the name in lower case. The name of a field can have capital letters.
+    const key = (keyList().find((entry) => entry.key.toLowerCase() === typedKey) || { key: typedKey }).key;
     if (key === 'correlationid') return { head: 'Correlation', items: correlationSuggestions(partial, false) };
-    return { head: 'Values for ' + key, items: valuesFor(key).filter((v) => v.value.toLowerCase().includes(partial.toLowerCase())).map((v) => ({ kind: 'add', key, value: v.value, hint: v.hint })) };
+    const items = valuesFor(key).filter((v) => v.value.toLowerCase().includes(partial.toLowerCase())).map((v) => ({ kind: 'add', key, value: v.value, hint: v.hint }));
+    // A field with many values: the server looks for the value that the person typed.
+    const field = indexPaths.find((one) => one.lower === typedKey);
+    if (field && !items.length) {
+      const answer = lookups.get(field.name + '\u0000' + partial);
+      if (!partial) return { head: 'Values for ' + field.name, items: [{ kind: 'none', label: 'Type or paste a value of ' + field.name }] };
+      if (!answer) return { head: 'Values for ' + field.name, items: [{ kind: 'none', label: 'Looking for ' + partial + '…' }] };
+      return { head: 'Values for ' + field.name, items: answer.length ? answer.map(fromIndex) : [{ kind: 'none', label: 'No events have ' + field.name + ' = ' + partial }] };
+    }
+    return { head: 'Values for ' + key, items };
   }
   const items = [];
+  // The exact text that the person typed is a value of these fields. This goes first.
+  for (const one of lookups.get(typed) || []) items.push(fromIndex(one));
   for (const entry of keyList()) if (entry.key.startsWith(lower)) items.push({ kind: 'key', key: entry.key, hint: entry.hint });
+  // The fields with many values: the names that start with the text first, then the names that contain it.
+  if (lower) {
+    const simple = new Set(keyList().map((entry) => 'data.' + entry.key.toLowerCase()));
+    const fields = indexPaths.filter((one) => one.lower.includes(lower) && !simple.has(one.lower)).sort((a, b) => (b.lower.startsWith(lower) - a.lower.startsWith(lower)) || (b.lower.includes('.' + lower) - a.lower.includes('.' + lower)));
+    for (const one of fields.slice(0, 6)) items.push({ kind: 'key', key: one.name, hint: 'Type a value · ' + one.lanes + (one.lanes === 1 ? ' lane' : ' lanes') });
+  }
   // A value typed on its own, such as "kafka" or "paypal", also finds its filter.
   if (lower.length >= 2) for (const entry of keyList()) for (const v of valuesFor(entry.key)) if (v.value.toLowerCase().includes(lower)) items.push({ kind: 'add', key: entry.key, value: v.value, hint: v.hint });
   // A mock order id is recognisable, so it goes first. A live id is free text. It goes
@@ -1711,6 +1882,38 @@ function buildSuggestions(text) {
 // Live mode: asks the server if the typed text is a correlation ID, a moment after the
 // last key. If it is, the list is built again with the correlation items first.
 let corrTimer = 0, navigated = false;   // navigated: the person moved in the list with the arrow keys
+// Asks the server which fields have the text that the person typed, a moment after the
+// last key. With a field name before a colon, it asks for that field only. The answer comes
+// in one or two milliseconds, and then the list is built again.
+function checkIndex() {
+  if (!indexOn) return;
+  const typed = q.value.trim(), colon = typed.indexOf(':');
+  const field = colon >= 0 ? indexPaths.find((one) => one.lower === typed.slice(0, colon).toLowerCase()) : null;
+  const text = colon >= 0 ? typed.slice(colon + 1).trim() : typed;
+  if ((colon >= 0 && !field) || text.length < (field ? 1 : 2)) return;
+  const key = field ? field.name + '\u0000' + text : text;
+  if (lookups.has(key)) { lookupWaits = null; return; }
+  const ask = async () => {
+    const response = await fetch('/api/find?value=' + encodeURIComponent(text) + (field ? '&path=' + encodeURIComponent(JSON.stringify(field.path)) : '')).catch(() => null);
+    if (!response || !response.ok) return;
+    if (lookups.size > 200) lookups.clear();
+    lookups.set(key, await response.json());
+    if (q.value.trim() !== typed || suggestBox.hidden || navigated) return;
+    activeIndex = 0; refreshSuggestions();
+  };
+  // No wait: the server answers in a millisecond or two, also for a text that the person still types.
+  lookupWaits = ask();
+}
+// The names of the fields change when new kinds of events come. Ask again when the list is old.
+async function loadPaths() {
+  if (!indexOn || performance.now() - pathsAt < 5000) return;
+  pathsAt = performance.now();
+  const response = await fetch('/api/paths').catch(() => null);
+  if (!response || !response.ok) return;
+  indexPaths = (await response.json()).map((one) => ({ path: one.path, lanes: one.lanes, name: pathName(one.path), lower: pathName(one.path).toLowerCase() }));
+  lookups.clear();   // new events came: an old answer can be out of date
+  if (!suggestBox.hidden && !navigated) refreshSuggestions();
+}
 function checkCorrelation() {
   clearTimeout(corrTimer);
   const typed = q.value.trim();
@@ -1761,7 +1964,8 @@ async function choose(item) {
     correlation = await resolveCorrelation(item.lookup);
     if (correlation === null || !wasm.sv_find(correlation)) { activeIndex = 0; renderSuggestions('', [{ kind: 'none', label: 'No events with the correlation ID ' + item.lookup }]); return; }
   }
-  if (item.kind === 'add') { setCriterion({ key: item.key, value: item.value }); q.value = ''; activeIndex = 0; refreshSuggestions(); }
+  if (item.kind === 'add' && item.path) { found.zoom = true; setCriterion({ key: item.key, value: item.value, path: item.path, json: item.json }); q.value = ''; activeIndex = 0; refreshSuggestions(); }
+  else if (item.kind === 'add') { setCriterion({ key: item.key, value: item.value }); q.value = ''; activeIndex = 0; refreshSuggestions(); }
   else if (item.kind === 'jump') {
     // A filter on a different order would hide the order that opens now. Move it to this order.
     const text = item.lookup !== undefined ? item.lookup : orderId(correlation), filtered = criteria.find((c) => c.key === 'correlationid');
@@ -1774,6 +1978,8 @@ async function choose(item) {
 // to change. If the person moved in the list, they get the item they see.
 async function chooseActive() {
   const typed = q.value.trim();
+  // The answer of the server for this text can be on its way too.
+  if (lookupWaits && !navigated) { await lookupWaits; if (q.value.trim() !== typed) return; }
   if (mode === 'live' && !navigated && typed && !typed.includes(':') && !corrIds.has(typed)) {
     clearTimeout(corrTimer);
     const id = await resolveCorrelation(typed);
@@ -1783,8 +1989,8 @@ async function chooseActive() {
   choose(suggested[activeIndex]);
 }
 
-q.addEventListener('focus', () => { activeIndex = 0; navigated = false; refreshSuggestions(); checkCorrelation(); });
-q.addEventListener('input', () => { activeIndex = 0; navigated = false; refreshSuggestions(); checkCorrelation(); });
+q.addEventListener('focus', () => { activeIndex = 0; navigated = false; refreshSuggestions(); checkCorrelation(); loadPaths(); checkIndex(); });
+q.addEventListener('input', () => { activeIndex = 0; navigated = false; refreshSuggestions(); checkCorrelation(); checkIndex(); });
 q.addEventListener('blur', closeSuggestions);
 q.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -2077,7 +2283,7 @@ function buildLanes() {
     const channel = channels[index], pinned = position < pinnedCount;
     const row = document.createElement('div'); row.className = 'lane'; row.dataset.channel = index;
     // The icon is the button for choosing the channel's colour, and takes that colour.
-    row.innerHTML = '<button type="button" class="lane-colour" data-channel="' + index + '" aria-label="Choose a colour for ' + esc(channel.label) + '">' + brokerIcon(channel.broker) + '</button>'
+    row.innerHTML = '<button type="button" class="lane-colour" data-channel="' + index + '" aria-label="Choose a colour for ' + esc(channel.label) + '">' + laneIcon(channel) + '</button>'
       + '<svg class="grip" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.1"/><circle cx="6" cy="2" r="1.1"/><circle cx="2" cy="7" r="1.1"/><circle cx="6" cy="7" r="1.1"/><circle cx="2" cy="12" r="1.1"/><circle cx="6" cy="12" r="1.1"/></svg>'
       + '<div class="lane-text"><span class="name"></span><span class="rate"></span></div>'
       + '<button type="button" class="lane-pin" data-channel="' + index + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin ' : 'Pin ') + esc(channel.label) + (pinned ? '' : ' to the top') + '" title="' + (pinned ? 'Unpin' : 'Pin to the top') + '">'
@@ -2228,7 +2434,7 @@ function openSetEditor(set) {
   const chosen = new Set(set ? set.channels : laneChannels.map((index) => channels[index].type));
   $('se-list').innerHTML = channels.map((channel) =>
     '<label class="se-row"><input type="checkbox" value="' + esc(channel.type) + '"' + (chosen.has(channel.type) && (set || currentSet()) ? ' checked' : '') + '>'
-    + brokerIcon(channel.broker, 22) + '<span class="name">' + esc(channel.name) + '</span>'
+    + laneIcon(channel, 22) + '<span class="name">' + esc(channel.name) + '</span>'
     + '<span class="where">' + esc([brokerOf(channel.broker).label, channel.address].filter(Boolean).join(' · ')) + '</span></label>').join('');
   countChosen();
   editor.showModal();
@@ -2453,7 +2659,7 @@ function shareQuery() {
   if (activeSet) query.set('set', activeSet);
   if (live) query.set('live', Math.round(liveSpan));
   else { query.set('from', Math.round(view.t0)); query.set('to', Math.round(view.t1)); }
-  for (const { key, value } of criteria) query.append('filter', key + ':' + value);
+  for (const { key, value, path, json } of criteria) { if (path) query.append('match', JSON.stringify([path, json])); else query.append('filter', key + ':' + value); }
   if (selected) query.set('event', selected.seq);
   if (openNoteId) query.set('note', openNoteId);
   return query.toString();
@@ -2472,6 +2678,13 @@ async function restoreShared() {
   const shared = sharedOnLoad;
   if (shared.has('set') && sets.some((set) => set.id === shared.get('set'))) showSet(shared.get('set'));
   const wanted = shared.getAll('filter').map((text) => { const at = text.indexOf(':'); return at > 0 ? { key: text.slice(0, at), value: text.slice(at + 1) } : null; }).filter(Boolean);
+  // A filter on a field with many values: the path to the field, and the value with its type.
+  if (indexOn) for (const text of shared.getAll('match')) {
+    try {
+      const [path, json] = JSON.parse(text);
+      if (Array.isArray(path) && json !== null && typeof json !== 'object') wanted.push({ key: path.filter((step) => typeof step === 'string').join('.'), value: String(json), path, json });
+    } catch (error) { /* not a filter: ignore it */ }
+  }
   if (wanted.length) {
     // On a live stream a correlation id is text the server has to translate first.
     for (const c of wanted) if (c.key === 'correlationid' && mode === 'live') await resolveCorrelation(c.value);
@@ -2625,8 +2838,9 @@ function ingestBytes(bytes) {
   const pointer = wasm.sv_input(bytes.length);
   new Uint8Array(wasm.memory.buffer, pointer, bytes.length).set(bytes);
   const added = wasm.sv_ingest(bytes.length);
-  if (wasm.sv_meta_version() !== metaVersion) loadMeta();
+  if (wasm.sv_meta_version() !== metaVersion) { loadMeta(); pathsAt = -1e9; }   // a new lane or field: the list of field names is old
   if (!added) return;
+  moreMatches();
   if (total === 0) { $('loading').hidden = true; catchingUpSince = keepView ? null : performance.now(); }
   total = wasm.sv_total();
   put($('s-of'), ' of ' + int(total));
@@ -2663,7 +2877,7 @@ async function followStream() {
           // Each response starts from the server's first event, so start empty. Waiting
           // for its first bytes keeps the old picture on screen until the new one is here.
           loaded = false;
-          wasm.sv_reset(); total = 0; payloads.clear(); corrIds.clear();
+          wasm.sv_reset(); total = 0; payloads.clear(); corrIds.clear(); forgetMatches();
           select(null); loadMeta();
           catchingUpSince = null; keepView = true;   // the person stays where they were
         }
@@ -2712,6 +2926,8 @@ function frame() {
   ]);
   wasm = instance.exports;
   mode = info.mode === 'live' ? 'live' : 'mock';
+  indexOn = mode === 'live' && !!info.index;
+  loadPaths();
   readOnly = !!info.readOnly; demo = !!info.demo;
   latestAtStart = Number(info.latest) || 0; currentAtStart = Date.now() - latestAtStart < 5000;
   setUpMode();

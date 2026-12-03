@@ -12,6 +12,8 @@
 //! | 4    | channel `u16`, time `f64`, seq `u32`, correlation `u32`,          |
 //! |      | violation `u8`, count `u8`, then `count` value indexes (`u8`)     |
 //! | 5    | channel `u16`, field `u8` (the field is no longer worth showing)  |
+//! | 6    | channel `u16`, icon: the icon that the events of the channel ask  |
+//! |      | for (an address of an image, a name, or one or two characters)    |
 
 use crate::Engine;
 
@@ -20,6 +22,7 @@ const FIELD: u8 = 2;
 const VALUE: u8 = 3;
 const EVENT: u8 = 4;
 const HIDE_FIELD: u8 = 5;
+const ICON: u8 = 6;
 
 struct Writer(Vec<u8>);
 
@@ -66,6 +69,10 @@ pub fn field(channel: u16, index: u8, name: &str) -> Vec<u8> {
 
 pub fn value(channel: u16, field: u8, index: u8, text: &str) -> Vec<u8> {
     Writer::new(VALUE).u16(channel).u8(field).u8(index).text(text).finish()
+}
+
+pub fn icon(channel: u16, icon: &str) -> Vec<u8> {
+    Writer::new(ICON).u16(channel).text(icon).finish()
 }
 
 pub fn hide_field(channel: u16, field: u8) -> Vec<u8> {
@@ -135,6 +142,11 @@ fn apply_checked(engine: &mut Engine, bytes: &[u8]) -> Option<bool> {
             if value == engine.channels.get(channel)?.fields.get(field)?.values.len() {
                 engine.add_value(channel, field, text);
             }
+        }
+        ICON => {
+            let icon = reader.text()?;
+            engine.channels.get(channel)?;
+            engine.set_icon(channel, icon);
         }
         HIDE_FIELD => {
             let field = reader.u8()? as usize;

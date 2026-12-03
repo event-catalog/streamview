@@ -107,6 +107,8 @@ pub struct Channel {
     broker: String,
     address: String,
     source: String,
+    /// The icon that the events ask for, or empty: then the page shows the icon of the broker.
+    icon: String,
     fields: Vec<Field>,
 
     /// Start of the second containing the first event, in epoch milliseconds.
@@ -129,6 +131,9 @@ pub struct Channel {
     /// Under `Mode::Filtered`: every (field, value) must match.
     predicate: Vec<(u8, u8)>,
     violations_only: bool,
+    /// Under a filter on a field with many values: bit `i` is set when the event `i`
+    /// agrees. The server finds these events, and `add_matches` sets the bits.
+    matched: Option<Vec<u64>>,
     /// `filtered_seconds[s]` = (events, violations) passing the filter before second `s`.
     filtered_seconds: Vec<(u32, u32)>,
     filtered_total: (u32, u32),
@@ -160,6 +165,7 @@ impl Channel {
             Mode::All => true,
             Mode::Filtered => {
                 (!self.violations_only || self.is_violation(index))
+                    && self.matched.as_ref().map_or(true, |bits| bits.get(index / 64).map_or(false, |word| word >> (index % 64) & 1 == 1))
                     && self.predicate.iter().all(|&(field, value)| self.fields[field as usize].column[index] == value)
             }
         }
@@ -202,26 +208,37 @@ impl Channel {
     /// Evaluates the filter over every event once, into per-second tallies.
     fn rebuild_filter(&mut self) {
         self.filtered_seconds.clear();
-        self.filtered_total = (0, 0);
+        self.refresh_filter(0);
+    }
+
+    /// Evaluates the filter again for the events from `from` on. The tallies of the
+    /// earlier events stay.
+    fn refresh_filter(&mut self, from: usize) {
         if self.mode != Mode::Filtered {
+            self.filtered_seconds.clear();
+            self.filtered_total = (0, 0);
             return;
         }
-        let (mut next, mut total) = (0, (0u32, 0u32));
-        let mut count_until = |channel: &Channel, until: usize, total: &mut (u32, u32)| {
-            while next < until {
-                if channel.passes(next) {
+        let mut tallies = std::mem::take(&mut self.filtered_seconds);
+        // A tally of a second that starts at `from` or before counts only earlier events.
+        let kept = if tallies.len() == self.seconds.len() { self.seconds.partition_point(|&start| start as usize <= from) } else { 0 };
+        tallies.truncate(kept);
+        let (mut next, mut total) = if kept == 0 { (0, (0u32, 0u32)) } else { (self.seconds[kept - 1] as usize, tallies[kept - 1]) };
+        let count_until = |channel: &Channel, next: &mut usize, until: usize, total: &mut (u32, u32)| {
+            while *next < until {
+                if channel.passes(*next) {
                     total.0 += 1;
-                    total.1 += channel.is_violation(next) as u32;
+                    total.1 += channel.is_violation(*next) as u32;
                 }
-                next += 1;
+                *next += 1;
             }
         };
-        let mut tallies = Vec::with_capacity(self.seconds.len());
-        for second in 0..self.seconds.len() {
-            count_until(self, self.seconds[second] as usize, &mut total);
+        tallies.reserve(self.seconds.len() - kept);
+        for second in kept..self.seconds.len() {
+            count_until(self, &mut next, self.seconds[second] as usize, &mut total);
             tallies.push(total);
         }
-        count_until(self, self.len(), &mut total);
+        count_until(self, &mut next, self.len(), &mut total);
         self.filtered_seconds = tallies;
         self.filtered_total = total;
     }
@@ -327,6 +344,11 @@ impl Engine {
         field.values.len() - 1
     }
 
+    pub fn set_icon(&mut self, channel: usize, icon: &str) {
+        self.channels[channel].icon = icon.into();
+        self.meta_version += 1;
+    }
+
     pub fn hide_field(&mut self, channel: usize, field: usize) {
         self.channels[channel].fields[field].hidden = true;
         self.meta_version += 1;
@@ -425,7 +447,7 @@ impl Engine {
             }
             out.push_str("{\"name\":");
             string(&mut out, &channel.name);
-            for (key, value) in [("broker", &channel.broker), ("address", &channel.address), ("source", &channel.source)] {
+            for (key, value) in [("broker", &channel.broker), ("address", &channel.address), ("source", &channel.source), ("icon", &channel.icon)] {
                 out.push_str(&format!(",\"{key}\":"));
                 string(&mut out, value);
             }
@@ -464,6 +486,7 @@ impl Engine {
             channel.mode = Mode::All;
             channel.predicate.clear();
             channel.violations_only = false;
+            channel.matched = None;
             channel.rebuild_filter();
         }
         self.only = None;
@@ -491,6 +514,41 @@ impl Engine {
         for channel in self.channels.iter_mut().filter(|channel| channel.mode != Mode::Excluded) {
             channel.mode = Mode::Filtered;
             channel.violations_only = true;
+        }
+    }
+
+    /// Shows only the events that `add_matches` gives: the events that the server found
+    /// for a filter on a field with many values. Call `filter_apply` afterwards.
+    pub fn filter_matches(&mut self) {
+        for channel in self.channels.iter_mut().filter(|channel| channel.mode != Mode::Excluded) {
+            channel.mode = Mode::Filtered;
+            channel.matched = Some(Vec::new());
+        }
+    }
+
+    /// Adds events to the ones that `filter_matches` shows. `blocks` is the answer of the
+    /// server: for each channel, its number, how many events, and the position of each
+    /// event in the channel. An event that is not here yet can be in it.
+    pub fn add_matches(&mut self, blocks: &[u32]) {
+        let mut at = 0;
+        while at + 2 <= blocks.len() {
+            let (number, count) = (blocks[at] as usize, blocks[at + 1] as usize);
+            let positions = &blocks[at + 2..(at + 2 + count).min(blocks.len())];
+            at += 2 + count;
+            let Some(channel) = self.channels.get_mut(number) else { continue };
+            let Some(bits) = channel.matched.as_mut() else { continue };
+            let mut first = usize::MAX;
+            for &position in positions {
+                let position = position as usize;
+                if bits.len() <= position / 64 {
+                    bits.resize(position / 64 + 1, 0);
+                }
+                bits[position / 64] |= 1 << (position % 64);
+                first = first.min(position);
+            }
+            if first < channel.len() {
+                channel.refresh_filter(first);
+            }
         }
     }
 
@@ -901,6 +959,20 @@ pub extern "C" fn sv_filter_violations() {
 }
 
 #[no_mangle]
+pub extern "C" fn sv_filter_matches() {
+    engine().filter_matches()
+}
+
+/// Reads the first `length` bytes of the input buffer as 32-bit numbers, the low byte
+/// first, and gives them to `add_matches`.
+#[no_mangle]
+pub extern "C" fn sv_matches_add(length: u32) {
+    let engine = engine();
+    let blocks: Vec<u32> = engine.input[..(length as usize).min(engine.input.len())].chunks_exact(4).map(|bytes| u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])).collect();
+    engine.add_matches(&blocks);
+}
+
+#[no_mangle]
 pub extern "C" fn sv_filter_apply() {
     engine().filter_apply()
 }
@@ -1030,6 +1102,61 @@ mod tests {
 
         engine.clear_filter();
         assert_eq!(engine.bin(DAY.0, DAY.1, 800), engine.total() as u32);
+    }
+
+    #[test]
+    fn matches_from_the_server_are_a_filter() {
+        let mut engine = Engine::default();
+        for channel in 0..2 {
+            engine.add_channel(["orders", "payments"][channel], "", "", "");
+        }
+        // 4000 events in 400 seconds, by turns in the two channels. Each third event is a violation.
+        let time = |n: usize| 1_000_000.0 + n as f64 * 100.0;
+        let append = |engine: &mut Engine, n: usize| engine.append(n % 2, time(n), n as u32, NO_CORRELATION, n % 3 == 0, &[]);
+        (0..4000).for_each(|n| append(&mut engine, n));
+        let (t0, t1) = (time(0), time(100_000));
+
+        // The server found each seventh event of the first channel, and three of the second one.
+        let orders: Vec<u32> = (0..2000).step_by(7).collect();
+        let mut blocks = vec![0, orders.len() as u32];
+        blocks.extend(&orders);
+        blocks.extend([1, 3, 5, 6, 1999]);
+        engine.clear_filter();
+        engine.filter_matches();
+        engine.filter_apply();
+        assert_eq!(engine.bin(t0, t1, 50), 0);
+        engine.add_matches(&blocks);
+        assert_eq!(engine.bin(t0, t1, 50), orders.len() as u32 + 3);
+        assert_eq!(engine.bin(t0, t1, 50), engine.bin(t0, t1, 1913));
+        // A part of the time: the events 1000..2000, which are the positions 500..1000.
+        let part = orders.iter().filter(|&&position| (500..1000).contains(&position)).count() as u32;
+        assert_eq!(engine.bin(time(1000), time(2000), 9), part);
+        assert_eq!(engine.visible(time(1000), time(2000), usize::MAX), part);
+        assert!(engine.fout.chunks(6).all(|event| event[1] == 0.0 && orders.contains(&(event[4] as u32))));
+
+        // New events come. They do not show until the server says that they agree.
+        (4000..4200).for_each(|n| append(&mut engine, n));
+        assert_eq!(engine.bin(t0, t1, 50), orders.len() as u32 + 3);
+        engine.add_matches(&[0, 2, 2050, 2099, 1, 1, 2010]);
+        assert_eq!(engine.bin(t0, t1, 50), orders.len() as u32 + 6);
+        assert_eq!(engine.bin(time(4000), t1, 3), 3);
+        // The server can find an event before the engine has it.
+        engine.add_matches(&[0, 1, 2100]);
+        assert_eq!(engine.bin(t0, t1, 50), orders.len() as u32 + 6);
+        append(&mut engine, 4200);
+        assert_eq!(engine.bin(t0, t1, 50), orders.len() as u32 + 7);
+
+        // With "violations only": the events that agree and that are violations.
+        engine.clear_filter();
+        engine.filter_violations();
+        engine.filter_matches();
+        engine.filter_apply();
+        engine.add_matches(&blocks);
+        let bad = orders.iter().filter(|&&position| position * 2 % 3 == 0).count() as u32 + [5, 6, 1999].iter().filter(|&&position| (position * 2 + 1) % 3 == 0).count() as u32;
+        assert_eq!(engine.bin(t0, t1, 50), bad);
+
+        engine.clear_filter();
+        assert_eq!(engine.bin(t0, t1, 50), engine.total() as u32);
     }
 
     #[test]

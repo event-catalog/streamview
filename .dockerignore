@@ -5,4 +5,6 @@ target
 **/*.db-shm
 example
 docs
+# The text of the documentation goes into the program: see server/build.rs.
+!docs/src/content/docs/docs
 .github

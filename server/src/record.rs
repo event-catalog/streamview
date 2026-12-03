@@ -21,6 +21,8 @@ pub struct Mapping {
     pub type_fields: Vec<String>,
     pub time_fields: Vec<String>,
     pub correlation_fields: Vec<String>,
+    /// `--icon-field NAME`: the field of a record that has the icon of its lane.
+    pub icon_fields: Vec<String>,
 }
 
 /// Fields that usually hold the time of a record, when `--time-field` does not say.
@@ -118,6 +120,9 @@ fn wrap_one(record: &Value, origin: &str, mapping: &Mapping, seen: &mut HashMap<
     }
     if let Some(correlation) = mapping.correlation_fields.iter().find_map(|path| dig(record, path)) {
         event.insert("correlationid".into(), json!(correlation));
+    }
+    if let Some(icon) = mapping.icon_fields.iter().find_map(|path| dig(record, path)) {
+        event.insert("icon".into(), json!(icon));
     }
     if let Some(trace) = record.get("traceparent").and_then(Value::as_str) {
         event.insert("traceparent".into(), json!(trace));

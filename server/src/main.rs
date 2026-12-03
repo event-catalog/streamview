@@ -9,6 +9,8 @@
 //!
 //! `cargo build --release -p streamview` builds everything: build.rs builds the engine.
 
+mod docs;
+mod index;
 mod ingest;
 mod producer;
 mod record;
@@ -133,6 +135,10 @@ OTHER COMMANDS
   streamview mock [--rate ORDERS_PER_SECOND] [--backfill SECONDS] [--once]
       Print a made-up order system as CloudEvents.
 
+  streamview docs [NAME | --all | --search TEXT]
+      The documentation of this version, as Markdown. It is in the program, so it needs
+      no network. With no argument: the list of pages. AI agents: read this first.
+
   streamview update
       Get the latest version. It replaces this program.
 
@@ -148,6 +154,13 @@ FOR demo, kafka, nats, rabbitmq, webhooks AND serve
   --keep SECONDS   delete events older than this (by event time). Default: keep all.
   --read-only      visitors cannot send events, or save sets, colours, pins or notes;
                    the page keeps those in each visitor's own browser instead.
+  --icon VALUE     the icon of each lane whose events do not ask for one: a file with an
+                   image, an http(s) address of an image, the name of an icon of the page
+                   (kafka, nats, rabbitmq, sns, sqs, eventbridge, webhook), or an emoji.
+                   An event asks for an icon with an `icon` attribute. For plain JSON
+                   records: --icon-field NAME. For a webhook: ?icon=VALUE in its address.
+  --no-index       do not keep an index of all values. The page can then filter only on
+                   the fields that have few different values. The index is in memory.
 
 NEW VERSIONS
   One time each day, streamview asks GitHub for the number of the latest version, and
@@ -290,6 +303,34 @@ fn respond_file(stream: &mut TcpStream, request: &Request, content_type: &str, p
 
 fn json(stream: &mut TcpStream, status: &str, body: String) {
     respond(stream, status, "application/json", body.as_bytes());
+}
+
+/// `--icon VALUE`: a file with an image becomes a `data:` address, so that the page needs
+/// nothing but the server. Each other value stays as it is.
+fn icon_option(value: &str) -> Result<String, String> {
+    let path = std::path::Path::new(value);
+    if !path.is_file() {
+        return ingest::icon_value(value).map(String::from).ok_or_else(|| format!("--icon: `{value}` is not a file, an http(s) or data:image address, the name of an icon, or one or two characters"));
+    }
+    let kind = match path.extension().and_then(|extension| extension.to_str()).map(str::to_ascii_lowercase).as_deref() {
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("ico") => "image/x-icon",
+        _ => return Err(format!("--icon: {value} must be an svg, png, jpg, gif, webp, or ico file")),
+    };
+    let bytes = std::fs::read(path).map_err(|error| format!("--icon: cannot read {value}: {error}"))?;
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = format!("data:{kind};base64,");
+    for chunk in bytes.chunks(3) {
+        let group = (chunk[0] as u32) << 16 | (*chunk.get(1).unwrap_or(&0) as u32) << 8 | *chunk.get(2).unwrap_or(&0) as u32;
+        for position in 0..4 {
+            text.push(if position <= chunk.len() { LETTERS[(group >> (18 - 6 * position) & 63) as usize] as char } else { '=' });
+        }
+    }
+    ingest::icon_value(&text).map(String::from).ok_or_else(|| format!("--icon: {value} is too large. The limit is approximately 44 KB"))
 }
 
 /// The value of one query parameter, with %XX and + decoded.
@@ -545,6 +586,49 @@ fn stream_frames(live: &Live, stream: &mut TcpStream) {
     }
 }
 
+/// The events where each given field has the given value: see index.rs. `q` is a JSON
+/// list of `{"path": [...], "value": ...}`. With `since`, only events with that sequence
+/// number or a higher one. The answer is 32-bit numbers, the low byte first: how many times
+/// the server dropped old events, the sequence number to give as `since` the next time,
+/// and then the list that `Index::matches` gives.
+fn matching_events(live: &Live, query: &str) -> Option<Vec<u8>> {
+    if !index::enabled() {
+        return None;
+    }
+    let wanted: Vec<serde_json::Value> = serde_json::from_str(&query_value(query, "q")?).ok()?;
+    let criteria: Vec<index::Criterion> = wanted.iter().map(|one| index::Criterion::new(one.get("path")?.as_array()?, one.get("value")?)).collect::<Option<_>>()?;
+    if criteria.is_empty() || criteria.len() > 16 {
+        return None;
+    }
+    let since = query_value(query, "since").and_then(|text| text.parse().ok()).unwrap_or(0);
+    // The lock on `ingest` is held for the epoch too: old events are dropped under it.
+    let ingest = live.ingest.lock().unwrap();
+    let found = ingest.index.matches(&criteria, since);
+    let head = [live.log.lock().unwrap().epoch as u32, ingest.stored()];
+    drop(ingest);
+    Some(head.iter().chain(&found).flat_map(|number| number.to_le_bytes()).collect())
+}
+
+/// The fields that have the text that a person typed, each with its number of events:
+/// see `Index::find`. The text is a value as text, and also as a number or as `true` or
+/// `false` if it reads as one. With `path`, a JSON list, it looks in that field only.
+fn find_value(live: &Live, query: &str) -> Option<String> {
+    if !index::enabled() {
+        return None;
+    }
+    let text = query_value(query, "value").filter(|text| !text.is_empty() && text.len() <= 4096)?;
+    let mut values = vec![serde_json::Value::String(text.clone())];
+    if let Ok(other @ (serde_json::Value::Number(_) | serde_json::Value::Bool(_))) = serde_json::from_str(text.trim()) {
+        values.push(other);
+    }
+    let only: Option<Vec<serde_json::Value>> = match query_value(query, "path") {
+        Some(path) => Some(serde_json::from_str(&path).ok()?),
+        None => None,
+    };
+    let found = live.ingest.lock().unwrap().index.find(&values, only.as_deref(), 12);
+    Some(serde_json::Value::from(found.into_iter().map(|one| serde_json::json!({ "path": one.path, "value": one.value, "events": one.events })).collect::<Vec<_>>()).to_string())
+}
+
 fn stored_event(live: &Live, seq: &str) -> Option<String> {
     let seq: u32 = seq.parse().ok()?;
     let connection = live.reader.lock().unwrap();
@@ -646,6 +730,18 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
                 None => json(stream, "200 OK", "{\"id\":null}".into()),
             }
         }
+        ("GET", "/api/match") => match matching_events(live, &request.query) {
+            Some(answer) => respond(stream, "200 OK", "application/octet-stream", &answer),
+            None => json(stream, "400 Bad Request", "{\"error\":\"q must be a JSON list of {path, value}, and the index must be on\"}".into()),
+        },
+        ("GET", "/api/find") => match find_value(live, &request.query) {
+            Some(answer) => json(stream, "200 OK", answer),
+            None => json(stream, "400 Bad Request", "{\"error\":\"give a value, and the index must be on\"}".into()),
+        },
+        ("GET", "/api/paths") => {
+            let paths = live.ingest.lock().unwrap().index.paths();
+            json(stream, "200 OK", serde_json::Value::from(paths.into_iter().map(|(path, lanes)| serde_json::json!({ "path": path, "lanes": lanes })).collect::<Vec<_>>()).to_string());
+        }
         ("GET", "/api/sets") => json(stream, "200 OK", read_setting(live, "sets", "[]")),
         ("GET", "/api/colors") => json(stream, "200 OK", read_setting(live, "colors", "{}")),
         ("GET", "/api/pins") => json(stream, "200 OK", read_setting(live, "pins", "[]")),
@@ -658,7 +754,7 @@ fn handle_live(live: &Live, request: &Request, stream: &mut TcpStream) {
         ("GET", "/api/stats") => {
             let ingest = live.ingest.lock().unwrap();
             let stats = ingest.stats;
-            json(stream, "200 OK", format!("{{\"received\":{},\"stored\":{},\"rejected\":{},\"late\":{},\"future\":{},\"duplicates\":{}}}", stats.received, ingest.stored(), stats.rejected, stats.late, stats.future, stats.duplicates));
+            json(stream, "200 OK", format!("{{\"received\":{},\"stored\":{},\"rejected\":{},\"late\":{},\"future\":{},\"duplicates\":{},\"indexBytes\":{}}}", stats.received, ingest.stored(), stats.rejected, stats.late, stats.future, stats.duplicates, ingest.index.bytes()));
         }
         ("GET", path) if path.starts_with("/api/event/") => match stored_event(live, &path["/api/event/".len()..]) {
             Some(body) => json(stream, "200 OK", body),
@@ -717,12 +813,17 @@ fn handle(live: Option<&Live>, mut stream: TcpStream) {
         ("GET", "/engine.wasm") => respond_file(&mut stream, &request, "application/wasm", ENGINE, Some(ENGINE_GZ)),
         ("GET", "/fonts/Geist.woff2") => respond_file(&mut stream, &request, "font/woff2", FONT_SANS, None),
         ("GET", "/fonts/GeistMono.woff2") => respond_file(&mut stream, &request, "font/woff2", FONT_MONO, None),
+        ("GET", path) if path == "/llms.txt" || path == "/llms-full.txt" || path.starts_with("/docs/") => match docs::served(path) {
+            Some(text) => respond(&mut stream, "200 OK", "text/markdown; charset=utf-8", text.as_bytes()),
+            None => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
+        },
         ("GET", "/api/mode") => json(
             &mut stream,
             "200 OK",
             format!(
-                "{{\"mode\":\"{}\",\"readOnly\":{},\"demo\":{},\"latest\":{}}}",
+                "{{\"mode\":\"{}\",\"index\":{},\"readOnly\":{},\"demo\":{},\"latest\":{}}}",
                 if live.is_some() { "live" } else { "mock" },
+                live.is_some() && index::enabled(),
                 READ_ONLY.load(Ordering::Relaxed),
                 DEMO.load(Ordering::Relaxed),
                 live.map_or(0.0, |live| live.ingest.lock().unwrap().latest())
@@ -886,6 +987,9 @@ fn run(args: &[String]) -> Result<(), String> {
     if command == Some("update") {
         return update::run();
     }
+    if command == Some("docs") {
+        return docs::run(args);
+    }
     if command == Some("mock") {
         producer::run(number(args, "--rate", 5.0)?, number(args, "--backfill", 600.0)?, args.iter().any(|arg| arg == "--once"));
         return Ok(());
@@ -904,13 +1008,18 @@ fn run(args: &[String]) -> Result<(), String> {
     // `demo --public` is the demo as you would host it for other people.
     let public = command == Some("demo") && has("--public");
     READ_ONLY.store(public || has("--read-only"), Ordering::Relaxed);
+    index::ENABLED.store(!has("--no-index"), Ordering::Relaxed);
     DEMO.store(command == Some("demo"), Ordering::Relaxed);
     let _ = MAPPING.set(record::Mapping {
         fixed_type: flag(args, "--type").map(String::from),
         type_fields: record::list(flag(args, "--type-field")),
         time_fields: record::list(flag(args, "--time-field")),
         correlation_fields: record::list(flag(args, "--correlation-field")),
+        icon_fields: record::list(flag(args, "--icon-field")),
     });
+    if let Some(icon) = flag(args, "--icon") {
+        let _ = ingest::DEFAULT_ICON.set(icon_option(icon)?);
+    }
     let keep_seconds: f64 = number(args, "--keep", if public { 3600.0 } else { 0.0 })?;
     let keep = (keep_seconds > 0.0).then_some(keep_seconds * 1000.0);
 
