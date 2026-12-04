@@ -1,0 +1,19 @@
+---
+// The button that copies the prompt to install streamview, for the pages "Install streamview" and "See your first events".
+// Each command in the prompt must be a real command.
+import AgentButton from './AgentButton.astro';
+import { SITE } from '../site';
+
+const prompt = `Install streamview on this computer. streamview shows events on a live timeline in the browser. It only reads. It does not take messages from our services.
+
+1. Install the program:
+   ${SITE.install}
+2. If the output says that ~/.local/bin is not on the path, add the line that it shows to the configuration file of my shell.
+3. Run \`streamview --version\`, and tell me the version.
+4. Run \`streamview docs\`. It lists the documentation of the installed version. Read it before you read the website.`;
+---
+<!-- not-content: the spacing of Starlight between the elements of a page must not reach the button. -->
+<div class="sv-install-agent not-content"><AgentButton prompt={prompt} /></div>
+<style>
+  .sv-install-agent { margin-top: 1rem; }
+</style>
