@@ -896,6 +896,10 @@ function resize() {
   invalidate();
 }
 
+// The nearest place that is a whole pixel of the screen. A live view moves by whole screen
+// pixels, so all that is drawn at such places moves together and stays sharp.
+function snap(x) { const dpr = window.devicePixelRatio || 1; return Math.round(x * dpr) / dpr; }
+
 function drawAxis() {
   const step = AXIS_STEPS.find((s) => s / msPerPx() >= 110) || 4 * HOUR;
   const precision = step >= MINUTE ? 'minute' : step >= 1000 ? 'second' : 'milli';
@@ -903,7 +907,7 @@ function drawAxis() {
   ctx.strokeStyle = COLOR.grid; ctx.fillStyle = COLOR.muted; ctx.lineWidth = 1;
   ctx.beginPath();
   for (let t = Math.ceil((view.t0 + tz) / step) * step - tz; t <= view.t1; t += step) {   // ticks on round local times
-    const x = Math.round(xAt(t)) + 0.5;
+    const x = snap(xAt(t)) + 0.5;
     ctx.moveTo(x, AXIS_H - 6); ctx.lineTo(x, size.h);
     ctx.fillText(clock(t, precision), x + 6, AXIS_H / 2);
   }
@@ -916,6 +920,13 @@ function drawAxis() {
 const BIN = 4;                  // density bars sit this many pixels apart: three of bar, one of gap
 
 let heights = new Float32Array(0);   // bar heights for the lane being drawn; reused
+// On a live view the busiest bar of a lane changes all the time. If the scale of the lane
+// followed it at once, all bars of the lane would change height together, which looks like
+// a flash. So the scale goes to a smaller step only when traffic is clearly below the
+// current step, and each change is spread over a moment.
+const SCALE_MS = 140;
+let laneGoal = [], laneScale = [], laneGrid = [];   // channel index -> the scale it moves to, the scale drawn now, and the bin width they are for
+let scaleMoving = false, scaleDrawnAt = 0;
 // Rounds a lane's busiest bar up to 1, 2 or 5 times a power of ten. Bars are scaled to
 // this, so the scale only changes when traffic changes a lot, not on every frame.
 function niceCeil(n) {
@@ -942,14 +953,20 @@ function draw() {
   // bars whose height is the rate, so a busy lane shows its shape and not a solid block.
   let busiest = 0;
   for (const lane of laneChannels) if (totals[lane * 3] > busiest) busiest = totals[lane * 3];
-  const eventMode = visible <= EVENT_MODE_MAX && busiest <= size.w / 4;
+  // A live view that is near the limit would change between marks and bars again and
+  // again. Bars change back to marks only when the view is clearly below the limit.
+  const limit = live && lastFrame.mode === 'density' ? 0.8 : 1;
+  const eventMode = visible <= EVENT_MODE_MAX * limit && busiest <= (size.w / 4) * limit;
 
   // Bins sit on a fixed grid in time, not on the edge of the window. As a live window
   // slides, each bar keeps its events and moves left; only the newest bar is still growing.
   // (Bins tied to the window edge would re-divide the events on every frame.)
-  const binMs = span / Math.max(1, Math.floor(size.w / BIN)), gridStart = Math.floor(view.t0 / binMs) * binMs;
-  const cols = Math.floor(size.w / BIN) + 2;
-  const slide = ((gridStart - view.t0) / binMs) * BIN, offset = live && !overStage ? slide : Math.round(slide);   // whole pixels keep a still view crisp
+  // A bin is exactly BIN pixels wide, so bars move at the same speed as the axis.
+  const binMs = (span * BIN) / size.w, gridStart = Math.floor(view.t0 / binMs) * binMs;
+  const cols = Math.ceil(size.w / BIN) + 2;
+  // Whole pixels of the screen keep the bars sharp. Between pixels, the edges of each bar
+  // would be blurred by a different amount on each frame, and the lanes would shimmer.
+  const offset = snap(((gridStart - view.t0) / binMs) * BIN);
   let peaks = null, events = null;
   if (eventMode) {
     const n = wasm.sv_visible(view.t0, view.t1, EVENT_MODE_MAX);
@@ -968,6 +985,8 @@ function draw() {
   drawAxis();
 
   const split = pinnedBottom(), scale = size.w / span, markH = Math.min(24, Math.round(lh * 0.5));
+  const ease = 1 - Math.exp(-Math.min(50, frameStart - scaleDrawnAt) / SCALE_MS);
+  scaleMoving = false; scaleDrawnAt = frameStart;
   ctx.font = FONT.peak; ctx.textBaseline = 'top'; ctx.textAlign = 'right';
   // Lanes that scroll are drawn first, clipped below the pinned ones; then the pinned ones.
   // Bars are drawn straight onto the canvas. Collecting them into separate path objects
@@ -987,7 +1006,17 @@ function draw() {
       if (eventMode) continue;
       const lane = laneChannels[position], busiestBar = peaks[lane * 3 + 2];
       if (!busiestBar) continue;
-      const full = niceCeil(busiestBar), colour = channelColor[lane], base = lane * cols * 2;
+      const target = niceCeil(busiestBar), colour = channelColor[lane], base = lane * cols * 2;
+      let goal = target, full = target;
+      if (live && laneGoal[lane] && laneGrid[lane] === binMs) {
+        goal = target < laneGoal[lane] && niceCeil(busiestBar * 1.25) >= laneGoal[lane] ? laneGoal[lane] : target;
+        full = laneScale[lane];
+        if (full !== goal) {
+          full *= Math.pow(goal / full, ease);
+          if (Math.abs(goal / full - 1) < 0.01) full = goal; else scaleMoving = true;
+        }
+      }
+      laneGoal[lane] = goal; laneScale[lane] = full; laneGrid[lane] = binMs;
       const bottom = top + lh - 3, room = lh - (compact ? 7 : 16);
       // Square-root scale, so a burst does not flatten ordinary traffic in the same lane.
       // One path per lane for the bars, one for their bright top edges, one for flagged
@@ -995,7 +1024,7 @@ function draw() {
       ctx.beginPath();
       for (let col = 0; col < cols; col++) {
         const count = counts[base + col * 2];
-        const height = heights[col] = count ? Math.max(1.5, Math.sqrt(count / full) * room) : 0;
+        const height = heights[col] = count ? Math.max(1.5, Math.min(room, Math.sqrt(count / full) * room)) : 0;
         if (height) ctx.rect(offset + col * BIN, bottom - height, BIN - 1, height);
       }
       ctx.fillStyle = softOf(colour); ctx.fill();
@@ -1013,7 +1042,7 @@ function draw() {
         ctx.fillStyle = COLOR.bad; ctx.fill();
       }
       // Each lane has its own scale, so say what a full-height bar stands for.
-      if (!compact) { ctx.fillStyle = COLOR.muted; ctx.fillText('max ' + rate(full, binMs), size.w - 8, top + 4); }
+      if (!compact) { ctx.fillStyle = COLOR.muted; ctx.fillText('max ' + rate(goal, binMs), size.w - 8, top + 4); }
     }
     if (events) {
       let colour = null;
@@ -1024,7 +1053,7 @@ function draw() {
         if (top + lh <= floor || top >= size.h) continue;
         const next = events[i + 2] ? COLOR.bad : channelColor[events[i + 1]];
         if (next !== colour) ctx.fillStyle = colour = next;
-        ctx.fillRect(Math.round((events[i] - view.t0) * scale) - 1, top + (lh - markH) / 2, 2, markH);
+        ctx.fillRect(snap((events[i] - view.t0) * scale) - 1, top + (lh - markH) / 2, 2, markH);
       }
     }
     ctx.restore();
@@ -1037,8 +1066,10 @@ function draw() {
   // Text on the page is rewritten a few times a second while the view is moving, and once
   // more when it settles. Rewriting it on every frame makes the browser lay out the page
   // every frame.
-  const now = performance.now();
-  if (now - textShownAt >= 120) {
+  // A live view never settles, so its numbers change twice each second: often enough to be
+  // current, and slow enough to read.
+  const now = performance.now(), textEvery = live && !overStage ? 500 : 120;
+  if (now - textShownAt >= textEvery) {
     textShownAt = now;
     clearTimeout(textTimer); textTimer = 0;
     for (let position = 0; position < laneChannels.length; position++) {
@@ -1050,7 +1081,7 @@ function draw() {
     put(STAT.query, queryMs.toFixed(2) + ' ms');
     put(STAT.frame, (now - frameStart).toFixed(1) + ' ms');
   } else if (!textTimer) {
-    textTimer = setTimeout(() => { textTimer = 0; textShownAt = 0; invalidate(); }, 140);
+    textTimer = setTimeout(() => { textTimer = 0; textShownAt = 0; invalidate(); }, textEvery + 20);
   }
   scheduleUrl();
   lastFrame = { mode: eventMode ? 'events' : 'density', cols, offset, binMs };
@@ -2932,16 +2963,17 @@ async function followStream() {
 }
 
 // ---- start ----------------------------------------------------------------------
-let liveDrawn = { now: 0, span: 0 };   // the time and the range of the last live picture
+let liveDrawn = { t0: 0, span: 0 };   // the start and the range of the last live picture
 function frame() {
   frameQueued = false; inFrame = true;       // changes made in here must not queue a second frame
   if (live && !overStage) {     // a held view stays where it is
-    // The live view moves with the clock, but the picture changes only when it has moved
-    // by one pixel of the screen. With a long time range that is a few times each second,
-    // or less, so most frames have nothing new to draw.
-    const now = liveNow(), pixelsPerMs = size.w * (window.devicePixelRatio || 1) / liveSpan;
-    if (baseDirty || liveSpan !== liveDrawn.span || Math.abs(now - liveDrawn.now) * pixelsPerMs >= 1) {
-      view = { t0: now - liveSpan, t1: now }; baseDirty = true; liveDrawn = { now, span: liveSpan };
+    // The live view moves with the clock, in steps of one pixel of the screen, so each
+    // picture is sharp and all of it moves by the same distance. With a long time range a
+    // step comes a few times each second, or less, so most frames have nothing new to draw.
+    const step = liveSpan / Math.max(1, Math.round(size.w * (window.devicePixelRatio || 1)));
+    const t0 = Math.floor((liveNow() - liveSpan) / step) * step;
+    if (baseDirty || liveSpan !== liveDrawn.span || t0 !== liveDrawn.t0) {
+      view = { t0, t1: t0 + liveSpan }; baseDirty = true; liveDrawn = { t0, span: liveSpan };
     }
   }
   if (glide) {
@@ -2951,7 +2983,7 @@ function frame() {
     if (progress === 1) glide = null;
   }
   inFrame = false;
-  if (baseDirty) { baseDirty = overlayDirty = false; draw(); drawOverlay(); }
+  if (baseDirty) { baseDirty = overlayDirty = false; draw(); drawOverlay(); if (scaleMoving) invalidate(); }
   else if (overlayDirty) { overlayDirty = false; drawOverlay(); }
   if ((live && !overStage) || glide) queue();   // only animations keep the loop running
 }
