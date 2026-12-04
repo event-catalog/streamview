@@ -244,10 +244,19 @@ pub fn send_in_background() {
 }
 
 /// At the end of the program: sends what is in the queue. `curl` continues after this
-/// program stops, so the end is not delayed.
+/// program stops, so the end is not delayed. In a container that is not so: when the
+/// program stops, the container stops, and its other processes stop too. There the program
+/// waits for `curl`, for 3 seconds at most.
 pub fn finish() {
-    if enabled() {
-        let _ = send_queued();
+    if !enabled() {
+        return;
+    }
+    let Some(mut child) = send_queued() else { return };
+    if install_kind() == "docker" {
+        let until = std::time::Instant::now() + Duration::from_secs(3);
+        while std::time::Instant::now() < until && matches!(child.try_wait(), Ok(None)) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 }
 

@@ -7,6 +7,8 @@
 # To build an image from the source code, use `Dockerfile`.
 
 FROM node:22-bookworm-slim
+# curl: for telemetry and for the check for a new version, as on other computers.
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
 ARG TARGETARCH
 COPY dist/linux-${TARGETARCH}/streamview /usr/local/bin/streamview
 # Install the adapters now, so the container needs no network when it starts.

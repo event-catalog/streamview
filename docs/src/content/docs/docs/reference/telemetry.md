@@ -50,6 +50,7 @@ The server accepts only the events and the properties on this page.
 
 - streamview sends the data with `curl` to `e.eventcatalog.dev`, which sends it to PostHog in the EU.
 - A server sends the data each 10 seconds. A command that stops sends its data when it stops.
+- In a container, a command that stops waits until the data is sent, for a maximum of 3 seconds. The container stops when the command stops, and `curl` then stops too.
 - If `curl` is not installed, or there is no network, streamview sends nothing. It does not try again, and it does not wait.
 
 At the first start, streamview prints two lines about telemetry, and how to turn it off.
