@@ -33,7 +33,13 @@ cp target/wasm32-unknown-unknown/release/streamview_browser_demo.wasm "$site/dem
 cp browser-demo/web/demo.js "$site/demo.js"
 cp server/ui/fonts/Geist.woff2 server/ui/fonts/GeistMono.woff2 server/ui/fonts/OFL-LICENSE.txt "$site/fonts/"
 
-# The page, with demo.js before its first script, so that demo.js answers the page's first request.
-awk '!done && /<script>/ { print "<script src=\"/demo.js\"></script>"; done = 1 } { print }' server/ui/index.html > "$site/index.html"
+# The page, with demo.js before its first script, so that demo.js answers the page's first
+# request, and with the banner of the demo at the start of <body>.
+awk -v banner=browser-demo/web/banner.html '
+    !script && /<script>/ { print "<script src=\"/demo.js\"></script>"; script = 1 }
+    { print }
+    !body && /^<body>/ { while ((getline line < banner) > 0) print line; body = 1 }
+' server/ui/index.html > "$site/index.html"
 grep -q 'src="/demo.js"' "$site/index.html" || { echo "build.sh: no <script> in server/ui/index.html" >&2; exit 1; }
+grep -q 'id="demo-banner"' "$site/index.html" || { echo "build.sh: no <body> in server/ui/index.html" >&2; exit 1; }
 echo "built: $site"
