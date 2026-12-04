@@ -17,7 +17,7 @@ Get the streamview source code, and start the example:
 
 ```
 git clone https://github.com/event-catalog/streamview
-cd streamview/example
+cd streamview/examples/kafka
 docker compose up -d --build
 ```
 
@@ -78,7 +78,7 @@ The panel shows the label **Shape drift** and the field that is different.
 
 ## 6. Stop the example
 
-Run this command in the `example` directory:
+Run this command in the `examples/kafka` directory:
 
 ```
 docker compose down -v

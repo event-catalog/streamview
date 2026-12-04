@@ -26,7 +26,7 @@ docker run --rm -p 127.0.0.1:4747:4747 ghcr.io/event-catalog/streamview kafka --
 
 The container must be able to connect to the broker.
 In Docker Compose, use the service name of the broker as the host name.
-The files `example/docker-compose.yml` and `example-nats/docker-compose.yml` show a full configuration.
+The files `examples/kafka/docker-compose.yml` and `examples/nats/docker-compose.yml` show a full configuration.
 
 ## Keep the events when the container stops
 

@@ -11,8 +11,8 @@ streamview shows events from Kafka, NATS, RabbitMQ, webhooks, a file, or HTTP on
 | `engine/` | The Rust engine. The build compiles it to WebAssembly. |
 | `server/` | The Rust server and the command line. `server/ui/index.html` is the page. |
 | `adapters/` | The Node.js programs that read Kafka, NATS, and RabbitMQ. |
-| `example/`, `example-nats/`, `example-rabbitmq/` | Example systems with a real broker, for Docker Compose. |
-| `example-mqtt/` | A small factory on a Mosquitto broker. streamview has no MQTT adapter: the guide "Visualize MQTT topics" pipes `mosquitto_sub` into `streamview serve -`. |
+| `examples/kafka/`, `examples/nats/`, `examples/rabbitmq/` | Example systems with a real broker, for Docker Compose. |
+| `examples/mqtt/` | A small factory on a Mosquitto broker. streamview has no MQTT adapter: the guide "Visualize MQTT topics" pipes `mosquitto_sub` into `streamview serve -`. |
 | `docs/` | The website: the landing page and the documentation (Astro and Starlight). |
 
 - Build: `./build.sh`. Test: `cargo test --workspace`.

@@ -43,7 +43,7 @@ services:
 
   # streamview itself, listening to every subject. The page is at http://localhost:4748.
   streamview:
-    build: ..
+    build: ../..
     init: true
     restart: unless-stopped
     command: nats --servers nats:4222 --correlation-field orderId --depth 2 --db /data/streamview.db

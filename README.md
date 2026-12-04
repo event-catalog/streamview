@@ -76,7 +76,7 @@ The repository has three example systems. Each one starts a real broker, some se
 
 ```sh
 git clone https://github.com/event-catalog/streamview
-cd streamview/example          # Kafka. For NATS, use example-nats. For RabbitMQ, use example-rabbitmq
+cd streamview/examples/kafka   # For NATS: examples/nats. For RabbitMQ: examples/rabbitmq
 docker compose up -d --build
 ```
 

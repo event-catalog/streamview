@@ -3,7 +3,7 @@ target
 **/*.db
 **/*.db-wal
 **/*.db-shm
-example
+examples
 docs
 # The text of the documentation goes into the program: see server/build.rs.
 !docs/src/content/docs/docs

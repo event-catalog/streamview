@@ -50,7 +50,7 @@ services:
 
   # streamview itself, with a queue of its own on each exchange. The page is at http://localhost:4749.
   streamview:
-    build: ..
+    build: ../..
     init: true
     restart: unless-stopped
     command: rabbitmq --url amqp://streamview:streamview@rabbitmq:5672 --correlation-field bookingId --db /data/streamview.db

@@ -81,7 +81,7 @@ All lanes use the same clock, so you can compare one topic with a different topi
 
 The screenshots on this page are from a real Mosquitto broker.
 They show a small example factory: temperature and vibration sensors on two lines, a press, and production batches that go through three steps.
-The example is in the [`example-mqtt` directory](https://github.com/event-catalog/streamview/tree/main/example-mqtt) of the streamview repository.
+The example is in the [`examples/mqtt` directory](https://github.com/event-catalog/streamview/tree/main/examples/mqtt) of the streamview repository.
 
 ### A device that stops has a shape
 
@@ -167,7 +167,7 @@ To try it with the example factory of this page, you need Docker:
 
 ```
 git clone https://github.com/event-catalog/streamview
-cd streamview/example-mqtt
+cd streamview/examples/mqtt
 docker compose up -d
 docker compose exec -T mosquitto mosquitto_sub -t '#' -F '%J' -R | streamview serve - --type-field topic --correlation-field payload.batchId
 ```

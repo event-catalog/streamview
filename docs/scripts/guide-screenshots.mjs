@@ -8,16 +8,16 @@ import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 
 const GUIDES = {
-  // cd ../example && docker compose up -d --build
+  // cd ../examples/kafka && docker compose up -d --build
   // streamview kafka --brokers localhost:19092 --correlation-field orderId --type-prefix com.acme. --latest --port 4750 --no-open --db /tmp/guide.db
   // After two minutes:   curl -X POST 'localhost:18081/chaos/outage?seconds=60'
   // Three minutes later: curl -X POST 'localhost:18080/chaos/bad-deploy?seconds=45'
   kafka: { dir: 'kafka-topics', incident: { lane: 'payments.captured', kind: 'gap' }, drift: 'orders.placed', trace: { lane: 'orders.placed', steps: 5 } },
-  // cd ../example-nats && docker compose up -d --build
+  // cd ../examples/nats && docker compose up -d --build
   // streamview nats --servers localhost:14222 --correlation-field orderId --depth 2 --port 4750 --no-open --db /tmp/guide.db
   // The example makes its faults on the clock. Wait ten minutes.
   nats: { dir: 'nats-subjects', incident: { lane: 'kitchen.rejected', kind: 'cluster' }, drift: 'delivery.completed', trace: { lane: 'orders.created', steps: 5 } },
-  // A Mosquitto broker on port 1883, with the publisher in ../example-mqtt/factory.sh, then:
+  // A Mosquitto broker on port 1883, with the publisher in ../examples/mqtt/factory.sh, then:
   // mosquitto_sub -h localhost -t '#' -F '%J' -R | streamview serve - --type-field topic --correlation-field payload.batchId --port 4750 --no-open --db /tmp/guide.db
   // drift.png needs the fields of the payload at the top level: put the jq command of the guide between the two, and run with ONLY=drift.
   // The publisher makes its faults on the clock. Wait six minutes.

@@ -79,7 +79,7 @@ services:
 
   # streamview itself, reading every topic. The page is at http://localhost:4747.
   streamview:
-    build: ..
+    build: ../..
     init: true
     restart: unless-stopped
     command: kafka --brokers redpanda:9092 --correlation-field orderId --type-prefix com.acme. --db /data/streamview.db

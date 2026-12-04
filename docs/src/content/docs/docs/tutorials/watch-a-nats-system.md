@@ -16,7 +16,7 @@ Get the streamview source code, and start the example:
 
 ```
 git clone https://github.com/event-catalog/streamview
-cd streamview/example-nats
+cd streamview/examples/nats
 docker compose up -d --build
 ```
 
@@ -74,7 +74,7 @@ If the timeline is empty, wait some minutes and look again.
 
 ## 7. Stop the example
 
-Run this command in the `example-nats` directory:
+Run this command in the `examples/nats` directory:
 
 ```
 docker compose down -v

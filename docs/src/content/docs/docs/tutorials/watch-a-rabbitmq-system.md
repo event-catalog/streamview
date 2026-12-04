@@ -16,7 +16,7 @@ Get the streamview source code, and start the example:
 
 ```
 git clone https://github.com/event-catalog/streamview
-cd streamview/example-rabbitmq
+cd streamview/examples/rabbitmq
 docker compose up -d --build
 ```
 
