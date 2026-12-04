@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://www.eventcatalog.dev/tools/streamview"><strong>Website</strong></a> ·
+  <a href="https://streamview-demo.eventcatalog.dev"><strong>Live demo</strong></a> ·
   <a href="https://www.eventcatalog.dev/tools/streamview/docs"><strong>Documentation</strong></a> ·
   <a href="https://www.eventcatalog.dev/tools/streamview/docs/tutorials/see-your-first-events"><strong>Tutorial</strong></a> ·
   <a href="https://www.eventcatalog.dev/tools/streamview/docs/reference/command-line"><strong>Command line</strong></a> ·

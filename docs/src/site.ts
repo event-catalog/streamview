@@ -8,6 +8,8 @@ export const SITE = {
   base: '/tools/streamview',
   url: 'https://www.eventcatalog.dev/tools/streamview',
   github: 'https://github.com/event-catalog/streamview',
+  // The live demo: the real page, with made-up events, in the browser. A separate Vercel project: see browser-demo/.
+  demo: 'https://streamview-demo.eventcatalog.dev',
   eventcatalog: 'https://www.eventcatalog.dev',
   docs: '/docs',
   install: 'curl -fsSL https://github.com/event-catalog/streamview/releases/latest/download/install.sh | sh',

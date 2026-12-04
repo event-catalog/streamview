@@ -40,6 +40,8 @@ export default defineConfig({
 				SiteTitle: './src/components/DocsSiteTitle.astro',
 				// The title, and the button that copies a prompt for an AI coding agent.
 				PageTitle: './src/components/PageTitle.astro',
+				// A link to the live demo, before the GitHub icon.
+				SocialIcons: './src/components/SocialIcons.astro',
 				// Dark is the default theme, with one button for light.
 				ThemeProvider: './src/components/ThemeProvider.astro',
 				ThemeSelect: './src/components/ThemeSelect.astro',

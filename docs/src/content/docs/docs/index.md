@@ -32,6 +32,9 @@ The documentation has four parts. Each part has a different purpose.
 If you did not use streamview before, start with [See your first events](/docs/tutorials/see-your-first-events/).
 You need approximately ten minutes.
 
+To see streamview before you install it, open the [live demo](https://streamview-demo.eventcatalog.dev).
+The demo runs in your browser. It shows an order system with made-up events.
+
 ## License
 
 streamview is open source. It has the Apache License, Version 2.0.

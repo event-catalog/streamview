@@ -301,6 +301,9 @@ a:hover .textLink span, .textLink:hover span { transform: translateX(2px); }
 @media (max-width: 860px) {
   .rail { width: calc(100% - 32px); }
   .nav, .btnGhost { display: none; }
+}
+@media (max-width: 480px) {
+  .headerDemo { display: none; }
   .heroRail { padding: 64px 20px 40px; }
   .hero h1 { font-size: 40px; }
   /* On a small screen the word has a line of its own, so that the lines do not change. */

@@ -1,0 +1,11 @@
+---
+// The right side of the documentation header: a link to the live demo, then the GitHub icon of Starlight.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import { SITE } from '../site';
+---
+<a class="sv-demo" href={SITE.demo}>Live demo</a>
+<Default />
+<style>
+  .sv-demo { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--sl-color-gray-5); border-radius: 6px; color: var(--sl-color-white); font-size: 13px; font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap; transition: background-color 150ms ease; }
+  .sv-demo:hover { background: var(--sl-color-gray-6); color: var(--sl-color-white); }
+</style>
