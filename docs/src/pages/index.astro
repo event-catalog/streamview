@@ -26,7 +26,7 @@ const kinds = ['event', 'message', 'webhook', 'log line', 'record'];
 const scenes = [
   { title: 'Watch it live', text: 'Each channel is one lane. New events come in from the right.' },
   { title: 'Zoom in', text: 'Drag across a time range. Bars become single events.' },
-  { title: 'Follow one order', text: 'Click an event. A line joins all events of the same order.' },
+  { title: 'Trace one request', text: 'Click an event. A line joins all events with the same ID.' },
   { title: 'Filter by a field', text: 'Click a value in the JSON. It becomes a filter.' },
   { title: 'Find the fault', text: 'Zoom out. Failures are red. Changed payloads are amber.' },
 ];
@@ -259,11 +259,11 @@ const cards = [
             <div class="splitHead">
               <div>
                 <p class="label">Trace</p>
-                <h2>Follow one order through all your topics.</h2>
+                <h2>Trace one request across your whole system.</h2>
               </div>
               <p>
-                Click an event. streamview joins the events that have the same correlation ID, and shows the time between each step.
-                You see where an order stopped, and how long each service took.
+                Click an event. streamview joins the events that have the same correlation ID, on all channels, and shows the time between each step.
+                You see where a request stopped, and how long each step took.
               </p>
             </div>
             <div class="tiltStage">
