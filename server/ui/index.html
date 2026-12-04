@@ -8,6 +8,15 @@
 <script>
   // Before the first paint: dark, unless the person selected light.
   try { document.documentElement.dataset.theme = localStorage.getItem('streamview.theme') === 'light' ? 'light' : 'dark'; } catch (error) { /* storage unavailable */ }
+  // An embedded view (?embed=1, in an iframe on a different page) shows the timeline without
+  // the top bar and the footer, and changes nothing. Its address can give the theme.
+  (() => {
+    const asked = new URLSearchParams(location.search);
+    if (asked.has('embed') && asked.get('embed') !== '0') document.documentElement.dataset.embed = '';
+    // Dashboard mode (?dashboard=1, or the menu): only the timeline, for a screen that a team looks at.
+    else if (asked.has('dashboard') && asked.get('dashboard') !== '0') document.documentElement.dataset.dashboard = '';
+    if (asked.get('theme') === 'light' || asked.get('theme') === 'dark') document.documentElement.dataset.theme = asked.get('theme');
+  })();
 </script>
 <style>
   :root {
@@ -369,6 +378,33 @@
   .context-menu.share-pop .share-row button:hover { background: var(--solid-hover); }
   .share-pop .share-local { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--border); color: var(--faint); }
   .share-pop code { font: 12px var(--mono); color: var(--muted); }
+  .share-pop .share-embed { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .share-pop .share-embed p { margin-bottom: 10px; }
+  .share-row textarea { flex: 1; min-width: 0; height: 68px; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--muted); font: 12px/1.45 var(--mono); outline: 0; resize: none; word-break: break-all; }
+  .share-row textarea:focus { border-color: var(--muted); color: var(--text); }
+  .share-row:has(textarea) { align-items: flex-start; }
+
+  /* An embedded view: the timeline, the sets, the time range, and the event panel. Nothing
+     that changes a set, a note, a colour, or the sequence of the lanes. */
+  .embed-open, .dash-exit, .dash-title { display: none; }
+  :root:is([data-embed], [data-dashboard]) :is(.nav, footer) { display: none; }
+  :root:is([data-embed], [data-dashboard]).filtered .nav { display: flex; min-height: 0; padding: 8px 12px; }
+  :root:is([data-embed], [data-dashboard]) .nav > :not(.search) { display: none; }
+  :root:is([data-embed], [data-dashboard]) .nav .search { margin-left: 0; flex: 1; }
+  :root:is([data-embed], [data-dashboard]) .search kbd { display: none; }
+  /* Dashboard mode: the same page without the top bar and the footer. The name of the server
+     stays, and one button goes back to the full page. */
+  :root[data-dashboard] :is(#share, #more, #set-new, #set-edit, .sets .divider) { display: none; }
+  :root[data-dashboard] .dash-title { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  :root[data-dashboard] .dash-exit { display: inline-flex; align-items: center; gap: 6px; }
+  :root[data-embed] #share, :root[data-embed] #more, :root[data-embed] #set-new, :root[data-embed] #set-edit, :root[data-embed] .sets .divider,
+  :root[data-embed] .lane-pin, :root[data-embed] #order-reset, :root[data-embed] .notes-head,
+  :root[data-embed] #note-author, :root[data-embed] #note-delete, :root[data-embed] #note-pop .primary { display: none; }
+  :root[data-embed] .lane-colour { pointer-events: none; }
+  :root[data-embed] .subnav { padding: 0 12px 0 4px; }
+  :root[data-embed] .embed-open { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+  :root[data-embed] .embed-open:hover { color: var(--text); background: var(--hover); }
+  :root[data-embed] .embed-open:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
   .context-menu.drop { top: calc(100% + 6px); left: 0; z-index: 20; min-width: 170px; }
   .context-menu.drop.right { left: auto; right: 0; }
   .context-menu.drop button svg { color: var(--muted); flex: none; }
@@ -481,6 +517,7 @@
   <a class="repo" href="https://github.com/event-catalog/streamview" target="_blank" rel="noopener" aria-label="streamview on GitHub" title="streamview on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
 </div>
 <div class="subnav">
+  <span class="dash-title"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2" y="3" width="10" height="3" rx="1.5" fill="currentColor"/><rect x="6" y="8.5" width="12" height="3" rx="1.5" fill="currentColor"/><rect x="2" y="14" width="7" height="3" rx="1.5" fill="currentColor"/></svg><span id="dash-title"></span></span>
   <div class="sets" id="sets" role="group" aria-label="Sets"></div>
   <div class="controls">
     <button id="back" class="back" type="button" disabled aria-label="Back to the previous view" title="Back to the previous view"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L2.5 8 7 13M3 8h10.5"/></svg></button>
@@ -494,6 +531,8 @@
       </div>
     </div>
     <button id="live" class="live" type="button" aria-pressed="false"><span class="dot"></span><span id="live-label">Live</span></button>
+    <button id="dash-exit" class="dash-exit" type="button" title="Go back to the full page (Esc)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5v3.5H2.5M10 13.5V10h3.5M10 2.5v3.5h3.5M6 13.5V10H2.5"/></svg>Exit dashboard</button>
+    <a id="embed-open" class="embed-open" href="./" target="_blank" rel="noopener" title="Open this view in streamview, in a new tab"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2" y="3" width="10" height="3" rx="1.5" fill="currentColor"/><rect x="6" y="8.5" width="12" height="3" rx="1.5" fill="currentColor"/><rect x="2" y="14" width="7" height="3" rx="1.5" fill="currentColor"/></svg>Open in streamview</a>
     <div class="menu-wrap">
       <button id="share" class="share" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="share-menu" title="Share exactly this view with a link"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5.25 5 8 2.25 10.75 5M3 8.5v4a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-4"/></svg>Share</button>
       <div id="share-menu" class="context-menu drop right share-pop" role="dialog" aria-label="Share this view" hidden>
@@ -503,7 +542,15 @@
           <input id="share-url" type="text" readonly aria-label="Link to this view" spellcheck="false">
           <button id="share-copy" type="button" class="primary">Copy link</button>
         </div>
-        <p id="share-local" class="share-local" hidden>This address works only on this computer. To let other people open it, start streamview with <code>--host 0.0.0.0</code>.</p>
+        <div class="share-embed">
+          <h4>Embed this view</h4>
+          <p>Put this code in a web page, a wiki, or a dashboard. It shows this view, and persons cannot change sets or notes there.</p>
+          <div class="share-row">
+            <textarea id="share-embed" readonly aria-label="Code that embeds this view" spellcheck="false"></textarea>
+            <button id="share-embed-copy" type="button" class="primary">Copy code</button>
+          </div>
+        </div>
+        <p id="share-local" class="share-local" hidden>This address works only on this computer. To let other people open it or see the embedded view, start streamview with <code>--host 0.0.0.0</code>.</p>
       </div>
     </div>
     <div class="menu-wrap">
@@ -511,6 +558,7 @@
       <div id="more-menu" class="context-menu drop right" role="menu" aria-label="More actions" hidden>
         <button id="note-add" type="button" role="menuitem" aria-pressed="false" title="Leave a note at a point in time: click here, then click the timeline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>Add note</button>
         <button id="export" type="button" role="menuitem" title="Save the events in view to a file, one JSON object on each line (NDJSON). You can play the file into another streamview, or into a service of your own."><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M3 13h10"/></svg>Export events</button>
+        <button id="dashboard" type="button" role="menuitem" title="Show only the timeline, on the full screen. For a screen that a team looks at."><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>Dashboard mode</button>
         <button id="compact" type="button" role="menuitemcheckbox" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h11"/></svg>Compact rows</button>
         <button id="theme" type="button" role="menuitemcheckbox" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>Light theme</button>
       </div>
@@ -650,6 +698,8 @@ const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 let wasm, names = [], channels = [], total = 0;
 let labels = [];                // channel index -> the text that names its lane; see loadMeta
+let title = '';                 // --title: the name at the top of the page, in place of the address
+const embedded = 'embed' in document.documentElement.dataset;   // an embedded view: it shows, and changes nothing
 let readOnly = false, demo = false;   // a read-only server saves nothing: settings stay in this browser
 const shared = () => mode === 'live' && !readOnly;   // are sets, colours, pins and notes kept on the server?
 const localKey = (name) => 'streamview.' + name + (mode === 'mock' ? '.mock' : '.local.' + location.host);
@@ -1831,7 +1881,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && (placingNote || !$('note-pop').hidden)) { if (!typing) closeNote(); setPlacing(false); }
   else if (e.key === 'Escape' && press) cancelDrag();
   else if (e.key === 'Escape' && panelOpen()) closePanel();
-  else if (e.key === '/' && !typing) { e.preventDefault(); q.focus(); }
+  else if (e.key === 'Escape' && !typing && dashboard()) setDashboard(false);
+  else if (e.key === '/' && !typing && !embedded) { e.preventDefault(); q.focus(); }
 });
 
 // ---- search box: build filters, or go to an order ---------------------------------
@@ -1840,6 +1891,7 @@ const placeholder = () => 'Filter by broker, channel, type…  or find ' + (mode
 let suggested = [], activeIndex = 0, keyListCache = null;
 
 function renderChips() {
+  document.documentElement.classList.toggle('filtered', criteria.length > 0);
   chipBox.innerHTML = criteria.map((c) =>
     '<span class="chip"><span class="k">' + esc(c.key) + ':</span>' + esc(c.value)
     + '<button type="button" data-remove="' + esc(c.key) + '" aria-label="Remove filter ' + esc(c.key) + ':' + esc(c.value) + '"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span>').join('');
@@ -2120,7 +2172,9 @@ function setUpMode() {
     : [['All', () => { const all = range(); return [all.t0, all.t1]; }], ['Last hour', ago(HOUR)], ['Last 5 min', ago(5 * MINUTE)], ['Last 30 s', ago(30000)]];
   presets.forEach(([label, rangeOf], index) => { const button = $('p' + index); button.textContent = label; button.onclick = jump(rangeOf); });
   $('export').hidden = mock;   // the mock day is made in the browser: the server has no events to give
-  $('crumb').textContent = mock ? 'order-system' : location.host;
+  $('crumb').textContent = title || (mock ? 'order-system' : location.host);
+  if (title) document.title = title + ' · streamview';
+  $('dash-title').textContent = $('crumb').textContent;
   $('pill').textContent = mock ? 'Mock data' : 'Connecting…';
   $('legend-bad').textContent = words().legend;
   renderChips();
@@ -2199,10 +2253,11 @@ async function loadSets() {
   try { compact = !!localStorage.getItem('streamview.compact'); } catch (error) { /* storage unavailable */ }
   applyDensity();
   sets = (Array.isArray(stored) ? stored : []).filter((set) => set && typeof set.id === 'string' && typeof set.name === 'string' && Array.isArray(set.channels));
-  try { activeSet = localStorage.getItem(activeKey()); } catch (error) { /* storage unavailable */ }
+  try { activeSet = embedded ? null : localStorage.getItem(activeKey()); } catch (error) { /* storage unavailable */ }
   if (!currentSet()) activeSet = null;
 }
 function saveSets() {
+  if (embedded) return;
   if (shared()) {
     fetch('/api/sets', { method: 'PUT', body: JSON.stringify(sets) }).then((response) => { if (!response.ok) throw new Error(); })
       .catch(() => { $('pill').textContent = 'Could not save sets'; });
@@ -2211,6 +2266,7 @@ function saveSets() {
   }
 }
 function saveOrder() {
+  if (embedded) return;
   if (shared()) {
     fetch('/api/order', { method: 'PUT', body: JSON.stringify(manualOrder) }).then((response) => { if (!response.ok) throw new Error(); })
       .catch(() => { $('pill').textContent = 'Could not save the order'; });
@@ -2219,6 +2275,7 @@ function saveOrder() {
   }
 }
 function savePins() {
+  if (embedded) return;
   if (shared()) {
     fetch('/api/pins', { method: 'PUT', body: JSON.stringify([...pins]) }).then((response) => { if (!response.ok) throw new Error(); })
       .catch(() => { $('pill').textContent = 'Could not save pins'; });
@@ -2227,6 +2284,7 @@ function savePins() {
   }
 }
 function saveColors() {
+  if (embedded) return;
   if (shared()) {
     fetch('/api/colors', { method: 'PUT', body: JSON.stringify(colors) }).then((response) => { if (!response.ok) throw new Error(); })
       .catch(() => { $('pill').textContent = 'Could not save colours'; });
@@ -2298,7 +2356,7 @@ function applyDensity() {
 
 function showSet(id) {
   activeSet = id;
-  try { if (id) localStorage.setItem(activeKey(), id); else localStorage.removeItem(activeKey()); } catch (error) { /* storage unavailable */ }
+  if (!embedded) try { if (id) localStorage.setItem(activeKey(), id); else localStorage.removeItem(activeKey()); } catch (error) { /* storage unavailable */ }
   buildLanes();
 }
 
@@ -2400,7 +2458,7 @@ function moveLanes(before) {
 const dropLine = document.createElement('div'); dropLine.className = 'drop-line'; dropLine.hidden = true; document.body.append(dropLine);
 $('gutter').addEventListener('pointerdown', (e) => {
   const row = e.target.closest('.lane');
-  if (!row || e.button !== 0 || e.target.closest('button')) return;
+  if (embedded || !row || e.button !== 0 || e.target.closest('button')) return;
   drag = { row, channel: Number(row.dataset.channel), box: row.parentElement, startY: e.clientY, startScroll: $('scroller').scrollTop, dy: 0, active: false, before: null, pointerY: e.clientY };
 });
 function dragMove() {
@@ -2547,6 +2605,7 @@ async function loadNotes() {
 }
 function saveNotes() {
   renderNotes();
+  if (embedded) return;
   if (shared()) {
     fetch('/api/notes', { method: 'PUT', body: JSON.stringify(notes) }).then((response) => { if (!response.ok) throw new Error(); })
       .catch(() => { $('pill').textContent = 'Could not save the note'; });
@@ -2617,6 +2676,7 @@ function openNote(note, x) {
   $('note-author').value = author;
   $('note-meta').textContent = note.id && note.created ? 'Added ' + new Date(note.created).toLocaleString() : '';
   $('note-delete').hidden = !note.id;
+  if (embedded) { $('note-text').readOnly = true; $('note-cancel').textContent = 'Close'; if (note.author) $('note-meta').textContent = note.author + ($('note-meta').textContent ? ' · ' + $('note-meta').textContent : ''); }
   notePop.hidden = false;
   notePop.style.left = Math.max(8, Math.min(size.w - 308, x - 150)) + 'px';
   notePop.style.top = (AXIS_H + 8) + 'px';
@@ -2628,7 +2688,7 @@ function closeNote() { notePop.hidden = true; editingNote = null; openNoteId = n
 notePop.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('note-text').value.trim(), author = $('note-author').value.trim();
-  if (!text || !editingNote) return;
+  if (embedded || !text || !editingNote) return;
   try { localStorage.setItem('streamview.author', author); } catch (error) { /* storage unavailable */ }
   if (editingNote.id) notes = notes.map((note) => (note.id === editingNote.id ? { ...note, text, author } : note));
   else { used('note_added'); notes = notes.concat({ id: 'note-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), time: editingNote.time, channel: editingNote.channel, ...(editingNote.address ? { address: editingNote.address } : {}), text, author, created: Date.now() }); }
@@ -2643,6 +2703,7 @@ let contextTarget = null;       // what was right-clicked: { x, time, channel, n
 function closeContextMenu() { contextMenu.hidden = true; contextTarget = null; }
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
+  if (embedded) return;
   const point = at(e), position = laneAt(point.y), note = noteAt(point.x, point.y);
   contextTarget = { x: point.x, time: timeAt(point.x), ...noteLane(position), note };
   const noteIcon = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></svg>';
@@ -2730,10 +2791,13 @@ function shareQuery() {
   if (openNoteId) query.set('note', openNoteId);
   return query.toString();
 }
+// What the address of an embedded view has more than a link: `embed`, and the theme if it was given.
+function embedQuery(theme) { return '&embed=1' + (theme ? '&theme=' + theme : ''); }
 function syncUrl() {
   urlTimer = 0;
   if (!restored) return;        // do not overwrite a shared link before it has been applied
-  const next = location.pathname + '?' + shareQuery();
+  if (embedded) $('embed-open').href = location.pathname + '?' + shareQuery();
+  const next = location.pathname + '?' + shareQuery() + (embedded ? embedQuery(sharedOnLoad.get('theme')) : dashboard() ? '&dashboard=1' : '');
   if (next !== location.pathname + location.search) window.history.replaceState(null, '', next);
 }
 function scheduleUrl() { if (!urlTimer) urlTimer = setTimeout(syncUrl, 400); }
@@ -2868,13 +2932,43 @@ $('ex-form').onsubmit = async (e) => {
     exportChanged();
   }
 };
+// Dashboard mode: only the timeline, for a screen that a team looks at. The menu also asks for
+// the full screen. The address keeps the mode, so a screen can start in it (?dashboard=1).
+const dashboard = () => 'dashboard' in document.documentElement.dataset;
+let dashFullscreen = false;     // did the mode make the page full screen? Then the end of full screen ends the mode
+function setDashboard(on) {
+  if (embedded || on === dashboard()) return;
+  if (on) document.documentElement.dataset.dashboard = ''; else delete document.documentElement.dataset.dashboard;
+  closeMenus();
+  if (on) {
+    used('dashboard');
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => { dashFullscreen = true; }, () => {});
+  } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (!on) dashFullscreen = false;
+  scheduleUrl();
+}
+$('dashboard').onclick = () => setDashboard(true);
+$('dash-exit').onclick = () => setDashboard(false);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && dashFullscreen) setDashboard(false); });
 // Share: the address of the page always describes the view. The panel shows it and copies it.
 function fillShare() {
   restored = true; clearTimeout(urlTimer); syncUrl();
   $('share-url').value = location.href;
   $('share-local').hidden = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   $('share-copy').textContent = 'Copy link';
+  // The embedded view has the theme that the person sees now. `clipboard-write` lets its copy buttons work.
+  const address = location.href + embedQuery(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  $('share-embed').value = '<iframe src="' + esc(address) + '" title="streamview" width="100%" height="520" style="border:0" allow="clipboard-write" loading="lazy"></iframe>';
+  $('share-embed-copy').textContent = 'Copy code';
 }
+$('share-embed').onfocus = () => $('share-embed').select();
+$('share-embed-copy').onclick = async () => {
+  used('share_embed');
+  let label = 'Copied';
+  try { await navigator.clipboard.writeText($('share-embed').value); } catch (error) { label = 'Select and copy'; $('share-embed').focus(); }
+  $('share-embed-copy').textContent = label;
+  setTimeout(() => { $('share-embed-copy').textContent = 'Copy code'; }, 1600);
+};
 $('share-url').onfocus = () => $('share-url').select();
 $('share-copy').onclick = async () => {
   used('share_link');
@@ -2997,11 +3091,11 @@ function frame() {
   mode = info.mode === 'live' ? 'live' : 'mock';
   indexOn = mode === 'live' && !!info.index;
   loadPaths();
-  readOnly = !!info.readOnly; demo = !!info.demo;
+  readOnly = !!info.readOnly; demo = !!info.demo; title = typeof info.title === 'string' ? info.title : '';
   latestAtStart = Number(info.latest) || 0; currentAtStart = Date.now() - latestAtStart < 5000;
   setUpMode();
   usageOn = !!info.telemetry && navigator.globalPrivacyControl !== true && navigator.doNotTrack !== '1';
-  usage('page_opened', { mode, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', width: Math.round(window.innerWidth / 100) * 100, read_only: readOnly, shared_link: sharedOnLoad.toString() !== '' });
+  usage('page_opened', { mode, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', width: Math.round(window.innerWidth / 100) * 100, read_only: readOnly, shared_link: sharedOnLoad.toString() !== '', embedded });
   await loadSets();
   await loadNotes();
 

@@ -37,5 +37,6 @@ Without `--read-only`, each person can also change sets and notes, and can send 
 
 ## Related
 
+- [Embed a view](/docs/how-to/embed-a-view/)
 - [The page: what the link contains](/docs/reference/the-page/#what-the-link-contains)
 - [Host a public demo](/docs/how-to/host-a-public-demo/)

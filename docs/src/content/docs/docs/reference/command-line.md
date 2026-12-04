@@ -38,6 +38,7 @@ These options work with `day`, `demo`, `kafka`, `nats`, `rabbitmq`, `webhooks`, 
 |---|---|---|
 | `--port N` | `4747` | Gives the port of the page. |
 | `--host ADDR` | `127.0.0.1` | Gives the address that the server listens on. With `127.0.0.1`, only the same computer can connect. |
+| `--title TEXT` | The address of the server | Gives the name that the page shows at the top, next to `streamview`, and in the tab of the browser. The page shows 60 characters at most. With `day`, the default is `order-system`. |
 | `--open` | | Opens the browser. |
 | `--no-open` | | Does not open the browser. |
 

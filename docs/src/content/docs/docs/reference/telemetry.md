@@ -87,12 +87,12 @@ When the `CI` variable is set, streamview sends the data with `ci` set to `true`
 | `source_first_event` | The server accepts its first event. | `via`: `stream` (an adapter, the demo, or a webhook), `http`, `file`, or `stdin`. `seconds`: the time from the start. |
 | `input_ended` | The input stops: the end of a file, or an adapter that stops. | `via`, `seconds`, and the numbers of events `accepted` and `rejected`. |
 | `server_alive` | 1, 5, 15, 30, and 60 minutes after the start, and then one time each hour. | `minutes`. The numbers `events_received`, `events_rejected`, `events_stored`, `lanes`, `event_types`, and `page_loads`. If these options are on: `read_only`, `index`, and `keep`. |
-| `page_opened` | The page opens. | `mode`: `live` or `mock`. `theme`: `dark` or `light`. `width`: the width of the window, to 100 pixels. `read_only`. `shared_link`: `true` if the address has a shared view. |
+| `page_opened` | The page opens. | `mode`: `live` or `mock`. `theme`: `dark` or `light`. `width`: the width of the window, to 100 pixels. `read_only`. `shared_link`: `true` if the address has a shared view. `embedded`: `true` for an embedded view. |
 | `page_feature_used` | A person uses a feature for the first time after the page opens. | `feature`: one name from the list below. `filter_key`: for a filter, the kind of filter. |
 
 ### Features of the page
 
-`filter`, `event_opened`, `trace_step`, `trace_copied`, `trace_link`, `payload_copied`, `zoom`, `time_preset`, `live`, `correlation_search`, `set_saved`, `set_shown`, `lane_colour`, `lane_pinned`, `lane_moved`, `note_added`, `notes_tab`, `export`, `share_link`, `theme`, `compact`, and `panel_resized`.
+`filter`, `event_opened`, `trace_step`, `trace_copied`, `trace_link`, `payload_copied`, `zoom`, `time_preset`, `live`, `correlation_search`, `set_saved`, `set_shown`, `lane_colour`, `lane_pinned`, `lane_moved`, `note_added`, `notes_tab`, `export`, `share_link`, `share_embed`, `dashboard`, `theme`, `compact`, and `panel_resized`.
 
 The kinds of filter are `channel`, `type`, `source`, `broker`, `is`, `correlationid`, `dataschema`, and `field`.
 `field` is a filter on a field of the payload. streamview does not send the name of the field.

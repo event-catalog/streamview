@@ -173,7 +173,7 @@ impl Demo {
     pub fn answer(&self, method: &str, target: &str, body: &[u8]) -> Answer {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         match (method, path) {
-            ("GET", "/api/mode") => Answer::json(200, json!({ "mode": "live", "index": true, "readOnly": true, "demo": true, "latest": self.ingest.latest(), "telemetry": false }).to_string()),
+            ("GET", "/api/mode") => Answer::json(200, json!({ "mode": "live", "index": true, "readOnly": true, "demo": true, "latest": self.ingest.latest(), "telemetry": false, "title": null }).to_string()),
             // The demo sends no telemetry, and the page sends none when `telemetry` is false.
             ("POST", "/api/usage") => Answer { status: 204, content_type: "text/plain", body: Vec::new(), events: None },
             ("GET", "/api/correlation") => {

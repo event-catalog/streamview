@@ -33,10 +33,10 @@ const MAX_QUEUED: usize = 500;
 const SEND_EVERY: Duration = Duration::from_secs(10);
 
 /// The features of the page that it reports, the first time each is used after the page opens.
-pub const PAGE_FEATURES: [&str; 22] = [
+pub const PAGE_FEATURES: [&str; 24] = [
     "filter", "event_opened", "trace_step", "trace_copied", "trace_link", "payload_copied", "zoom", "time_preset", "live",
     "correlation_search", "set_saved", "set_shown", "lane_colour", "lane_pinned", "lane_moved", "note_added", "notes_tab",
-    "export", "share_link", "theme", "compact", "panel_resized",
+    "export", "share_link", "share_embed", "dashboard", "theme", "compact", "panel_resized",
 ];
 /// The kinds of filter. A filter on a field of the payload is `field`, never the field's name.
 const FILTER_KEYS: [&str; 8] = ["channel", "type", "source", "broker", "is", "correlationid", "dataschema", "field"];
@@ -316,7 +316,7 @@ pub fn page_event(body: &[u8]) -> Option<(String, Value)> {
                     "theme" => word(&value, 5).filter(|theme| theme == "light" || theme == "dark").map(Value::from),
                     "mode" => word(&value, 4).filter(|mode| mode == "live" || mode == "mock").map(Value::from),
                     "width" => value.as_u64().map(|width| Value::from(width.min(100_000))),
-                    "read_only" | "shared_link" => value.as_bool().map(Value::from),
+                    "read_only" | "shared_link" | "embedded" => value.as_bool().map(Value::from),
                     _ => return None,
                 };
                 clean.insert(key, value?);

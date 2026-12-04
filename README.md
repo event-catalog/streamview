@@ -31,7 +31,7 @@ streamview only reads. It takes nothing from your services.
 - **Find the gap before you read the logs.** A gap, a burst, or a slow consumer shows as a shape on the timeline.
 - **Trace one request across your whole system.** Click an event. streamview joins the events that have the same correlation ID, on all channels, and shows the time between each step.
 - **See a fault at the moment it starts.** Failures are red. An event with a changed payload is amber. You do not need a query to find them.
-- **Find it, mark it, and send it.** Make a set for each flow, write notes on the timeline, and send a link to the view.
+- **Find it, mark it, and send it.** Make a set for each flow, write notes on the timeline, and send a link to the view. Embed the view in a page of your own.
 
 ## Get started
 

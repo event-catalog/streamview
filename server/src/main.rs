@@ -161,6 +161,7 @@ OTHER COMMANDS
 FOR ALL COMMANDS THAT SHOW A PAGE
   --port N      default 4747
   --host ADDR   default 127.0.0.1 (this computer only)
+  --title TEXT  the name at the top of the page. Default: the address of the server.
   --open        open the browser      --no-open   do not open the browser
 
 FOR demo, kafka, nats, rabbitmq, webhooks AND serve
@@ -210,6 +211,8 @@ const MAX_BODY: usize = 64 << 20;
 static READ_ONLY: AtomicBool = AtomicBool::new(false);
 /// Set by `demo`, so the page can say that the data is made up.
 static DEMO: AtomicBool = AtomicBool::new(false);
+/// `--title`: the name that the page shows at the top, in place of the address of the server.
+static TITLE: OnceLock<String> = OnceLock::new();
 /// From `--type-field`, `--time-field` and `--correlation-field`: where a plain JSON record
 /// or the body of a webhook says what it is. See record.rs and webhook.rs.
 static MAPPING: OnceLock<record::Mapping> = OnceLock::new();
@@ -859,13 +862,14 @@ fn handle(live: Option<&Live>, mut stream: TcpStream) {
             &mut stream,
             "200 OK",
             format!(
-                "{{\"mode\":\"{}\",\"index\":{},\"readOnly\":{},\"demo\":{},\"latest\":{},\"telemetry\":{}}}",
+                "{{\"mode\":\"{}\",\"index\":{},\"readOnly\":{},\"demo\":{},\"latest\":{},\"telemetry\":{},\"title\":{}}}",
                 if live.is_some() { "live" } else { "mock" },
                 live.is_some() && index::enabled(),
                 READ_ONLY.load(Ordering::Relaxed),
                 DEMO.load(Ordering::Relaxed),
                 live.map_or(0.0, |live| live.ingest.lock().unwrap().latest()),
-                telemetry::enabled()
+                telemetry::enabled(),
+                serde_json::Value::from(TITLE.get().map(String::as_str))
             ),
         ),
         _ => match live {
@@ -1167,6 +1171,13 @@ fn run(args: &[String]) -> Result<(), String> {
     READ_ONLY.store(public || has("--read-only"), Ordering::Relaxed);
     index::ENABLED.store(!has("--no-index"), Ordering::Relaxed);
     DEMO.store(command == Some("demo"), Ordering::Relaxed);
+    if has("--title") {
+        let title: String = flag(args, "--title").unwrap_or("").trim().chars().take(60).collect();
+        if title.is_empty() || title.starts_with("--") {
+            return Err("--title: give the name to show at the top of the page, for example --title \"Orders, production\"".into());
+        }
+        let _ = TITLE.set(title);
+    }
     let _ = MAPPING.set(record::Mapping {
         fixed_type: flag(args, "--type").map(String::from),
         type_fields: record::list(flag(args, "--type-field")),

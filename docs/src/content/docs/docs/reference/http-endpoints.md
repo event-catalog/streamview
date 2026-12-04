@@ -74,7 +74,7 @@ Some services send a verification request before they send webhooks. The server 
 ### GET /api/mode
 
 ```
-{"mode":"live","index":true,"readOnly":false,"demo":false,"latest":1796230000000}
+{"mode":"live","index":true,"readOnly":false,"demo":false,"latest":1796230000000,"title":"Orders, production"}
 ```
 
 | Field | Meaning |
@@ -84,6 +84,7 @@ Some services send a verification request before they send webhooks. The server 
 | `readOnly` | `true` if the server started with `--read-only` or `--public`. |
 | `demo` | `true` if the server started with `demo`. |
 | `latest` | The time of the latest event on the server, in milliseconds. `0` if there are no events. |
+| `title` | The text of `--title`. `null` if the server started without `--title`. |
 
 ### GET /api/stats
 

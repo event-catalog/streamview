@@ -18,6 +18,9 @@ streamview shows events from Kafka, NATS, RabbitMQ, webhooks, a file, or HTTP on
 
 - Build: `./build.sh`. Test: `cargo test --workspace`.
 - Release: push a tag `vX.Y.Z` that is the same as the version in `server/Cargo.toml`. `.github/workflows/release.yml` does the remainder.
+- Always update the changelog page for a release: `docs/src/content/docs/docs/reference/changelog.md`.
+  Before you push the tag, move the items below **Not released** to a new section for the version, with the date, above the older versions. Do not release a version that has no section on that page.
+  When you change what the program does, add an item below **Not released** in the same commit.
 - Users install with `install.sh` or the container image. The documentation mentions Rust and Cargo only on the page "Build streamview from the source code" and where it explains the design.
 - Website: `cd docs`, then `npm run dev` or `npm run build`.
 - Live demo: `browser-demo/build.sh` makes `browser-demo/site/`. Vercel runs it for each push. `browser-demo/web/demo.js` answers the requests of the page, and `Demo::answer` in `browser-demo/src/lib.rs` gives the same answers as the server.

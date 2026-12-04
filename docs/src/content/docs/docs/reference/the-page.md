@@ -42,6 +42,7 @@ You can give a channel a different color. Flagged events stay amber.
 
 | Part | What it shows |
 |---|---|
+| The name next to `streamview` | The address of the server. To show a different name, start streamview with [`--title`](/docs/reference/command-line/#options-for-all-commands-that-show-a-page). |
 | Search box | The filters. |
 | **Events** | The number of events in the view, and the number of all events. |
 | GitHub icon | A link to the streamview repository. |
@@ -53,8 +54,8 @@ Below these parts, at the right, are four controls:
 |---|---|
 | The time range button | Shows the time range of the view, with a clock icon. Its menu has the preset ranges. |
 | **Live** | Follows new events. |
-| **Share** | Shows the link of the view, with a **Copy link** button. |
-| The button with three dots | Opens a menu: **Add note**, **Export events**, **Compact rows**, and **Light theme**. |
+| **Share** | Shows the link of the view, with a **Copy link** button, and the code that embeds the view, with a **Copy code** button. |
+| The button with three dots | Opens a menu: **Add note**, **Export events**, **Dashboard mode**, **Compact rows**, and **Light theme**. |
 
 ## Mouse actions
 
@@ -150,6 +151,44 @@ The address of the page always describes the current view.
 | `match` | One filter on a path, as a JSON list of the path and the value: `[["data","customer","id"],"c_17"]`. There is one parameter for each filter. |
 | `event` | The number of the selected event. |
 | `note` | The open note. |
+| `dashboard` | `1` for dashboard mode. |
+| `embed` | `1` for the embedded view. The page does not add this parameter to a link. |
+| `theme` | `light` or `dark`. The page uses this theme, not the theme that the browser keeps. Only the embed code has this parameter. |
+
+## Dashboard mode
+
+Dashboard mode shows only the timeline. It is for a screen that a team looks at.
+**Dashboard mode** in the menu of the button with three dots starts it, and makes the page full screen.
+An address that has `dashboard=1` also starts it, without the full screen.
+
+| Part | In dashboard mode |
+|---|---|
+| Timeline, lanes, notes, and the event panel | The same as on the full page. |
+| The name of the server | Shows at the left, before the tabs. `--title` changes it. |
+| Tabs | **All channels**, and one tab for each set. There is no **New set** and no **Edit set**. |
+| Search box | Shows only when the view has a filter. |
+| The time range button, and **Live** | The same as on the full page. |
+| **Exit dashboard** | Goes back to the full page. <kbd>Esc</kbd> does the same. |
+| **Share**, the button with three dots, **Events**, the GitHub icon, and the bottom line of the page | Not there. |
+
+## The embedded view
+
+With `embed=1` in the address, the page shows the embedded view. It is for an `iframe` in a different page.
+
+| Part | In the embedded view |
+|---|---|
+| Timeline, lanes, and the event panel | The same as on the full page. |
+| Tabs | **All channels**, and one tab for each set. There is no **New set** and no **Edit set**. |
+| Search box | Shows only when the view has a filter. |
+| The time range button, and **Live** | The same as on the full page. |
+| **Open in streamview** | Opens the same view on the full page, in a new tab. |
+| **Share**, and the button with three dots | Not there. |
+| **Events**, the GitHub icon, and the bottom line of the page | Not there. |
+| Notes | A click opens a note. The note cannot change. There is no **Add note**. |
+| Lanes | A lane cannot move, and it has no pin and no color menu. |
+
+The embedded view sends no changes to the server.
+Without `set` in the address, it shows **All channels**.
 
 ## Times
 

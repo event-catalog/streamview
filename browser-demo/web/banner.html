@@ -8,7 +8,7 @@
     background: linear-gradient(var(--banner-tint), var(--banner-tint)), var(--bg); color: var(--banner-text); border-bottom: 1px solid var(--banner-line); font-size: 12px;
   }
   :root[data-theme="light"] .demo-banner { --banner-text: rgb(21, 128, 61); --banner-tint: rgba(48, 164, 108, 0.14); --banner-line: rgba(21, 128, 61, 0.2); }
-  .demo-banner[hidden] { display: none; }
+  .demo-banner[hidden], :root:is([data-embed], [data-dashboard]) .demo-banner { display: none; }   /* an embedded view and dashboard mode have no banner */
   .demo-banner .text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .demo-banner .start { flex-shrink: 0; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 2px; transition: text-decoration-color 0.15s; }
   .demo-banner .start:hover { text-decoration-color: currentColor; }
