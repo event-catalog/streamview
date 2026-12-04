@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://www.eventcatalog.dev/tools/streamview">
-    <img src=".github/assets/banner.png" alt="streamview by EventCatalog. One timeline for every event in your system. See what was sent, when, and what came next." width="100%">
+    <img src=".github/assets/banner.png" alt="streamview by EventCatalog. See every event as it happens. Anything that emits JSON, on one live timeline." width="100%">
   </a>
 </p>
 
@@ -17,18 +17,20 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-171717" alt="License: Apache-2.0"></a>
 </p>
 
-## streamview
+## See every event as it happens
 
-streamview shows your events on a live timeline in your browser.
-It reads messages from Kafka, NATS, and RabbitMQ, accepts webhooks, and reads anything that prints JSON: a log file, a container, a database table, or an API.
-Your data does not need a special format. Each channel is one row, and the timeline updates while events arrive.
+streamview puts anything that emits JSON on one live timeline in your browser.
+Debug and visualize events, logs, and streams. It is one program, built in Rust, and it is open source.
 
-streamview only reads. It does not take messages from your services.
+It reads Kafka, NATS, and RabbitMQ, accepts webhooks, and reads each command that prints JSON: a log file, a container, a database table, or an API.
+Each channel is one lane on the same clock. No schemas are necessary.
 
-- **See which service stopped.** A gap, a burst, or a slow consumer shows as a shape.
-- **Follow one order.** Click an event. streamview joins all events that have the same correlation ID.
-- **Find a changed payload.** streamview flags an event that is different from the usual events of its channel.
-- **Work as a team.** Make sets, write notes on the timeline, and send a link to the view.
+streamview only reads. It takes nothing from your services.
+
+- **Find the gap before you read the logs.** A gap, a burst, or a slow consumer shows as a shape on the timeline.
+- **Trace one request across your whole system.** Click an event. streamview joins the events that have the same correlation ID, on all channels, and shows the time between each step.
+- **See a fault at the moment it starts.** Failures are red. An event with a changed payload is amber. You do not need a query to find them.
+- **Find it, mark it, and send it.** Make a set for each flow, write notes on the timeline, and send a link to the view.
 
 ## Get started
 
@@ -49,15 +51,23 @@ docker run --rm -p 127.0.0.1:4747:4747 ghcr.io/event-catalog/streamview
 
 Then open `http://localhost:4747`.
 
+### Set up with your AI agent
+
+The documentation is in the program, so an AI coding agent such as Claude Code, Codex, or Cursor can set up streamview with no website.
+Tell your agent to install streamview and to run `streamview docs`.
+On the [website](https://www.eventcatalog.dev/tools/streamview), **Set up with your agent** copies a full prompt.
+
+### Updates
+
 To get a newer version later, run `streamview update`.
 streamview tells you when there is one. To stop that check, set `STREAMVIEW_NO_UPDATE_CHECK=1`.
 
 ## Connect your system
 
 ```sh
-streamview kafka --brokers localhost:9092    # each topic is one row
-streamview nats --servers localhost:4222     # each subject is one row
-streamview rabbitmq --url amqp://localhost   # each routing key is one row
+streamview kafka --brokers localhost:9092    # each topic is one lane
+streamview nats --servers localhost:4222     # each subject is one lane
+streamview rabbitmq --url amqp://localhost   # each routing key is one lane
 streamview webhooks                          # webhooks, at /webhooks/NAME
 my-program | streamview serve -              # one JSON object on each line
 ```
@@ -67,7 +77,7 @@ Your data does not need a special format. streamview makes an event from each me
 A topic, a webhook header, or a field that you name gives the event type.
 
 <p align="center">
-  <img src=".github/assets/trace.png" alt="The streamview page with one event open. A blue line joins the events of one order across four rows. A panel shows the trace and the JSON of the event." width="100%">
+  <img src=".github/assets/trace.png" alt="The streamview page with one event open. A blue line joins the four events of one request across four lanes. A panel shows the trace, with the time of each step, and the JSON of the event." width="100%">
 </p>
 
 ## See a real system
@@ -86,10 +96,10 @@ Then open `http://localhost:4747`. For the NATS example, open `http://localhost:
 
 | Part | Start here |
 | --- | --- |
-| Tutorials | [See your first events](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/see-your-first-events), [Watch a Kafka system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-kafka-system), [Watch a NATS system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-nats-system), [Watch a RabbitMQ system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-rabbitmq-system) |
-| How-to guides | [Install](https://www.eventcatalog.dev/tools/streamview/docs/how-to/install-streamview), [Connect to Kafka](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-kafka), [Connect to NATS](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-nats), [Connect to RabbitMQ](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-rabbitmq), [Show your own events](https://www.eventcatalog.dev/tools/streamview/docs/how-to/show-your-own-events), [Host a public demo](https://www.eventcatalog.dev/tools/streamview/docs/how-to/host-a-public-demo) |
-| Reference | [Command line](https://www.eventcatalog.dev/tools/streamview/docs/reference/command-line), [Event format](https://www.eventcatalog.dev/tools/streamview/docs/reference/event-format), [The page](https://www.eventcatalog.dev/tools/streamview/docs/reference/the-page), [Limits](https://www.eventcatalog.dev/tools/streamview/docs/reference/limits) |
-| Explanation | [How streamview reads without taking messages](https://www.eventcatalog.dev/tools/streamview/docs/explanation/how-streamview-reads), [How streamview works](https://www.eventcatalog.dev/tools/streamview/docs/explanation/how-streamview-works) |
+| Tutorials | [See your first events](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/see-your-first-events), [Send JSON records](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/send-json-records), [Watch a Kafka system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-kafka-system), [Watch a NATS system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-nats-system), [Watch a RabbitMQ system](https://www.eventcatalog.dev/tools/streamview/docs/tutorials/watch-a-rabbitmq-system) |
+| How-to guides | [Install](https://www.eventcatalog.dev/tools/streamview/docs/how-to/install-streamview), [Connect to Kafka](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-kafka), [Connect to NATS](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-nats), [Connect to RabbitMQ](https://www.eventcatalog.dev/tools/streamview/docs/how-to/connect-to-rabbitmq), [Show webhooks](https://www.eventcatalog.dev/tools/streamview/docs/how-to/show-webhooks), [Show events from any command](https://www.eventcatalog.dev/tools/streamview/docs/how-to/show-events-from-any-command), [Follow one order](https://www.eventcatalog.dev/tools/streamview/docs/how-to/follow-one-order), [Run in Docker](https://www.eventcatalog.dev/tools/streamview/docs/how-to/run-in-docker), [Host a public demo](https://www.eventcatalog.dev/tools/streamview/docs/how-to/host-a-public-demo) |
+| Reference | [Command line](https://www.eventcatalog.dev/tools/streamview/docs/reference/command-line), [Event format](https://www.eventcatalog.dev/tools/streamview/docs/reference/event-format), [The page](https://www.eventcatalog.dev/tools/streamview/docs/reference/the-page), [HTTP endpoints](https://www.eventcatalog.dev/tools/streamview/docs/reference/http-endpoints), [Storage](https://www.eventcatalog.dev/tools/streamview/docs/reference/storage), [Limits](https://www.eventcatalog.dev/tools/streamview/docs/reference/limits), [Telemetry](https://www.eventcatalog.dev/tools/streamview/docs/reference/telemetry) |
+| Explanation | [How streamview reads without taking messages](https://www.eventcatalog.dev/tools/streamview/docs/explanation/how-streamview-reads), [How streamview works](https://www.eventcatalog.dev/tools/streamview/docs/explanation/how-streamview-works), [Flagged events](https://www.eventcatalog.dev/tools/streamview/docs/explanation/flagged-events) |
 
 The documentation is at [eventcatalog.dev/tools/streamview/docs](https://www.eventcatalog.dev/tools/streamview/docs). Its source is in the `docs` directory.
 To run the website on your computer:

@@ -7,9 +7,9 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-// The icons of the brokers that streamview reads, and the icon for other channels. The row repeats them.
+// The icons of the sources that streamview reads: the brokers, webhooks, and the icon for other channels. The row repeats them.
 const brokers = JSON.parse(readFileSync(path.join(here, '..', 'src', 'data', 'brokers.json'), 'utf8'));
-const row = ['kafka', 'nats', 'rabbitmq', 'generic', 'kafka', 'nats', 'rabbitmq', 'generic', 'kafka'].map((kind) => brokers[kind]);
+const row = ['kafka', 'nats', 'rabbitmq', 'webhook', 'generic', 'kafka', 'nats', 'rabbitmq', 'webhook'].map((kind) => brokers[kind]);
 const icons = (target) => target.evaluate((list) => {
   document.getElementById('icons').innerHTML = list.map((icon) => `<span><svg width="${Math.round(40 * icon.scale)}" height="${Math.round(40 * icon.scale)}" viewBox="${icon.viewBox}" fill="currentColor" fill-rule="evenodd"><path d="${icon.path}"/></svg></span>`).join('');
 }, row);
