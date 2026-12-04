@@ -614,6 +614,26 @@ const EVENT_MODE_MAX = 3000;    // at or below this many visible events, draw ea
 const AXIS_H = 28;
 
 const $ = (id) => document.getElementById(id);
+
+// ---- telemetry ------------------------------------------------------------------
+// The server sends anonymous usage data if it is on (see /api/mode, and docs/reference/
+// telemetry.md). The page reports only which features are used, the first time each one
+// is used: names from a list that the server checks. Never what the page shows. It reports
+// nothing when the browser asks not to be tracked (Global Privacy Control, Do Not Track).
+let usageOn = false;
+const usageSent = new Set();
+const FILTER_KINDS = ['channel', 'type', 'source', 'broker', 'is', 'correlationid', 'dataschema'];
+function usage(event, properties) {
+  if (!usageOn) return;
+  fetch('/api/usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event, properties }), keepalive: true }).catch(() => {});
+}
+function used(feature, properties = {}) {
+  const key = feature + ':' + (properties.filter_key || '');
+  if (usageSent.has(key)) return;
+  usageSent.add(key);
+  usage('page_feature_used', { feature, ...properties });
+}
+
 const canvas = $('canvas'), overlay = $('overlay'), tip = $('tip'), modal = $('modal');
 // The bars canvas is opaque, so the browser can skip blending it with the page.
 const ctx = canvas.getContext('2d', { alpha: false }), octx = overlay.getContext('2d');
@@ -802,6 +822,7 @@ function layoutLanes() {
 }
 
 function zoom(factor, anchorX) {
+  used('zoom');
   const anchor = timeAt(anchorX), span = (view.t1 - view.t0) * factor;
   const all = range(), clamped = Math.min(all.t1 - all.t0, Math.max(MIN_SPAN, span));
   if (live) {   // zooming while live changes how much history shows
@@ -1379,6 +1400,7 @@ function matchesCriteria(event) {
   return true;
 }
 function setCriterion(next) {
+  used('filter', { filter_key: !next.path && FILTER_KINDS.includes(next.key) ? next.key : 'field' });
   criteria = criteria.filter((c) => c.key !== next.key).concat(next);
   // A new filter that hides the selected event closes it. If the event stayed open, the
   // panel and the trace line would show an order that the timeline no longer shows.
@@ -1509,6 +1531,7 @@ function closePanel() { modal.classList.remove('open'); $('resizer').classList.r
 // ---- panel width ----------------------------------------------------------------
 const PANEL_DEFAULT = 440, PANEL_MIN = 320, PANEL_KEY = 'streamview.panelWidth';
 function setPanelWidth(width, save = true) {
+  if (save) used('panel_resized');
   const most = Math.max(PANEL_MIN, Math.min(960, window.innerWidth - 420));   // always leave room for the timeline
   const clamped = Math.round(Math.max(PANEL_MIN, Math.min(most, width)));
   modal.style.width = clamped + 'px';
@@ -1581,6 +1604,7 @@ function eventDetails(event) {
 }
 
 function showModal(event) {
+  used('event_opened');
   const scrolled = panelOpen() && modal.querySelector('.m-body') ? modal.querySelector('.m-body').scrollTop : 0;
   const { findings = [], body, pending, failed } = eventDetails(event), channel = channels[event.channel], label = words();
   // One difference stays on one line. Two or more make a short list, one on each line.
@@ -1631,6 +1655,7 @@ function showModal(event) {
       toggleCriterion(criterionAt(path, valueAt(body, path), event));
     };
     $('m-copy').onclick = async () => {
+      used('payload_copied');
       try { await navigator.clipboard.writeText(json); $('m-copy').textContent = 'Copied'; } catch (error) { $('m-copy').textContent = 'Copy failed'; }
       setTimeout(() => { if ($('m-copy')) $('m-copy').textContent = 'Copy JSON'; }, 1400);
     };
@@ -1639,11 +1664,13 @@ function showModal(event) {
     // The label of a button changes for a moment, to show what happened.
     const say = (id, text, usual) => { $(id).textContent = text; setTimeout(() => { if ($(id)) $(id).textContent = usual; }, 1600); };
     $('trace-copy').onclick = async () => {
+      used('trace_copied');
       $('trace-copy').textContent = 'Copying…';
       try { await copyLater(traceJson(event)); say('trace-copy', 'Copied ' + event.chain.length + ' events', 'Copy'); }
       catch (error) { say('trace-copy', 'Copy failed', 'Copy'); }
     };
     $('trace-share').onclick = async () => {
+      used('trace_link');
       try { await navigator.clipboard.writeText(traceLink(event)); say('trace-share', 'Link copied', 'Share'); }
       catch (error) { say('trace-share', 'Copy failed', 'Share'); }
     };
@@ -1651,6 +1678,7 @@ function showModal(event) {
   const openStep = (number) => {
     const step = event.chain[number];
     if (!step || !wasm.sv_event(step.channel, step.index)) return;   // a trace step opens even if the filter hides it
+    used('trace_step');
     if (live) setLive(false);
     select(readEvent());
     glideTo(step.time);
@@ -1970,6 +1998,7 @@ async function choose(item) {
   if (item.kind === 'add' && item.path) { found.zoom = true; setCriterion({ key: item.key, value: item.value, path: item.path, json: item.json }); q.value = ''; activeIndex = 0; refreshSuggestions(); }
   else if (item.kind === 'add') { setCriterion({ key: item.key, value: item.value }); q.value = ''; activeIndex = 0; refreshSuggestions(); }
   else if (item.kind === 'jump') {
+    used('correlation_search');
     // A filter on a different order would hide the order that opens now. Move it to this order.
     const text = item.lookup !== undefined ? item.lookup : orderId(correlation), filtered = criteria.find((c) => c.key === 'correlationid');
     if (filtered && filtered.value !== text) setCriterion({ key: 'correlationid', value: text });
@@ -2019,7 +2048,7 @@ chipBox.addEventListener('click', (e) => { const button = e.target.closest('[dat
 $('search').addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) { e.preventDefault(); q.focus(); } });
 renderChips();
 
-const jump = (rangeOf) => () => { remember(); setLive(false); const [t0, t1] = rangeOf(); setView(t0, t1); };
+const jump = (rangeOf) => () => { used('time_preset'); remember(); setLive(false); const [t0, t1] = rangeOf(); setView(t0, t1); };
 $('back').onclick = back;
 // The name at the top left is the way back to the start: all channels, all events, no
 // filters, and no event open.
@@ -2047,7 +2076,7 @@ $('modal').addEventListener('mouseout', (e) => { if (e.target.closest('.why')) h
 $('modal').addEventListener('focusin', (e) => { const icon = e.target.closest('.why'); if (icon) showWhy(icon); });
 $('modal').addEventListener('focusout', hideWhy);
 $('modal').addEventListener('scroll', hideWhy, true);
-$('live').onclick = () => { if (!live) remember(); setLive(!live); };
+$('live').onclick = () => { used('live'); if (!live) remember(); setLive(!live); };
 
 // Labels, jump buttons and time display that differ between the mock day and live data.
 function setUpMode() {
@@ -2195,7 +2224,7 @@ colourMenu.addEventListener('click', (e) => {
   const swatch = e.target.closest('[data-colour]');
   if (!swatch || !colouring) return;
   if (!swatch.dataset.colour) delete colors[colouring.type]; else colors[colouring.type] = swatch.dataset.colour;
-  saveColors(); closeColourMenu(); buildLanes();
+  used('lane_colour'); saveColors(); closeColourMenu(); buildLanes();
 });
 document.addEventListener('pointerdown', (e) => { if (!colourMenu.hidden && !colourMenu.contains(e.target) && !e.target.closest('.lane-colour')) closeColourMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !colourMenu.hidden) { closeColourMenu(); e.stopPropagation(); } }, true);
@@ -2205,7 +2234,7 @@ $('gutter').addEventListener('click', (e) => {
   if (pin) {
     const type = channels[Number(pin.dataset.channel)].type;
     if (pins.has(type)) pins.delete(type); else pins.add(type);
-    savePins(); buildLanes();
+    used('lane_pinned'); savePins(); buildLanes();
   }
 });
 $('scroller').addEventListener('scroll', () => { scrollTop = $('scroller').scrollTop; invalidate(); }, { passive: true });
@@ -2219,11 +2248,13 @@ function applyTheme(light) {
 }
 $('theme').setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'light'));
 $('theme').onclick = () => {
+  used('theme');
   const light = document.documentElement.dataset.theme !== 'light';
   try { localStorage.setItem('streamview.theme', light ? 'light' : 'dark'); } catch (error) { /* storage unavailable */ }
   applyTheme(light);
 };
 $('compact').onclick = () => {
+  used('compact');
   compact = !compact;
   try { localStorage.setItem('streamview.compact', compact ? '1' : ''); } catch (error) { /* storage unavailable */ }
   applyDensity();
@@ -2386,7 +2417,7 @@ function dragEnd(keep) {
     else if (last) at = keys.indexOf(laneKey(channels[Number(last.dataset.channel)])) + 1;
     keys.splice(at < 0 ? keys.length : at, 0, laneKey(channels[channel]));
     manualOrder = keys;
-    saveOrder();
+    used('lane_moved'); saveOrder();
   }
   drag = null;       // from here the lane on the timeline moves with the animation, not with the pointer
   buildLanes();      // it reads where the label is now, and moves it from there to its place
@@ -2417,7 +2448,7 @@ $('sets').addEventListener('click', (e) => {
   if (!button) return;
   if (button.id === 'set-new') openSetEditor(null);
   else if (button.id === 'set-edit') openSetEditor(currentSet());
-  else showSet(button.dataset.set || null);
+  else { if (button.dataset.set) used('set_shown'); showSet(button.dataset.set || null); }
 });
 
 // ---- set editor -------------------------------------------------------------------
@@ -2467,7 +2498,7 @@ $('se-form').addEventListener('submit', (e) => {
   const unseen = editing ? editing.channels.filter((type) => !channels.some((channel) => channel.type === type)) : [];
   const saved = { id: editing ? editing.id : 'set-' + Date.now().toString(36), name, channels: chosen.concat(unseen) };
   sets = editing ? sets.map((set) => (set === editing ? saved : set)) : sets.concat(saved);
-  saveSets(); editor.close(); showSet(saved.id);
+  used('set_saved'); saveSets(); editor.close(); showSet(saved.id);
 });
 
 // ---- notes --------------------------------------------------------------------------
@@ -2569,7 +2600,7 @@ notePop.addEventListener('submit', (e) => {
   if (!text || !editingNote) return;
   try { localStorage.setItem('streamview.author', author); } catch (error) { /* storage unavailable */ }
   if (editingNote.id) notes = notes.map((note) => (note.id === editingNote.id ? { ...note, text, author } : note));
-  else notes = notes.concat({ id: 'note-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), time: editingNote.time, channel: editingNote.channel, ...(editingNote.address ? { address: editingNote.address } : {}), text, author, created: Date.now() });
+  else { used('note_added'); notes = notes.concat({ id: 'note-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), time: editingNote.time, channel: editingNote.channel, ...(editingNote.address ? { address: editingNote.address } : {}), text, author, created: Date.now() }); }
   saveNotes(); closeNote();
 });
 $('note-cancel').onclick = closeNote;
@@ -2642,7 +2673,7 @@ function showLeftPanel(which) {
   $('notes-panel').inert = !showNotes;
   if (showNotes) renderNotes();
 }
-$('tab-notes').onclick = () => showLeftPanel('notes');
+$('tab-notes').onclick = () => { used('notes_tab'); showLeftPanel('notes'); };
 $('tab-channels').onclick = () => showLeftPanel('channels');
 $('notes-list').addEventListener('click', (e) => {
   const button = e.target.closest('[data-note]'), note = button && notes.find((candidate) => candidate.id === button.dataset.note);
@@ -2782,6 +2813,7 @@ $('ex-form').onsubmit = async (e) => {
   if (!choice) return;
   const count = countIn(choice.t0, choice.t1);
   if (!count || count > EXPORT_MAX) return;
+  used('export');
   // Six numbers for each event: time, channel, flagged, correlation, index, seq. Copy what
   // is needed at once, because the next frame writes to the same memory.
   const found = new Float64Array(wasm.memory.buffer, wasm.sv_fout_ptr(), count * 6), events = [];
@@ -2814,6 +2846,7 @@ function fillShare() {
 }
 $('share-url').onfocus = () => $('share-url').select();
 $('share-copy').onclick = async () => {
+  used('share_link');
   let label = 'Copied';
   try { await navigator.clipboard.writeText($('share-url').value); } catch (error) { label = 'Select and copy'; $('share-url').focus(); }
   $('share-copy').textContent = label;
@@ -2935,6 +2968,8 @@ function frame() {
   readOnly = !!info.readOnly; demo = !!info.demo;
   latestAtStart = Number(info.latest) || 0; currentAtStart = Date.now() - latestAtStart < 5000;
   setUpMode();
+  usageOn = !!info.telemetry && navigator.globalPrivacyControl !== true && navigator.doNotTrack !== '1';
+  usage('page_opened', { mode, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', width: Math.round(window.innerWidth / 100) * 100, read_only: readOnly, shared_link: sharedOnLoad.toString() !== '' });
   await loadSets();
   await loadNotes();
 

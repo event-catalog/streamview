@@ -267,6 +267,26 @@ The command has no options. It needs `curl` and a network connection.
 - If there is a newer version, the command downloads the install script of that version and runs it. The script checks the download.
 - In a container, the command does not update. Pull the image again.
 
+## streamview telemetry
+
+```
+streamview telemetry [on | off | status]
+```
+
+Turns the anonymous usage data on or off, or shows if it is on.
+For the data that streamview sends, see [Telemetry](/docs/reference/telemetry/).
+
+| Command | What it does |
+|---|---|
+| `streamview telemetry` or `streamview telemetry status` | Shows if telemetry is on. If it is off, it shows why. |
+| `streamview telemetry off` | Turns telemetry off for your user on this computer, and deletes the ID of the computer. |
+| `streamview telemetry on` | Removes the setting that `streamview telemetry off` made. |
+
+| Variable | What it does |
+|---|---|
+| `DO_NOT_TRACK` | Set it to `1` to turn telemetry off. |
+| `STREAMVIEW_TELEMETRY_DISABLED` | Set it to `1` to turn telemetry off. |
+
 ## The check for a new version
 
 The commands that show a page do this check when they start. The `mock` and `update` commands do not.

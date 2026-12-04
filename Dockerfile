@@ -20,6 +20,8 @@ COPY adapters/rabbitmq/index.mjs adapters/rabbitmq/package.json adapters/rabbitm
 RUN cargo build --release -p streamview
 
 FROM node:22-bookworm-slim
+# curl: for the check for a new version and for telemetry, as on other computers.
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/streamview /usr/local/bin/streamview
 # Install the adapters now, so the container needs no network when it starts.
 RUN streamview kafka --prepare && streamview nats --prepare && streamview rabbitmq --prepare

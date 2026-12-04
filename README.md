@@ -113,6 +113,13 @@ streamview is new. These are the most important limits:
 
 The page [Limits](https://www.eventcatalog.dev/tools/streamview/docs/reference/limits) gives the full list.
 
+## Telemetry
+
+streamview sends anonymous usage data: the command, the names of the options, counts of events and lanes, and the features of the page that you use.
+It never sends your events, their types, or names, addresses, or paths.
+To turn it off, run `streamview telemetry off`, or set `DO_NOT_TRACK=1`.
+For each event and property, see [Telemetry](https://www.eventcatalog.dev/tools/streamview/docs/reference/telemetry).
+
 ## Build from the source code
 
 You need Rust.

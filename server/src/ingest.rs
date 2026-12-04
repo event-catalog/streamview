@@ -294,6 +294,16 @@ impl Ingest {
         self.next_seq
     }
 
+    /// The number of lanes, for telemetry.
+    pub fn lanes(&self) -> usize {
+        self.channels.len()
+    }
+
+    /// The number of different event types, for telemetry.
+    pub fn types(&self) -> usize {
+        self.by_type.len()
+    }
+
     fn process(&mut self, seq: u32, time: f64, event: &Map<String, Value>, body: String, out: &mut Released) {
         let kind = text(event, "type").unwrap_or("unknown");
         self.latest = self.latest.max(time);

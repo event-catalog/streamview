@@ -14,6 +14,7 @@ mod index;
 mod ingest;
 mod producer;
 mod record;
+mod telemetry;
 mod time;
 mod update;
 mod webhook;
@@ -24,11 +25,13 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, Once, OnceLock};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+use serde_json::json;
 
 const PAGE: &str = include_str!("../ui/index.html");
 const ENGINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/streamview_engine.wasm"));
@@ -146,6 +149,9 @@ OTHER COMMANDS
   streamview update
       Get the latest version. It replaces this program.
 
+  streamview telemetry [on | off | status]
+      Turn the anonymous usage data on or off, or show if it is on. See TELEMETRY below.
+
   streamview --version
       Print the version.
 
@@ -173,6 +179,14 @@ NEW VERSIONS
   One time each day, streamview asks GitHub for the number of the latest version, and
   prints one line if there is a newer one. It sends nothing about you or your events.
   To turn this off, set STREAMVIEW_NO_UPDATE_CHECK=1.
+
+TELEMETRY
+  streamview sends anonymous usage data to EventCatalog: the command, the names of the
+  flags (not their values), counts of events and lanes, and the features of the page that
+  you use. It never sends your events, their types, or names, addresses or paths. Each
+  computer has a random ID. To turn it off: streamview telemetry off, or set
+  DO_NOT_TRACK=1 or STREAMVIEW_TELEMETRY_DISABLED=1. What it sends:
+  https://www.eventcatalog.dev/tools/streamview/docs/reference/telemetry
 ";
 
 // ---- HTTP -----------------------------------------------------------------------
@@ -199,6 +213,10 @@ static DEMO: AtomicBool = AtomicBool::new(false);
 /// From `--type-field`, `--time-field` and `--correlation-field`: where a plain JSON record
 /// or the body of a webhook says what it is. See record.rs and webhook.rs.
 static MAPPING: OnceLock<record::Mapping> = OnceLock::new();
+/// For telemetry: when the program started, and how many times the page was loaded.
+static STARTED: OnceLock<Instant> = OnceLock::new();
+static PAGE_LOADS: AtomicU64 = AtomicU64::new(0);
+static FIRST_EVENT: Once = Once::new();
 
 /// Reads a body that comes in pieces, each with its length before it (`Transfer-Encoding:
 /// chunked`). Some programs send a webhook this way.
@@ -441,6 +459,9 @@ impl Live {
         }
         let released = ingest.release(false);
         self.publish(released);
+        if accepted > 0 {
+            FIRST_EVENT.call_once(|| telemetry::capture("source_first_event", json!({ "via": via(origin), "seconds": seconds_up() })));
+        }
         (accepted, rejected)
     }
 
@@ -816,7 +837,17 @@ fn handle_webhook(live: &Live, request: &Request, name: &str, stream: &mut TcpSt
 fn handle(live: Option<&Live>, mut stream: TcpStream) {
     let Some(request) = read_request(&stream) else { return };
     match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/" | "/index.html") => respond_file(&mut stream, &request, "text/html; charset=utf-8", PAGE.as_bytes(), Some(PAGE_GZ)),
+        ("GET", "/" | "/index.html") => {
+            PAGE_LOADS.fetch_add(1, Ordering::Relaxed);
+            respond_file(&mut stream, &request, "text/html; charset=utf-8", PAGE.as_bytes(), Some(PAGE_GZ))
+        }
+        // What the page reports for telemetry. Only known events and properties pass: see telemetry.rs.
+        ("POST", "/api/usage") => {
+            if let Some((event, properties)) = telemetry::page_event(&request.body) {
+                telemetry::capture(&event, properties);
+            }
+            respond(&mut stream, "204 No Content", "text/plain", b"");
+        }
         ("GET", "/engine.wasm") => respond_file(&mut stream, &request, "application/wasm", ENGINE, Some(ENGINE_GZ)),
         ("GET", "/fonts/Geist.woff2") => respond_file(&mut stream, &request, "font/woff2", FONT_SANS, None),
         ("GET", "/fonts/GeistMono.woff2") => respond_file(&mut stream, &request, "font/woff2", FONT_MONO, None),
@@ -828,12 +859,13 @@ fn handle(live: Option<&Live>, mut stream: TcpStream) {
             &mut stream,
             "200 OK",
             format!(
-                "{{\"mode\":\"{}\",\"index\":{},\"readOnly\":{},\"demo\":{},\"latest\":{}}}",
+                "{{\"mode\":\"{}\",\"index\":{},\"readOnly\":{},\"demo\":{},\"latest\":{},\"telemetry\":{}}}",
                 if live.is_some() { "live" } else { "mock" },
                 live.is_some() && index::enabled(),
                 READ_ONLY.load(Ordering::Relaxed),
                 DEMO.load(Ordering::Relaxed),
-                live.map_or(0.0, |live| live.ingest.lock().unwrap().latest())
+                live.map_or(0.0, |live| live.ingest.lock().unwrap().latest()),
+                telemetry::enabled()
             ),
         ),
         _ => match live {
@@ -887,6 +919,8 @@ fn start_live(db_path: &str, input: Option<Input>, keep: Option<f64>) -> Result<
             source.ingest.lock().unwrap().hold = false;
             source.flush();
             println!("{path}: end of input, {accepted} events accepted, {rejected} rejected");
+            // For an adapter or the demo, an end is a stop: often a connection that failed.
+            telemetry::capture("input_ended", json!({ "via": via(origin.as_deref()), "seconds": seconds_up(), "accepted": accepted, "rejected": rejected }));
         });
     }
     Ok(live)
@@ -988,7 +1022,7 @@ fn number<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> Resu
 // ---- help ------------------------------------------------------------------------
 
 /// Every command. A first argument that is not one of these is an error.
-const COMMANDS: [&str; 11] = ["demo", "kafka", "nats", "rabbitmq", "webhooks", "day", "serve", "mock", "docs", "update", "help"];
+const COMMANDS: [&str; 12] = ["demo", "kafka", "nats", "rabbitmq", "webhooks", "day", "serve", "mock", "docs", "update", "telemetry", "help"];
 /// The commands that show a page, and the commands that also store events.
 const PAGE_COMMANDS: [&str; 7] = ["demo", "kafka", "nats", "rabbitmq", "webhooks", "day", "serve"];
 const LIVE_COMMANDS: [&str; 6] = ["demo", "kafka", "nats", "rabbitmq", "webhooks", "serve"];
@@ -1041,6 +1075,10 @@ fn command_help(command: &str) -> String {
         help.push('\n');
         help.push_str(&usage_section("FOR demo, kafka, nats, rabbitmq, webhooks AND serve"));
     }
+    if command == "telemetry" {
+        help.push('\n');
+        help.push_str(&usage_section("TELEMETRY"));
+    }
     help
 }
 
@@ -1078,6 +1116,13 @@ fn run(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let command = args.first().map(String::as_str).filter(|arg| !arg.starts_with('-'));
+    let has = |name: &str| args.iter().any(|arg| arg == name);
+    let _ = STARTED.set(Instant::now());
+    // Not for `telemetry`, which turns it on or off, nor for the programs that streamview
+    // starts itself (`mock` for the demo) or runs while an image is built (`--prepare`).
+    if !matches!(command, Some("telemetry" | "mock")) && !has("--prepare") {
+        start_telemetry(command, args);
+    }
     let Some(name) = command else {
         // No command: the list of all commands.
         print!("{USAGE}");
@@ -1101,6 +1146,9 @@ fn run(args: &[String]) -> Result<(), String> {
     if command == Some("update") {
         return update::run();
     }
+    if command == Some("telemetry") {
+        return telemetry::run(args);
+    }
     if command == Some("docs") {
         return docs::run(args);
     }
@@ -1108,7 +1156,6 @@ fn run(args: &[String]) -> Result<(), String> {
         producer::run(number(args, "--rate", 5.0)?, number(args, "--backfill", 600.0)?, args.iter().any(|arg| arg == "--once"));
         return Ok(());
     }
-    let has = |name: &str| args.iter().any(|arg| arg == name);
     let adapter = ADAPTERS.iter().find(|adapter| Some(adapter.name) == command);
     if let Some(adapter) = adapter.filter(|_| has("--prepare")) {
         // For container images: install the adapter at build time, not at first start.
@@ -1194,6 +1241,11 @@ fn run(args: &[String]) -> Result<(), String> {
         }
     }
 
+    telemetry::send_in_background();
+    if let Some(live) = live.clone().filter(|_| telemetry::enabled()) {
+        thread::spawn(move || report_alive(&live, keep.is_some()));
+    }
+
     for stream in listener.incoming().flatten() {
         let live = live.clone();
         thread::spawn(move || handle(live.as_deref(), stream));
@@ -1201,9 +1253,89 @@ fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+// ---- telemetry --------------------------------------------------------------------
+// What is sent, and why: telemetry.rs, and docs/reference/telemetry.md.
+
+/// Starts telemetry, and reports the command: its name, the names of its flags, and the
+/// kind of input. Never a value, a path or an address.
+fn start_telemetry(command: Option<&str>, args: &[String]) {
+    telemetry::init();
+    if !telemetry::enabled() {
+        return;
+    }
+    let known = command.filter(|command| COMMANDS.contains(command));
+    telemetry::set_command(match (command, known) {
+        (None, _) => "none",
+        (_, Some(known)) => known,
+        // The error event reports it. The word that was typed is not sent.
+        _ => return telemetry::set_command("unknown"),
+    });
+    let input = (command == Some("serve")).then(|| match args.get(1).filter(|arg| !arg.starts_with("--")).map(String::as_str) {
+        Some("-") => "stdin",
+        Some(_) => "file",
+        None => "http",
+    });
+    let topic = args.get(1).map(String::as_str).filter(|topic| command == Some("help") && COMMANDS.contains(topic));
+    let help = command == Some("help") || args.iter().any(|arg| arg == "--help" || arg == "-h");
+    telemetry::capture("cli_command", json!({ "flags": telemetry::flag_names(args), "first_run": telemetry::first_run(), "help": help, "help_topic": topic, "input": input }));
+}
+
+fn seconds_up() -> u64 {
+    STARTED.get().map_or(0, |started| started.elapsed().as_secs())
+}
+
+/// How events come in, by the origin that `take_from` gets.
+fn via(origin: Option<&str>) -> &'static str {
+    match origin {
+        None => "stream",
+        Some("events") => "http",
+        Some("stdin") => "stdin",
+        Some(_) => "file",
+    }
+}
+
+/// Reports, at 1, 5, 15, 30 and 60 minutes and then each hour, that the server still runs,
+/// with the size of what it shows. The last report gives the length of the session.
+fn report_alive(live: &Live, keep: bool) {
+    for minutes in telemetry::alive_minutes() {
+        let at = Duration::from_secs(minutes * 60);
+        thread::sleep(at.saturating_sub(STARTED.get().map_or(at, |started| started.elapsed())));
+        let (stats, stored, lanes, types) = {
+            let ingest = live.ingest.lock().unwrap();
+            (ingest.stats, ingest.stored(), ingest.lanes(), ingest.types())
+        };
+        telemetry::capture(
+            "server_alive",
+            json!({
+                "minutes": minutes,
+                "events_received": stats.received,
+                "events_rejected": stats.rejected,
+                "events_stored": stored,
+                "lanes": lanes,
+                "event_types": types,
+                "page_loads": PAGE_LOADS.load(Ordering::Relaxed),
+                "read_only": READ_ONLY.load(Ordering::Relaxed),
+                "index": index::enabled(),
+                "keep": keep,
+            }),
+        );
+    }
+}
+
+/// An error, as its kind only. For a wrong command, the command that streamview suggests.
+fn report_error(error: &str) {
+    let near = COMMANDS.iter().find(|command| error.contains(&format!("`streamview {command}`")));
+    telemetry::capture("cli_error", json!({ "kind": telemetry::error_kind(error), "near": near }));
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args) {
+    let result = run(&args);
+    if let Err(error) = &result {
+        report_error(error);
+    }
+    telemetry::finish();
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
