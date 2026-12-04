@@ -163,40 +163,65 @@ fn cloud_event(emit: &Emit, serial: u64, rng: &mut Rng) -> Value {
     event
 }
 
-/// `rate` is orders per second; other traffic scales with it. `backfill` is how many
-/// seconds of the past to print first. With `once`, it stops when it reaches the present.
-pub fn run(rate: f64, backfill: f64, once: bool) {
-    let mut rng = Rng(0x5EED_0000_0000_0001 ^ time::now_ms() as u64);
-    let mut heap = BinaryHeap::new();
-    let start = time::now_ms() - backfill * 1000.0;
-    // First order id: seconds since the start of the day, so restarts do not reuse ids soon.
-    let (mut next_order, mut serial) = ((start / 1000.0) as u64 % 86_400 * 100, 0u64);
+/// The made-up order system: hands out its events one at a time, in time order.
+/// `streamview mock` prints them; the browser demo makes them inside the page.
+pub struct Mock {
+    rng: Rng,
+    heap: BinaryHeap<Emit>,
+    rate: f64,
+    next_order: u64,
+    serial: u64,
+    /// When the batch job next touches inventory.
+    next_batch: f64,
+}
 
-    let streams = [(Kind::Placed, 1.0), (Kind::Cart, 4.0), (Kind::Search, 2.5), (Kind::Audit, 1.2), (Kind::Registered, 0.05), (Kind::Adjusted, 0.08)];
-    for (kind, share) in streams {
-        heap.push(Emit { time: start + rng.gap(rate * share), kind, order: 0 });
+/// The steady streams, and the share of `rate` that each one has.
+const STREAMS: [(Kind, f64); 6] = [(Kind::Placed, 1.0), (Kind::Cart, 4.0), (Kind::Search, 2.5), (Kind::Audit, 1.2), (Kind::Registered, 0.05), (Kind::Adjusted, 0.08)];
+
+impl Mock {
+    /// `rate` is orders per second; other traffic scales with it. The first events are at `start`.
+    pub fn new(rate: f64, start: f64) -> Mock {
+        let mut rng = Rng(0x5EED_0000_0000_0001 ^ time::now_ms() as u64);
+        let mut heap = BinaryHeap::new();
+        for (kind, share) in STREAMS {
+            heap.push(Emit { time: start + rng.gap(rate * share), kind, order: 0 });
+        }
+        Mock {
+            rng,
+            heap,
+            rate,
+            // First order id: seconds since the start of the day, so restarts do not reuse ids soon.
+            next_order: (start / 1000.0) as u64 % 86_400 * 100,
+            serial: 0,
+            // A batch job touches inventory every five minutes.
+            next_batch: (start / 300_000.0).ceil() * 300_000.0,
+        }
     }
-    // A batch job touches inventory every five minutes.
-    let mut next_batch = (start / 300_000.0).ceil() * 300_000.0;
 
-    let mut out = BufWriter::new(io::stdout().lock());
-    loop {
-        let Some(mut emit) = heap.pop() else { return };
-        if emit.time >= next_batch {
+    /// The time of the next event.
+    pub fn next_time(&self) -> Option<f64> {
+        self.heap.peek().map(|emit| emit.time)
+    }
+
+    /// Takes the next event as a CloudEvent, and schedules what it leads to.
+    pub fn next_event(&mut self) -> Option<Value> {
+        let (rng, heap, rate) = (&mut self.rng, &mut self.heap, self.rate);
+        let mut emit = heap.pop()?;
+        if emit.time >= self.next_batch {
             for _ in 0..(rate * 40.0) as u32 {
-                heap.push(Emit { time: next_batch + rng.between(0.0, 8000.0), kind: Kind::Adjusted, order: 1 });
+                heap.push(Emit { time: self.next_batch + rng.between(0.0, 8000.0), kind: Kind::Adjusted, order: 1 });
             }
-            next_batch += 300_000.0;
+            self.next_batch += 300_000.0;
         }
 
         // Schedule whatever this event leads to.
-        if let Some(&(_, share)) = streams.iter().find(|(kind, _)| *kind == emit.kind && emit.order == 0) {
+        if let Some(&(_, share)) = STREAMS.iter().find(|(kind, _)| *kind == emit.kind && emit.order == 0) {
             heap.push(Emit { time: emit.time + rng.gap(rate * share), kind: emit.kind, order: 0 });
         }
         match emit.kind {
             Kind::Placed => {
-                next_order += 1;
-                emit.order = next_order;
+                self.next_order += 1;
+                emit.order = self.next_order;
                 heap.push(Emit { time: emit.time + rng.between(80.0, 600.0), kind: Kind::Reserved, order: emit.order });
                 heap.push(Emit { time: emit.time + rng.between(200.0, 1500.0), kind: Kind::Authorized, order: emit.order });
             }
@@ -218,17 +243,28 @@ pub fn run(rate: f64, backfill: f64, once: bool) {
             _ => {}
         }
 
+        self.serial += 1;
+        Some(cloud_event(&emit, self.serial, rng))
+    }
+}
+
+/// `rate` is orders per second; other traffic scales with it. `backfill` is how many
+/// seconds of the past to print first. With `once`, it stops when it reaches the present.
+pub fn run(rate: f64, backfill: f64, once: bool) {
+    let mut mock = Mock::new(rate, time::now_ms() - backfill * 1000.0);
+    let mut out = BufWriter::new(io::stdout().lock());
+    while let Some(at) = mock.next_time() {
         // Past events print at once; future ones wait for their moment.
-        let wait = emit.time - time::now_ms();
+        let wait = at - time::now_ms();
         if wait > 0.0 {
             if once || out.flush().is_err() {
                 return;
             }
             thread::sleep(Duration::from_secs_f64(wait / 1000.0));
         }
-        serial += 1;
+        let Some(event) = mock.next_event() else { return };
         let live = wait > -50.0;
-        if writeln!(out, "{}", cloud_event(&emit, serial, &mut rng)).is_err() || (live && out.flush().is_err()) {
+        if writeln!(out, "{event}").is_err() || (live && out.flush().is_err()) {
             return; // the reader went away
         }
     }

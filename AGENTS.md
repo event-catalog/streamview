@@ -14,11 +14,14 @@ streamview shows events from Kafka, NATS, RabbitMQ, webhooks, a file, or HTTP on
 | `examples/kafka/`, `examples/nats/`, `examples/rabbitmq/` | Example systems with a real broker, for Docker Compose. |
 | `examples/mqtt/` | A small factory on a Mosquitto broker. streamview has no MQTT adapter: the guide "Visualize MQTT topics" pipes `mosquitto_sub` into `streamview serve -`. |
 | `docs/` | The website: the landing page and the documentation (Astro and Starlight). |
+| `browser-demo/` | The live demo, a separate Vercel project. The real page runs in the browser, and the mock order system, the ingest, and the index of the server run in it as WebAssembly. It needs no server. |
 
 - Build: `./build.sh`. Test: `cargo test --workspace`.
 - Release: push a tag `vX.Y.Z` that is the same as the version in `server/Cargo.toml`. `.github/workflows/release.yml` does the remainder.
 - Users install with `install.sh` or the container image. The documentation mentions Rust and Cargo only on the page "Build streamview from the source code" and where it explains the design.
 - Website: `cd docs`, then `npm run dev` or `npm run build`.
+- Live demo: `browser-demo/build.sh` makes `browser-demo/site/`. Vercel runs it for each push. `browser-demo/web/demo.js` answers the requests of the page, and `Demo::answer` in `browser-demo/src/lib.rs` gives the same answers as the server.
+  When the page sends a new request to `/api/...`, add the answer to `Demo::answer`. A test fails until you do.
 - Check the documentation text: `cd docs`, then `npm run check:ste`.
 
 ## Writing documentation

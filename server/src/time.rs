@@ -1,9 +1,43 @@
 //! RFC 3339 timestamps to and from epoch milliseconds, without a date library.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(not(target_arch = "wasm32"))]
+pub use std::time::Instant;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn now_ms() -> f64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |elapsed| elapsed.as_secs_f64() * 1000.0)
+}
+
+// In the browser demo, the standard clocks do not exist: the page gives `Date.now()` and
+// `performance.now()` instead. The server never builds this part.
+#[cfg(target_arch = "wasm32")]
+mod page {
+    #[link(wasm_import_module = "env")]
+    extern "C" {
+        pub fn now_ms() -> f64;
+        pub fn monotonic_ms() -> f64;
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn now_ms() -> f64 {
+    unsafe { page::now_ms() }
+}
+
+/// The same as `std::time::Instant`, for as much of it as the ingest uses.
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+pub struct Instant(f64);
+
+#[cfg(target_arch = "wasm32")]
+impl Instant {
+    pub fn now() -> Instant {
+        Instant(unsafe { page::monotonic_ms() })
+    }
+    pub fn elapsed(&self) -> std::time::Duration {
+        std::time::Duration::from_secs_f64((Instant::now().0 - self.0).max(0.0) / 1000.0)
+    }
 }
 
 // Day-count conversions from Howard Hinnant's public-domain date algorithms.

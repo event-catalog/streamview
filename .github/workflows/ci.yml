@@ -24,6 +24,8 @@ jobs:
         run: cargo test --workspace
       - name: Build
         run: cargo build --release -p streamview
+      - name: Build the live demo
+        run: sh browser-demo/build.sh
       - name: Run
         run: ./target/release/streamview --version
       - name: Check the install script

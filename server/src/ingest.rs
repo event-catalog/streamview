@@ -6,13 +6,12 @@
 //! engine and a row for the store.
 
 use crate::index::Index;
-use crate::time;
+use crate::time::{self, Instant};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
-use std::time::Instant;
 use streamview_engine::{frame, ABSENT, NO_CORRELATION};
 
 /// Events are held this long so that slightly out-of-order ones can be put in order.
