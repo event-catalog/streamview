@@ -1,0 +1,15 @@
+---
+// The button that copies a prompt to set up streamview for one guide, in the part "Get started" of the guide.
+// Each guide gives its own prompt. Each command in the prompt must be a real command,
+// and the prompt tells the agent to read `streamview docs` before the website.
+import AgentButton from './AgentButton.astro';
+
+interface Props {
+  prompt: string;
+}
+const { prompt } = Astro.props;
+---
+<div class="sv-guide-agent"><AgentButton prompt={prompt} /></div>
+<style>
+  .sv-guide-agent { margin: 20px 0 8px; }
+</style>

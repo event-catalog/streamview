@@ -8,7 +8,9 @@
   --sl-font: inherit; --sl-font-mono: var(--mono);
 }
 
-.guideHead { padding: 72px 56px 40px; }
+.guideHead { position: relative; padding: 72px 56px 40px; }
+/* The text of the head is above the faint marks at its right (src/components/GuideMarks.astro). */
+.guideHead > :not(.guideMarks) { position: relative; z-index: 1; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; color: var(--soft); font-size: 13.5px; }
 .crumbs a { color: var(--muted); } .crumbs a:hover { color: var(--ink); }
 .crumbs [aria-current] { color: var(--ink); }

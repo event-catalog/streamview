@@ -22,6 +22,9 @@ const GUIDES = {
   // drift.png needs the fields of the payload at the top level: put the jq command of the guide between the two, and run with ONLY=drift.
   // The publisher makes its faults on the clock. Wait six minutes.
   mqtt: { dir: 'mqtt-topics', incident: { lane: 'factory/line-2/temperature', kind: 'gap' }, drift: 'factory/line-1/temperature', trace: { lane: 'factory/batch/started', steps: 3 } },
+  // Made-up logs of a small shop, in the shape of `vercel logs --json`. The faults are on the clock of the script.
+  // node ../examples/vercel/mock-logs.mjs | jq -c -f ../examples/vercel/vercel.jq | streamview serve - --sort --port 4750 --no-open --db /tmp/guide.db
+  vercel: { dir: 'vercel-logs', incident: { lane: '/api/checkout error', kind: 'cluster' }, drift: '/api/checkout', trace: { lane: '/api/checkout', steps: 4 } },
 };
 
 const guide = GUIDES[process.argv[2]];
@@ -38,7 +41,12 @@ const ready = async () => { await page.waitForTimeout(2500); await page.evaluate
 // ONLY=drift (for example) makes one screenshot, from a different streamview.
 const only = process.env.ONLY;
 const shot = async (name) => { if (only && only !== name) return; await ready(); await page.screenshot({ path: out + name + '.png' }); console.log('wrote', name + '.png'); };
-const open = async (query) => { await page.goto(url + (query ? '?' + query : '')); await page.waitForTimeout(3500); };
+// The page opens the event of a link only after it loaded the events. With many events, that takes some seconds.
+const open = async (query) => {
+  await page.goto(url + (query ? '?' + query : ''));
+  await page.waitForFunction(() => typeof restored !== 'undefined' && restored, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+};
 
 await open('');
 const found = await page.evaluate((guide) => {

@@ -4,6 +4,7 @@
 import type { CollectionEntry } from 'astro:content';
 import type { MarkdownHeading } from 'astro';
 import { getImage } from 'astro:assets';
+import GuideMarks from '../components/GuideMarks.astro';
 import { SITE } from '../site';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -15,10 +16,11 @@ interface Props { entry: CollectionEntry<'guides'>; headings: MarkdownHeading[];
 const { entry, headings, others } = Astro.props;
 const guide = entry.data;
 const url = `${SITE.url}/guides/${entry.id}`;
-const social = await getImage({ src: guide.hero, width: 1200, height: 750, format: 'png' });
+// The image of a link: the `og` image of the guide (1200 by 630) if it has one, else the hero (1200 by 750).
+const card = guide.og ? { src: guide.og, width: 1200, height: 630, alt: guide.heading } : { src: guide.hero, width: 1200, height: 750, alt: guide.heroAlt };
+const social = await getImage({ src: card.src, width: card.width, height: card.height, format: 'png' });
 const image = new URL(social.src, SITE.url).href;
 const day = (date: Date) => date.toISOString().slice(0, 10);
-const long = (date: Date) => date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 // The headings of the text, then the two parts that the layout adds.
 const contents = [...headings.filter((heading) => heading.depth === 2).map(({ slug, text }) => ({ slug, text })), { slug: 'questions', text: 'Questions and answers' }, { slug: 'next', text: 'Where to go next' }];
 // Plain text for search engines: no Markdown marks.
@@ -64,16 +66,16 @@ const structured = {
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:image" content={image} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="750" />
-    <meta property="og:image:alt" content={guide.heroAlt} />
+    <meta property="og:image:width" content={String(card.width)} />
+    <meta property="og:image:height" content={String(card.height)} />
+    <meta property="og:image:alt" content={card.alt} />
     <meta property="article:published_time" content={day(guide.published)} />
     <meta property="article:modified_time" content={day(guide.updated)} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={guide.title} />
     <meta name="twitter:description" content={guide.description} />
     <meta name="twitter:image" content={image} />
-    <meta name="twitter:image:alt" content={guide.heroAlt} />
+    <meta name="twitter:image:alt" content={card.alt} />
     <meta name="theme-color" content="#000000" />
     <link rel="canonical" href={url} />
     <link rel="sitemap" href="/sitemap-index.xml" />
@@ -100,7 +102,8 @@ const structured = {
               <a class="btn btnInk btnLarge" href="#get-started">Get started</a>
               <a class="btn btnNeutral btnLarge" href={guide.docs[0].href}>Read the documentation</a>
             </div>
-            <p class="guideMeta">By the <a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a> team <span aria-hidden="true">·</span> Updated <time datetime={day(guide.updated)}>{long(guide.updated)}</time></p>
+            <p class="guideMeta">By the <a href={SITE.eventcatalog} target="_blank" rel="noopener">EventCatalog</a> team</p>
+            <GuideMarks mark={guide.mark} />
           </header>
           <div class="guideHero">
             <Shot src={guide.hero} alt={guide.heroAlt} caption={guide.heroCaption} address={guide.address} eager />

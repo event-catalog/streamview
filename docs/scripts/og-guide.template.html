@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- The image that a link to one guide shows (1200 by 630).
+     `node scripts/og-guide.mjs NAME` fills this file with the values of the guide, and makes src/assets/guides/NAME/og.png. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: "Geist"; src: url("../public/fonts/Geist.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("../public/fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #000; color: #ededed; font-family: "Geist", sans-serif; -webkit-font-smoothing: antialiased; }
+  /* the real timeline of the guide, faint, behind the text */
+  .timeline { position: absolute; left: 330px; top: -40px; width: 1080px; opacity: 0.55; transform: perspective(1800px) rotateY(-14deg) rotateX(6deg) rotateZ(1deg); transform-origin: left center;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 34%, #000 82%, transparent 100%), linear-gradient(to bottom, #000 70%, transparent 100%); -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent 0%, #000 34%, #000 82%, transparent 100%), linear-gradient(to bottom, #000 70%, transparent 100%); mask-composite: intersect; }
+  .timeline img { display: block; width: 100%; border-radius: 12px; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.92) 38%, rgba(0, 0, 0, 0.35) 70%, rgba(0, 0, 0, 0.15) 100%); }
+  .glow { position: absolute; left: -220px; top: -260px; width: 900px; height: 700px; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.07), transparent); }
+  /* a colored light behind the fault of the guide: red for failures, amber for flagged events */
+  .fault { position: absolute; width: 520px; height: 300px; }
+  /* the thin lines of the landing page */
+  .frame { position: absolute; inset: 0 40px; border-left: 1px solid #1f1f1f; border-right: 1px solid #1f1f1f; }
+
+  .text { position: absolute; left: 88px; top: 60px; width: 700px; }
+  .marks { display: flex; align-items: center; gap: 22px; }
+  .mark { display: grid; place-items: center; width: 76px; height: 76px; border: 1px solid #2e2e2e; border-radius: 18px; background: #0a0a0a; color: #ededed; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.02); }
+  .mark svg { display: block; }
+  .mark .word { font-family: "Geist Mono", monospace; font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+  .plus { color: #5a5a5a; font-size: 34px; font-weight: 300; }
+  h1 { margin-top: 46px; font-size: 72px; font-weight: 600; line-height: 1.0; letter-spacing: -0.045em; }
+  p { margin-top: 20px; color: #a1a1a1; font-size: 26px; line-height: 1.38; letter-spacing: -0.01em; }
+  .lanes { margin-top: 26px; display: flex; gap: 10px; font-family: "Geist Mono", monospace; font-size: 17px; }
+  .lanes span { padding: 7px 12px; border: 1px solid #2e2e2e; border-radius: 8px; background: rgba(10, 10, 10, 0.9); color: #cfcfcf; white-space: nowrap; }
+  .lanes .red { border-color: rgba(229, 72, 77, 0.55); color: #ff8589; }
+  .lanes .amber { border-color: rgba(245, 166, 35, 0.55); color: #ffc261; }
+
+  .brand { position: absolute; left: 88px; bottom: 44px; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .brand svg { width: 30px; height: 30px; }
+  .by { display: inline-flex; align-items: center; gap: 7px; margin-left: 4px; padding: 4px 12px 4px 10px; border: 1px solid #2e2e2e; border-radius: 999px; color: #a1a1a1; font-size: 15px; font-weight: 500; letter-spacing: 0; }
+  .by img { width: 17px; height: 17px; }
+</style>
+</head>
+<body>
+  <div class="timeline"><img id="shot" alt="" /></div>
+  <div class="shade"></div>
+  <div class="glow"></div>
+  <div class="fault" id="fault"></div>
+  <div class="frame"></div>
+
+  <div class="text">
+    <div class="marks">
+      <!-- the mark of streamview -->
+      <div class="mark"><svg width="44" height="44" viewBox="0 0 20 20" fill="none"><rect width="20" height="20" rx="4.5" fill="#ededed"/><rect x="3" y="4" width="9" height="3" rx="1.5" fill="#000"/><rect x="6.5" y="8.5" width="10.5" height="3" rx="1.5" fill="#000"/><rect x="3" y="13" width="6.5" height="3" rx="1.5" fill="#000"/></svg></div>
+      <span class="plus">+</span>
+      <!-- the mark of the subject of the guide -->
+      <div class="mark" id="mark"></div>
+    </div>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <div class="lanes" id="lanes"></div>
+  </div>
+
+  <div class="brand">
+    <svg viewBox="0 0 20 20" fill="none"><rect width="20" height="20" rx="4.5" fill="#ededed"/><rect x="3" y="4" width="9" height="3" rx="1.5" fill="#000"/><rect x="6.5" y="8.5" width="10.5" height="3" rx="1.5" fill="#000"/><rect x="3" y="13" width="6.5" height="3" rx="1.5" fill="#000"/></svg>
+    streamview
+    <span class="by">by <img src="../public/eventcatalog-mark-white.svg" alt="" /> EventCatalog</span>
+  </div>
+</body>
+</html>

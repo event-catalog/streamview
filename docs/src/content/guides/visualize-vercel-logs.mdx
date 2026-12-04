@@ -1,0 +1,264 @@
+---
+title: Visualize Vercel logs on a live timeline | streamview
+description: See your Vercel requests, function invocations, and runtime logs on one timeline. Pipe vercel logs into streamview. Open source, and it runs on your computer.
+heading: Visualize your Vercel logs on a live timeline
+topic: Visualize Vercel logs
+answer: "See your Vercel requests, function invocations, and runtime logs on one live timeline in your browser. Each route and each log level has a lane. A failing route or a burst of errors is visible immediately. Click a function invocation to see each log line that it wrote. streamview is open source, and it runs on your computer."
+published: 2026-12-04
+updated: 2026-12-04
+hero: ../../assets/guides/vercel-logs/overview.png
+og: ../../assets/guides/vercel-logs/og.png
+mark: vercel
+heroAlt: The streamview page with the logs of a Next.js shop on Vercel. Each route, such as /api/checkout and /products/[slug], is one lane. The lanes /api/checkout error and error are red for two minutes.
+heroCaption: Twelve minutes of a shop on Vercel. Each route and each log level is one lane, and all lanes use the same clock. The red lanes show a checkout outage.
+steps:
+  - name: Install streamview, jq, and the Vercel CLI
+    text: Run the install command for streamview in a terminal on macOS or Linux. Install jq, for example `brew install jq`. Install the Vercel CLI with `npm i -g vercel`. Then run `vercel login`.
+    code: curl -fsSL https://github.com/event-catalog/streamview/releases/latest/download/install.sh | sh
+  - name: Download the filter
+    text: vercel.jq makes one streamview event from each line that `vercel logs --json` prints. Save it in the directory of your Vercel project.
+    code: curl -fsSLO https://raw.githubusercontent.com/event-catalog/streamview/main/examples/vercel/vercel.jq
+  - name: Pipe your logs into streamview
+    text: In the directory of a linked project, read the requests, the function invocations, and the runtime logs of the last 30 minutes. Then streamview puts them in time sequence.
+    code: "{ vercel logs requests --since 30m -n 10000 --json; vercel logs function-invocations --since 30m -n 10000 --json; vercel logs runtime --since 30m -n 10000 --json; } | jq -c -f vercel.jq | streamview serve - --sort"
+  - name: Look at your logs
+    text: Open `http://localhost:4747`. Each route and each log level is one lane. Drag across the timeline to zoom in, and click a mark to open a record.
+faq:
+  - question: How do I visualize my Vercel logs?
+    answer: "Install streamview, jq, and the Vercel CLI. Download `vercel.jq` from the streamview repository. Then run `vercel logs requests --json | jq -c -f vercel.jq | streamview serve -` in the directory of your project, and open `http://localhost:4747`. Each route is one lane on a timeline."
+  - question: Does vercel logs have a live mode?
+    answer: "No. Each `vercel logs` command prints the records of one time window, and then stops. To make the timeline live, run the commands in a loop, for example every 20 seconds. The section about a live view on this page has the command. streamview ignores a record that it already has, so the windows can overlap."
+  - question: Which logs does streamview show?
+    answer: "The three sources of `vercel logs`. `requests` gives the requests that the Vercel CDN answered. `function-invocations` gives each run of a function, with its duration, its memory, and if it was a cold start. `runtime` gives the lines that your functions write, with their level."
+  - question: Why do I not see each request?
+    answer: "vercel.jq does not show a request that ran a function, because the function invocation has the same route, the same status, and more fields. The other requests stay: static files, redirects, and requests that get 404. Remove the second `select` line of vercel.jq to see all requests."
+  - question: How far back can I look?
+    answer: "That depends on your Vercel plan, not on streamview. With version 67 of the Vercel CLI, requests older than one day and function invocations older than 30 minutes need Observability Plus. Without it, the CLI stops with the message `plan_upgrade_required`. The CLI also reads only projects that a team owns."
+  - question: Does it change my Vercel project?
+    answer: "No. `vercel logs` only reads, and streamview only shows what the command prints. streamview keeps the events in a SQLite file on your computer, by default `./streamview.db`."
+  - question: How do I find the requests of one deployment?
+    answer: "Click a record, then click the value of `deploymentId` in its JSON. The value becomes a filter, and the timeline shows only the events of that deployment. The same works for `functionStartType`, `edgeNetworkRegion`, and the other fields."
+  - question: Can I show more than one project?
+    answer: "Yes. Add `--project NAME` to each `vercel logs` command, and send the output of all projects into one streamview. The source of each event contains the project ID, so the events of two projects do not mix."
+  - question: What is the difference between streamview and EventCatalog?
+    answer: "streamview shows what happens in your system, in real time. [EventCatalog](https://www.eventcatalog.dev) documents your architecture: the services, the events and webhooks between them, the schemas, and the owners. The same team makes both, and both are open source."
+docs:
+  - label: Show events from any command
+    text: How streamview reads the output of a command, with more recipes for logs, containers, and databases.
+    href: /docs/how-to/show-events-from-any-command/
+  - label: Event format
+    text: The CloudEvents fields that vercel.jq writes, and what streamview does with each field.
+    href: /docs/reference/event-format/
+  - label: Follow one order
+    text: See all events that have the same correlation ID. For Vercel logs, that is the request ID.
+    href: /docs/how-to/follow-one-order/
+  - label: Find events with filters
+    text: Show only the events of one deployment, one region, or one status.
+    href: /docs/how-to/find-events-with-filters/
+  - label: Share a view
+    text: Send a link that opens the same time range, filters, and event for a different person.
+    href: /docs/how-to/share-a-view/
+---
+import Shot from '../../components/Shot.astro';
+import CatalogCard from '../../components/CatalogCard.astro';
+import GuideAgentPrompt from '../../components/GuideAgentPrompt.astro';
+import { SITE } from '../../site';
+import incident from '../../assets/guides/vercel-logs/incident.png';
+import trace from '../../assets/guides/vercel-logs/trace.png';
+
+export const agentPrompt = `Set up streamview to show the Vercel logs of this project on a timeline in the browser: the requests, the function invocations, and the runtime logs. streamview only reads, and so does vercel logs.
+
+1. Install streamview:
+   ${SITE.install}
+2. Read the documentation from the program before you read the website. It is the documentation of the installed version:
+   streamview docs show-events-from-any-command
+   If "streamview docs" prints the general help and no list of pages, the installed version is too old for it. Then read ${SITE.url}/llms.txt
+3. Make sure that jq and the Vercel CLI are installed: jq --version and vercel --version
+   If jq is not installed: brew install jq
+   If the Vercel CLI is not installed: npm i -g vercel
+4. Run vercel whoami. If the CLI is not logged in, ask me to run vercel login.
+5. Make sure that this directory is linked to a Vercel project: the file .vercel/project.json exists. If it does not exist, ask me which project to use, and run vercel link.
+6. Download the filter that makes streamview events from the Vercel logs:
+   curl -fsSLO https://raw.githubusercontent.com/event-catalog/streamview/main/examples/vercel/vercel.jq
+7. Load the logs of the last 30 minutes:
+   { vercel logs requests --since 30m -n 10000 --json; vercel logs function-invocations --since 30m -n 10000 --json; vercel logs runtime --since 30m -n 10000 --json; } | jq -c -f vercel.jq | streamview serve - --sort
+8. Tell me the address of the page, and which lanes show on it. The guide ${SITE.url}/guides/visualize-vercel-logs has the command for a live view.`;
+
+## Why a timeline
+
+The Vercel dashboard shows your logs as a list, with the newest record at the top.
+A list is good when you know what to look for.
+
+When something is wrong, you ask different questions:
+
+- Which route started to fail, and when?
+- Did the failures start with a deployment, or with a different service?
+- What did this one request do, from the request to the last log line?
+
+These are questions about time. A picture of time gives the answer faster than a list.
+
+streamview draws time from left to right, and gives each route and each log level one lane.
+One record is one thin mark. When you zoom out, many records become a bar, and a taller bar means more records.
+All lanes use the same clock, so you can compare a route with the log lines of your functions.
+
+## What you see on the timeline
+
+The screenshots on this page use made-up logs of a small Next.js shop, in the same JSON shape that the Vercel CLI prints.
+The shop has product pages, a cart, a checkout, and a webhook from its payment provider.
+The script that makes these logs is in the [`examples/vercel` directory](https://github.com/event-catalog/streamview/tree/main/examples/vercel) of the streamview repository, with `vercel.jq`.
+
+### A failing route is red
+
+In this example, the payment provider stops for 90 seconds. Each call to `/api/checkout` waits 10 seconds, and then returns 500.
+
+<Shot src={incident} alt="The timeline during a checkout outage. The /api/checkout lane is empty for two minutes, and the /api/checkout error and error lanes are red. After the outage, the /api/webhooks lane shows a tall bar and the warning lane becomes active." caption="Successful checkouts stop, and the error lanes are red. When the provider comes back, it sends its webhooks together, and the first checkouts are slow." />
+
+vercel.jq adds ` error` to the lane of each record with a status of 500 or more.
+A lane is red when its name contains a word such as "error" or "failed".
+Thus you see the outage, the retries of your shoppers, and the end of the outage before you read a line.
+
+The shapes after the outage are also information.
+The tall bar on `/api/webhooks` is the provider that sends its webhooks again, together.
+The `warning` lane shows that the first checkouts after the outage were slow.
+
+### One request, its function, and its log lines
+
+Click a mark. streamview finds all records that have the same request ID: the function invocation and each log line that the function wrote.
+
+<Shot src={trace} alt="A function invocation of /api/checkout is open. A blue line connects it to three marks in the info lane. The panel lists the trace: /api/checkout at +0.0 ms, then three info log lines at +27 ms, +119 ms, and +134 ms." caption="The trace of one checkout. The panel shows each log line with the time after the start of the function." />
+
+The panel shows the full record that Vercel gave.
+For a function invocation, that includes `functionDurationMs`, `peakMemoryMb`, `functionStartType`, and `coldStartDurationMs`.
+Click a value in the JSON to make it a filter. For example, click `"cold"` to show only the cold starts.
+
+## Get started
+
+### Set up with your AI coding agent
+
+Copy the prompt. Paste it into Claude Code, Codex, Cursor, or a different AI coding agent.
+The agent installs streamview and the tools that it needs, downloads the filter, and loads the logs of your project.
+
+<GuideAgentPrompt prompt={agentPrompt} />
+
+### Get started manually
+
+You need macOS or Linux, jq, and the Vercel CLI. Log in to the Vercel CLI, and link your project with `vercel link`.
+
+```
+brew install jq
+npm i -g vercel
+vercel login
+```
+
+<ol class="steps">
+  <li>
+    <strong>Install streamview</strong>
+
+    ```
+    curl -fsSL https://github.com/event-catalog/streamview/releases/latest/download/install.sh | sh
+    ```
+  </li>
+  <li>
+    <strong>Download the filter</strong>
+
+    ```
+    curl -fsSLO https://raw.githubusercontent.com/event-catalog/streamview/main/examples/vercel/vercel.jq
+    ```
+  </li>
+  <li>
+    <strong>Pipe your logs into streamview</strong>
+
+    ```
+    {
+      vercel logs requests --since 30m -n 10000 --json
+      vercel logs function-invocations --since 30m -n 10000 --json
+      vercel logs runtime --since 30m -n 10000 --json
+    } | jq -c -f vercel.jq | streamview serve - --sort
+    ```
+
+    Run it in the directory of a linked project. For a different project, add `--project NAME` to each `vercel logs` command.
+  </li>
+  <li>
+    <strong>Look at your logs</strong>
+
+    Open `http://localhost:4747`. Drag across the timeline to zoom in, and click a mark to open a record.
+  </li>
+</ol>
+
+Each part of the command has a purpose:
+
+| Part | What it does |
+|---|---|
+| `vercel logs requests` | Prints the requests that the Vercel CDN answered. |
+| `vercel logs function-invocations` | Prints each run of a function, with its duration, its memory, and its start type. |
+| `vercel logs runtime` | Prints the lines that your functions write, with their level. |
+| `--since 30m -n 10000` | Reads the last 30 minutes, and up to 10,000 records. Without `-n`, the CLI prints 100 records. |
+| `--json` | Prints one JSON object on each line. |
+| `jq -c -f vercel.jq` | Makes one streamview event from each record. |
+| `--sort` | Holds all events until the end of the input, and then shows them in time sequence. `vercel logs` prints the newest record first. |
+
+## Make the view live
+
+`vercel logs` has no option that follows new records. Run the commands in a loop:
+
+```
+while true; do
+  {
+    vercel logs requests --since 2m -n 10000 --json
+    vercel logs function-invocations --since 2m -n 10000 --json
+    vercel logs runtime --since 2m -n 10000 --json
+  } | jq -c -s 'sort_by(.data.timestamp? // "")[]'
+  sleep 20
+done | jq -c --unbuffered -f vercel.jq | streamview serve -
+```
+
+- Each round reads the last two minutes. The windows overlap, so no record is lost between two rounds.
+- streamview ignores an event that has the same source and ID as an event that it has. Thus a record does not show two times.
+- `jq -s 'sort_by(...)'` puts the records of each round in time sequence. Without it, streamview puts an older record at the time of the last event that it showed.
+- A new record shows on the page at most 20 seconds after Vercel makes it available.
+
+## The lanes that vercel.jq makes
+
+| Record | Channel | Lane |
+|---|---|---|
+| A function invocation | `fn` | The route, for example `/api/checkout` or `/products/[slug]`. |
+| A request for a static file | `cdn` | `static files`, or `redirects` for a redirect. |
+| A request or a function that gets 404 | `cdn` or `fn` | `404 not found` |
+| A request or a function with a status of 500 or more | `cdn` or `fn` | The lane, with ` error` at the end, for example `/api/checkout error`. The lane is red. |
+| A runtime log line | `log` | The level: `info`, `warning`, `error`, or `fatal`. The `error` lane is red. |
+
+The correlation ID of each event is the Vercel request ID. The data of each event is the full record that Vercel gave.
+vercel.jq is a short file. Change it to make different lanes, for example one lane for each deployment.
+
+## Is it safe to use on a production project?
+
+streamview only reads, and so does `vercel logs`. Your project does not change.
+
+There are limits that you must know:
+
+- The page has no login. Each person who can open it can read all records. By default, it accepts connections only from your computer.
+- Your Vercel plan sets how far back the CLI can read. With version 67 of the CLI, requests older than one day and function invocations older than 30 minutes need Observability Plus.
+- The live view polls. A record shows some seconds after Vercel made it, not at once.
+- The runtime lane shows only the lines that your functions write. If a function writes nothing, its trace has only the function invocation.
+
+[Show events from any command](/docs/how-to/show-events-from-any-command/) and
+[Limits](/docs/reference/limits/) have more details.
+
+## What happens, and what must happen
+
+A timeline shows what happens in your project. It does not tell you what must happen:
+
+- Which services call `/api/checkout`, and which webhooks does it get?
+- Which events does a checkout make, and which services read them?
+- Which payload must each event have, and who owns it?
+
+Those answers are documentation. For that, the same team makes [EventCatalog](https://www.eventcatalog.dev), an open source tool.
+It documents an architecture: the services, the events and webhooks between them, the schemas, and the owners.
+EventCatalog also [draws the architecture from that documentation](https://www.eventcatalog.dev/features/visualization).
+
+The two views go together. The catalog tells you that each checkout calls the payment provider.
+The timeline shows you that today, for 90 seconds, each of those calls failed.
+
+<CatalogCard title="Document your services and events with EventCatalog" link="Go to eventcatalog.dev">
+  streamview shows what your Vercel project does in real time. EventCatalog documents what it must do: its services, its events, its schemas, and their owners.
+</CatalogCard>

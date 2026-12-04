@@ -7,6 +7,8 @@ answer: To visualize Kafka topics, run `streamview kafka --brokers localhost:909
 published: 2026-12-03
 updated: 2026-12-03
 hero: ../../assets/guides/kafka-topics/overview.png
+og: ../../assets/guides/kafka-topics/og.png
+mark: kafka
 heroAlt: The streamview page with ten Kafka topics. Each topic is one lane on a timeline, and bars show how many messages arrived in each interval.
 heroCaption: Ten topics of an example order system on a real broker. Each topic is one lane, and all lanes use the same clock.
 address: localhost:4747
@@ -52,10 +54,25 @@ docs:
 ---
 import Shot from '../../components/Shot.astro';
 import CatalogCard from '../../components/CatalogCard.astro';
+import GuideAgentPrompt from '../../components/GuideAgentPrompt.astro';
+import { SITE } from '../../site';
 import ReadDiagram from '../../components/ReadDiagram.astro';
 import incident from '../../assets/guides/kafka-topics/incident.png';
 import drift from '../../assets/guides/kafka-topics/drift.png';
 import trace from '../../assets/guides/kafka-topics/trace.png';
+
+export const agentPrompt = `Set up streamview to show the Kafka topics of this project on a live timeline in the browser. streamview only reads. It does not change the offsets of our consumer groups.
+
+1. Install streamview:
+   ${SITE.install}
+2. Read the documentation from the program before you read the website. It is the documentation of the installed version:
+   streamview docs connect-to-kafka
+   If "streamview docs" prints the general help and no list of pages, the installed version is too old for it. Then read ${SITE.url}/llms.txt
+3. Look at this project to find the address of the Kafka broker, and if the broker needs TLS or a login. Ask me if it is unclear.
+4. Start streamview with that address. The command needs Node.js. The first start installs the Kafka adapter:
+   streamview kafka --brokers <host:port>
+   If the messages have a field that connects the messages of one order, add: --correlation-field <field>
+5. Tell me the address of the page, and which topics show on it.`;
 
 ## Why a table of messages is not enough
 
@@ -109,6 +126,15 @@ If your messages are plain JSON, tell streamview which field connects them, for 
 The **Copy** button above the trace copies all messages of the order. The **Share** button copies a link that opens the same trace.
 
 ## Get started
+
+### Set up with your AI coding agent
+
+Copy the prompt. Paste it into Claude Code, Codex, Cursor, or a different AI coding agent.
+The agent installs streamview, finds the address of your Kafka broker, and starts the page.
+
+<GuideAgentPrompt prompt={agentPrompt} />
+
+### Get started manually
 
 You need macOS or Linux, and [Node.js](https://nodejs.org) for the Kafka command.
 

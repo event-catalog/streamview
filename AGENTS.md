@@ -13,6 +13,7 @@ streamview shows events from Kafka, NATS, RabbitMQ, webhooks, a file, or HTTP on
 | `adapters/` | The Node.js programs that read Kafka, NATS, and RabbitMQ. |
 | `examples/kafka/`, `examples/nats/`, `examples/rabbitmq/` | Example systems with a real broker, for Docker Compose. |
 | `examples/mqtt/` | A small factory on a Mosquitto broker. streamview has no MQTT adapter: the guide "Visualize MQTT topics" pipes `mosquitto_sub` into `streamview serve -`. |
+| `examples/vercel/` | `vercel.jq`, the filter that the guide "Visualize Vercel logs" gives: it makes events from `vercel logs --json`. `mock-logs.mjs` prints made-up Vercel logs for the screenshots of that guide. |
 | `docs/` | The website: the landing page and the documentation (Astro and Starlight). |
 | `browser-demo/` | The live demo, a separate Vercel project. The real page runs in the browser, and the mock order system, the ingest, and the index of the server run in it as WebAssembly. It needs no server. |
 

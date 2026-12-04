@@ -1,0 +1,27 @@
+---
+// The mark of the subject of a guide, for example Kafka, faint, at the right of the head of the guide.
+// It is the same mark as in the image of a link to the guide (scripts/og-guide.mjs). It is only decoration.
+import brokers from '../data/brokers.json';
+
+interface Props {
+  mark: 'kafka' | 'nats' | 'mqtt' | 'vercel';
+}
+const { mark } = Astro.props;
+const broker = mark === 'kafka' || mark === 'nats' ? brokers[mark] : null;
+const size = broker ? Math.round(156 * broker.scale) : 0;
+---
+<div class="guideMarks" aria-hidden="true">
+  <span class="guideMark">
+    {broker && <svg width={size} height={size} viewBox={broker.viewBox} fill="currentColor" fill-rule="evenodd"><path d={broker.path} /></svg>}
+    {mark === 'mqtt' && <span class="guideMarkWord">MQTT</span>}
+    {mark === 'vercel' && <svg width="94" height="81" viewBox="0 0 76 65" fill="currentColor"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z" /></svg>}
+  </span>
+</div>
+<style>
+  .guideMarks { position: absolute; top: 50%; right: 120px; z-index: 0; display: flex; align-items: center; opacity: 0.16; transform: translateY(-50%); pointer-events: none; user-select: none; }
+  .guideMark { display: grid; place-items: center; width: 174px; height: 174px; border: 1px solid var(--line-strong); border-radius: 42px; background: var(--card); color: var(--ink); box-shadow: 0 0 0 14px color-mix(in srgb, var(--ink) 3%, transparent); }
+  .guideMark svg { display: block; }
+  .guideMarkWord { font-family: var(--mono); font-size: 42px; font-weight: 600; letter-spacing: -0.02em; }
+  /* The text of the head needs the full width on smaller screens. */
+  @media (max-width: 1280px) { .guideMarks { display: none; } }
+</style>

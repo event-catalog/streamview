@@ -7,6 +7,8 @@ answer: "To visualize MQTT topics, pipe the JSON output of `mosquitto_sub` into 
 published: 2026-12-03
 updated: 2026-12-03
 hero: ../../assets/guides/mqtt-topics/overview.png
+og: ../../assets/guides/mqtt-topics/og.png
+mark: mqtt
 heroAlt: The streamview page with eight MQTT topics of a small factory, such as factory/line-1/temperature and factory/batch/started. Each topic is one lane on a timeline.
 heroCaption: Eight topics of an example factory on a real Mosquitto broker. Each topic is one lane, and all lanes use the same clock.
 steps:
@@ -55,10 +57,27 @@ docs:
 ---
 import Shot from '../../components/Shot.astro';
 import CatalogCard from '../../components/CatalogCard.astro';
+import GuideAgentPrompt from '../../components/GuideAgentPrompt.astro';
+import { SITE } from '../../site';
 import ReadDiagram from '../../components/ReadDiagram.astro';
 import incident from '../../assets/guides/mqtt-topics/incident.png';
 import drift from '../../assets/guides/mqtt-topics/drift.png';
 import trace from '../../assets/guides/mqtt-topics/trace.png';
+
+export const agentPrompt = `Set up streamview to show the MQTT topics of this project on a live timeline in the browser. streamview only reads. mosquitto_sub makes a usual subscription, so our subscribers get their messages as before.
+
+1. Install streamview:
+   ${SITE.install}
+2. Read the documentation from the program before you read the website. It is the documentation of the installed version:
+   streamview docs show-events-from-any-command
+   If "streamview docs" prints the general help and no list of pages, the installed version is too old for it. Then read ${SITE.url}/llms.txt
+3. Make sure that mosquitto_sub is installed: mosquitto_sub --help
+   If it is not installed, install the Mosquitto package, for example: brew install mosquitto
+   On Debian and Ubuntu, the package is mosquitto-clients.
+4. Look at this project to find the address of the MQTT broker, and if it needs a login or TLS. Ask me if it is unclear.
+5. Pipe all topics into streamview:
+   mosquitto_sub -h <host> -t '#' -F '%J' -R | streamview serve - --type-field topic
+6. Tell me the address of the page, and which topics show on it.`;
 
 ## Why a terminal is not enough
 
@@ -120,6 +139,15 @@ Click a message. streamview finds all messages that have the same correlation ID
 mosquitto_sub puts the payload in the `payload` field. Thus the option is `--correlation-field payload.batchId`.
 
 ## Get started
+
+### Set up with your AI coding agent
+
+Copy the prompt. Paste it into Claude Code, Codex, Cursor, or a different AI coding agent.
+The agent installs streamview and mosquitto_sub, finds the address of your MQTT broker, and starts the page.
+
+<GuideAgentPrompt prompt={agentPrompt} />
+
+### Get started manually
 
 You need macOS or Linux, and mosquitto_sub. It is in the Mosquitto package:
 

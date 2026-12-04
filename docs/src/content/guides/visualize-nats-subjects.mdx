@@ -7,6 +7,8 @@ answer: To visualize NATS subjects, run `streamview nats --servers localhost:422
 published: 2026-12-03
 updated: 2026-12-03
 hero: ../../assets/guides/nats-subjects/overview.png
+og: ../../assets/guides/nats-subjects/og.png
+mark: nats
 heroAlt: The streamview page with ten NATS subjects of a food-delivery system. Each subject is one lane on a timeline, and bars show how many messages arrived in each interval.
 heroCaption: Ten subjects of an example food-delivery system on a real NATS server with JetStream. Each subject is one lane, and all lanes use the same clock.
 steps:
@@ -51,11 +53,26 @@ docs:
 ---
 import Shot from '../../components/Shot.astro';
 import CatalogCard from '../../components/CatalogCard.astro';
+import GuideAgentPrompt from '../../components/GuideAgentPrompt.astro';
+import { SITE } from '../../site';
 import ReadDiagram from '../../components/ReadDiagram.astro';
 import ExplainDiagram from '../../components/ExplainDiagram.astro';
 import incident from '../../assets/guides/nats-subjects/incident.png';
 import drift from '../../assets/guides/nats-subjects/drift.png';
 import trace from '../../assets/guides/nats-subjects/trace.png';
+
+export const agentPrompt = `Set up streamview to show the NATS subjects of this project on a live timeline in the browser. streamview only reads. It does not take messages from our services.
+
+1. Install streamview:
+   ${SITE.install}
+2. Read the documentation from the program before you read the website. It is the documentation of the installed version:
+   streamview docs connect-to-nats
+   If "streamview docs" prints the general help and no list of pages, the installed version is too old for it. Then read ${SITE.url}/llms.txt
+3. Look at this project to find the address of the NATS server, and if the server needs a login. Ask me if it is unclear.
+4. Start streamview with that address. The command needs Node.js. The first start installs the NATS adapter:
+   streamview nats --servers <host:port>
+   If the messages have a field that connects the messages of one order, add: --correlation-field <field>
+5. Tell me the address of the page, and which subjects show on it.`;
 
 ## Why `nats sub` is not enough
 
@@ -108,6 +125,15 @@ If your messages are plain JSON, tell streamview which field connects them, for 
 streamview also reads the `correlationid`, `Correlation-Id`, and `traceparent` headers.
 
 ## Get started
+
+### Set up with your AI coding agent
+
+Copy the prompt. Paste it into Claude Code, Codex, Cursor, or a different AI coding agent.
+The agent installs streamview, finds the address of your NATS server, and starts the page.
+
+<GuideAgentPrompt prompt={agentPrompt} />
+
+### Get started manually
 
 You need macOS or Linux, and [Node.js](https://nodejs.org) for the NATS command.
 

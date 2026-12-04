@@ -24,6 +24,11 @@ export const collections = {
 			hero: image(),
 			heroAlt: z.string(),
 			heroCaption: z.string(),
+			// The image that a link to the guide shows, 1200 by 630. `node scripts/og-guide.mjs NAME` makes it.
+			// Without it, a link shows the hero.
+			og: image().optional(),
+			// The mark of the subject, at the right of the head of the guide. See src/components/GuideMarks.astro.
+			mark: z.enum(['kafka', 'nats', 'mqtt', 'vercel']),
 			// The address bar of the window around a screenshot.
 			address: z.string().default('localhost:4747'),
 			// The steps to start. They are on the page, and in the data for search engines.

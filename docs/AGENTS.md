@@ -84,4 +84,5 @@ Rules:
 - **Write the questions as a person asks them.** Each answer must be complete without the rest of the page.
 - **Link to the documentation** for each task, and **link to EventCatalog** where the subject is documentation: streamview shows what happens, and EventCatalog documents what must happen.
 - Use short sentences and the words of the documentation. The check `npm run check:ste` does not read the guides.
+- Give the part "Get started" two parts. First "Set up with your AI coding agent", with `<GuideAgentPrompt prompt={agentPrompt} />` and a prompt for the subject of the guide. Then "Get started manually", with the steps. Each command in the prompt must be a real command, and the prompt tells the agent to read `streamview docs` first.
 - Add the guide to the list in `src/components/SiteFooter.astro`.
