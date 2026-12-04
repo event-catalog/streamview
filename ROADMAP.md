@@ -34,6 +34,7 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Done
 
+- 0.1.10: the container image has `curl`, so it sends telemetry and checks for a new version. In a container, a command that stops waits for the telemetry to be sent.
 - 0.1.9: anonymous telemetry, to see which commands, sources and features persons use, and where streamview fails. It never sends events, names, addresses or paths. `streamview telemetry off` or `DO_NOT_TRACK=1` turns it off. See the Telemetry page of the documentation. The container image has `curl`.
 - 0.1.8: help for each command (`streamview COMMAND --help`, with all options of an adapter), an error with exit code 2 for an unknown command, **Add note** at the top of the **Notes** list, the path of the SQLite file at the start, and the address to open when no browser opens. The documentation in the program has the new address of the website.
 - 0.1.7: a filter on each value of an event, from the JSON of an event or from the search box (an index of all values in memory, `--no-index` turns it off), an icon of your own for a lane (the `icon` attribute, `--icon`, `--icon-field`, and `?icon=` for a webhook), and the documentation in the program (`streamview docs`, and `/llms.txt` on a server).
