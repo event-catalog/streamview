@@ -16,6 +16,12 @@ The programs of each version are on the [releases page](https://github.com/event
 
 These changes are in the source code. The next version has them.
 
+There are no changes after the newest version.
+
+## 0.1.12
+
+December 4, 2026
+
 - **Embed a view.** **Share** has the code that embeds the view in a page of your own, with a **Copy code** button. The embedded view shows the timeline and sends no changes to the server. See [Embed a view](/docs/how-to/embed-a-view/).
 - **`--title`.** The option gives the name that the page shows at the top, in place of the address of the server. See [Command line](/docs/reference/command-line/#options-for-all-commands-that-show-a-page).
 - **Dashboard mode.** **Dashboard mode** in the menu of the button with three dots shows only the timeline, on the full screen. An address that has `dashboard=1` also starts it. See [The page](/docs/reference/the-page/#dashboard-mode).

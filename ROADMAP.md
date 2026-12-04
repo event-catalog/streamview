@@ -34,6 +34,7 @@ Most real brokers need an encrypted connection (TLS) and a login. streamview mus
 
 ## Done
 
+- 0.1.12: the code that embeds a view in a page of your own (**Share**, then **Copy code**), `--title` for the name at the top of the page, and **Dashboard mode**, which shows only the timeline on the full screen. The website has a changelog page.
 - 0.1.11: a smoother live view. The bars move in whole pixels of the screen and stay sharp, the scale of a lane changes smoothly, and the numbers of the lanes change twice each second.
 - 0.1.10: the container image has `curl`, so it sends telemetry and checks for a new version. In a container, a command that stops waits for the telemetry to be sent.
 - 0.1.9: anonymous telemetry, to see which commands, sources and features persons use, and where streamview fails. It never sends events, names, addresses or paths. `streamview telemetry off` or `DO_NOT_TRACK=1` turns it off. See the Telemetry page of the documentation. The container image has `curl`.
