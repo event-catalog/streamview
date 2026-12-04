@@ -1,30 +1,24 @@
 <!-- The banner of the live demo: build.sh puts it at the start of <body>. The page itself
-     does not have it, so `streamview` does not show it. It uses the colors of the page,
-     so it agrees with the dark and the light theme. -->
+     does not have it, so `streamview` does not show it. The green is the green of the
+     banner on demo.eventcatalog.dev, with a second set of colors for the light theme. -->
 <style>
-  .demo-banner { display: flex; align-items: center; gap: 12px; flex-shrink: 0; min-height: 44px; padding: 6px 12px 6px 24px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+  .demo-banner {
+    --banner-text: rgb(61, 214, 140); --banner-tint: rgba(48, 164, 108, 0.2); --banner-line: rgba(61, 214, 140, 0.2);
+    position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; flex-shrink: 0; height: 40px; padding: 0 48px;
+    background: linear-gradient(var(--banner-tint), var(--banner-tint)), var(--bg); color: var(--banner-text); border-bottom: 1px solid var(--banner-line); font-size: 12px;
+  }
+  :root[data-theme="light"] .demo-banner { --banner-text: rgb(21, 128, 61); --banner-tint: rgba(48, 164, 108, 0.14); --banner-line: rgba(21, 128, 61, 0.2); }
   .demo-banner[hidden] { display: none; }
-  /* When the space is short, the command becomes shorter. In a narrow window there is no command, and the text becomes shorter. */
-  .demo-banner .text { flex: none; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .demo-banner .text strong { color: var(--text); font-weight: 500; }
-  .demo-banner .command { flex: 0 100 auto; display: flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 4px 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); font: 12px/1 var(--mono); color: var(--text); }
-  .demo-banner .command code { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .demo-banner .command code::before { content: "$ "; color: var(--faint); }
-  .demo-banner .command button { height: 22px; padding: 0 8px; font-size: 12px; flex-shrink: 0; }
-  .demo-banner .start { margin-left: auto; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 6px; background: var(--text); color: var(--on-solid); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background 0.15s; }
-  .demo-banner .start:hover { background: var(--solid-hover); }
-  .demo-banner .close { width: 30px; height: 30px; padding: 0; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--faint); }
-  .demo-banner .close:hover { color: var(--text); background: var(--hover); }
-  @media (max-width: 1100px) { .demo-banner .command { display: none; } .demo-banner .text { flex: 0 1 auto; } }
+  .demo-banner .text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .demo-banner .start { flex-shrink: 0; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 2px; transition: text-decoration-color 0.15s; }
+  .demo-banner .start:hover { text-decoration-color: currentColor; }
+  .demo-banner .close { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; opacity: 0.7; transition: opacity 0.15s; }
+  .demo-banner .close:hover, .demo-banner .close:focus-visible { opacity: 1; background: none; color: inherit; }
 </style>
 <div class="demo-banner" id="demo-banner" role="region" aria-label="About this demo">
-  <span class="text"><strong>This is a live demo with made-up data.</strong> See your own Kafka, NATS, or RabbitMQ events:</span>
-  <span class="command">
-    <code id="demo-install">curl -fsSL https://github.com/event-catalog/streamview/releases/latest/download/install.sh | sh</code>
-    <button type="button" id="demo-copy" title="Copy the command">Copy</button>
-  </span>
-  <a class="start" href="https://www.eventcatalog.dev/tools/streamview/docs/how-to/install-streamview" target="_blank" rel="noopener">Get started</a>
-  <button type="button" class="close" id="demo-close" title="Close" aria-label="Close the banner">×</button>
+  <span class="text">You are watching a sample order system, live. Point streamview at your own Kafka, NATS, or RabbitMQ and see your events in minutes.</span>
+  <a class="start" href="https://www.eventcatalog.dev/tools/streamview/docs/how-to/install-streamview" target="_blank" rel="noopener">Get started →</a>
+  <button type="button" class="close" id="demo-close" title="Close" aria-label="Close the banner"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <script>
   (() => {
@@ -34,12 +28,5 @@
     // The page sizes the timeline to the window: tell it that the space changed.
     const changed = () => window.dispatchEvent(new Event('resize'));
     document.getElementById('demo-close').addEventListener('click', () => { banner.hidden = true; localStorage.setItem(KEY, '1'); changed(); });
-    const copy = document.getElementById('demo-copy');
-    copy.addEventListener('click', () => {
-      navigator.clipboard.writeText(document.getElementById('demo-install').textContent).then(() => {
-        copy.textContent = 'Copied';
-        setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
-      }, () => {});
-    });
   })();
 </script>
